@@ -1,4 +1,5 @@
 import { Texture, PBRMaterial } from '@babylonjs/core';
+import { lightTraveler } from './wall-bounce.js';
 import { level } from '../../../art/characters/crowd/levels.mjs';
 export function shared(scene, page, path = './assets/') {
   const [color, normal, rough, alpha] = page.images.map(
@@ -25,6 +26,8 @@ export function shared(scene, page, path = './assets/') {
   hair.twoSidedLighting = !page.groomed;
   hair.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
   hair.alphaCutOff = page.groomed ? 0.44 : 0.38;
+  lightTraveler(scene, body);
+  lightTraveler(scene, hair);
   return { body, hair };
 }
 export async function packed(url) {

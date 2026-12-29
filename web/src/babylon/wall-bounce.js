@@ -86,3 +86,57 @@ export class WallBounce extends CityMaterial {
     };
   }
 }
+
+// A cast atlas may arrive after the first drive frame. Share one binding per
+// material, including across all the skinned pedestrians using that atlas.
+const streetFields = new WeakMap();
+
+export function attachStreetField(scene, field) {
+  streetFields.set(scene, field);
+  const receivers = new Set([
+    'GT paint',
+    'GT roof',
+    'GT body',
+    'C-Elysée Paint',
+    'car-paint',
+    'npc-paint',
+    'npc-person',
+    'body',
+    'hair',
+  ]);
+  for (const material of scene.materials) {
+    if (receivers.has(material.name)) lightTraveler(scene, material);
+  }
+}
+
+export function lightTraveler(scene, material) {
+  const field = streetFields.get(scene);
+  if (field && !material.unlit) new TravelerBounce(material, field);
+}
+
+class TravelerBounce extends WallBounce {
+  getClassName() {
+    return 'BuceoTravelerBounce';
+  }
+  chunks(stage) {
+    if (stage !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: super.chunks(stage).CUSTOM_FRAGMENT_DEFINITIONS,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+      {
+        // Sample at the actual receiver, even when the player leaves the GT.
+        // The underside of a sleeve or sill sees more pavement than a roof.
+        let grid: vec4f = uniforms.wallGrid;
+        let streetUV: vec2f = vec2f(.5)+(fragmentInputs.vPositionW.xz-vec2f(116.,188.))*grid.xy;
+        let field: vec4f = textureSampleLevel(wallField,wallFieldSampler,streetUV,0.);
+        let heightAGL: f32 = max(0.,fragmentInputs.vPositionW.y+15.-field.a*63.75);
+        let pavementView: f32 = (.56-.44*normalW.y)*(1.-smoothstep(.6,3.5,heightAGL));
+        let contact: f32 = .68+.32*smoothstep(.015,.25,heightAGL);
+        finalDiffuse += surfaceAlbedo*field.rgb*(grid.z*pavementView*.71);
+        #ifdef REFLECTION
+          finalIrradiance *= contact;
+        #endif
+      }`,
+    };
+  }
+}

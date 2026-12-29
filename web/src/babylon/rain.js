@@ -47,7 +47,10 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
     true
   );
   mirror.mirrorPlane = Plane.FromPositionAndNormal(Vector3.FromArray(center), Vector3.FromArray(down));
-  mirror.level = pilot?.film?.glass ? 1.26 : studio ? 1.68 : integral ? 0.66 : pilot ? 0.84 : 0.92;
+  const play = pilot?.stablePlay && pilot.riveraDetail;
+  const streetLevel = play ? 1.56 : 1.26;
+  const wetRoughness = play ? 0.61 : 0.74;
+  mirror.level = pilot?.film?.glass ? streetLevel : studio ? 1.68 : integral ? 0.66 : pilot ? 0.84 : 0.92;
   if (pilot) {
     pilot.mirror = mirror;
     if (integral) pilot.mirrorStats = clipRoadMirror(scene, mirror);
@@ -71,7 +74,8 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
         // on the wet peak. Never brighten the dry road or the SSR-only path.
         const film = studio && wet && planar;
         // Dry polished aggregate has a broader sky reflection than the standing water.
-        mat.roughness = film ? 0.74 : pilot.riveraDetail && pilot.film?.materials && !wet ? 0.89 : 1;
+        const polished = pilot.riveraDetail && pilot.film?.materials && !wet;
+        mat.roughness = film ? wetRoughness : polished ? 0.89 : 1;
         mat.metallic = 1;
         mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(film ? 0.74 : wet ? 0.83 : 1.07);
         // Counter the brown cast of the concrete scan in broad daylight.

@@ -239,6 +239,10 @@ export function assembleHero(model, scene, pilot, shadow) {
         rgba[4 * i + 2] *= 1 + 0.27 * dust;
       }
     }
+    // Limit direct glints from the body without changing its finish.
+    if (pilot.stablePlay && pilot.riveraDetail && (name === 'roof' || name === 'paint')) {
+      mesh.material.specularIntensity = 0.58;
+    }
     data.applyToMesh(mesh);
     // The detailed GT uses a different GLB with both face orientations.
     if (pilot.riveraTrial && name === 'glass') {
