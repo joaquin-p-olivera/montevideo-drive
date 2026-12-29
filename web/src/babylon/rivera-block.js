@@ -108,7 +108,7 @@ function finish(material) {
   return material;
 }
 
-function layer(kit, shadow, finishes, sites, lod) {
+function layer(kit, shadow, finishes, sites, lod, trackStatic) {
   const { family, model } = sites[0];
   const parts = kit.meshes.filter((mesh) => mesh.getTotalVertices());
   const matrices = new Float32Array(sites.length * 16);
@@ -129,6 +129,10 @@ function layer(kit, shadow, finishes, sites, lod) {
     mesh.receiveShadows = source.name !== 'Pane';
     if (mesh.receiveShadows && lod < 2) shadow.addShadowCaster(mesh, false);
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    // These sites never move. Babylon otherwise creates previousWorld
+    // after the first draw, compiling another pipeline on first sight and
+    // attributing motion to a different site when a tier is repacked.
+    if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);
     triangles += mesh.getTotalIndices() / 3;
   }
   releaseUnusedMaps(kit);
@@ -149,13 +153,14 @@ function layer(kit, shadow, finishes, sites, lod) {
         if (!count) continue;
         mesh.thinInstanceCount = count;
         mesh.thinInstanceBufferUpdated('matrix');
+        if (trackStatic) mesh.thinInstanceBufferUpdated('previousMatrix');
         mesh.thinInstanceRefreshBoundingInfo();
       }
     },
   };
 }
 
-export async function installBlock(scene, shadow, placements) {
+export async function installBlock(scene, shadow, placements, trackStatic = false, load) {
   const groups = new Map();
   const finishes = new Map();
   for (const site of placements) {
@@ -173,10 +178,11 @@ export async function installBlock(scene, shadow, placements) {
     jobs.map((job) => job.file),
     (kit, index) => {
       const { group, lod } = jobs[index];
-      const batch = layer(kit, shadow, finishes, group.sites, lod);
+      const batch = layer(kit, shadow, finishes, group.sites, lod, trackStatic);
       residentTriangles += batch.triangles;
       group.layers.push(batch);
-    }
+    },
+    load
   );
   const leaves = finishes.get('trees/Sprays');
   if (leaves) {

@@ -74,7 +74,7 @@ export function surfaceSamples(scene, materials, ground) {
   return samples;
 }
 
-export function prepareInstances(scene, draw, warmLights = false, variants = []) {
+export function prepareInstances(scene, draw, warmPlay = false, variants = []) {
   // Empty batches retain one zero matrix. Use their real vertex layouts
   // after actor culling and restore the culling decision before returning.
   const hidden = [];
@@ -85,16 +85,17 @@ export function prepareInstances(scene, draw, warmLights = false, variants = [])
       node.setEnabled(true);
     }
   }
+  function force(mesh) {
+    enable(mesh);
+    if (!mesh.alwaysSelectAsActiveMesh) {
+      forced.push(mesh);
+      mesh.alwaysSelectAsActiveMesh = true;
+    }
+  }
   const observer = scene.onBeforeRenderObservable.add(() => {
     // An inactive tier remains resident even when there are no nearby
     // instances. Its real layout must reach the prepass and colour pass.
-    for (const mesh of variants) {
-      enable(mesh);
-      if (!mesh.alwaysSelectAsActiveMesh) {
-        forced.push(mesh);
-        mesh.alwaysSelectAsActiveMesh = true;
-      }
-    }
+    for (const mesh of variants) force(mesh);
     // The avatar's contact shadow and the different bus LODs may all
     // start outside the frustum. Warm their actual layouts behind loading.
     for (const name of ['rambla-runner', 'CUTCSA diesel', 'CUTCSA electric']) {
@@ -102,15 +103,27 @@ export function prepareInstances(scene, draw, warmLights = false, variants = [])
       if (!root) continue;
       enable(root);
       for (const part of root.getDescendants()) {
-        enable(part);
-        if (part.geometry && !part.alwaysSelectAsActiveMesh) {
-          forced.push(part);
-          part.alwaysSelectAsActiveMesh = true;
-        }
+        if (part.geometry) force(part);
+        else enable(part);
       }
     }
+    // Prime a representative of each already loaded pedestrian rig. They
+    // share outfits, but the skeleton and skinning attributes can differ.
+    const rigs = new Set();
     for (const mesh of scene.meshes) {
-      if (warmLights && mesh.name === 'Luminaires') enable(mesh);
+      if (warmPlay && mesh.skeleton && mesh.name.startsWith('Civilian_')) {
+        const key = [
+          mesh.skeleton.bones.length,
+          mesh.material?.uniqueId,
+          mesh.numBoneInfluencers,
+          mesh.morphTargetManager?.numInfluencers,
+        ].join('/');
+        if (rigs.has(key)) continue;
+        rigs.add(key);
+        for (let node = mesh.parent; node; node = node.parent) enable(node);
+        force(mesh);
+      }
+      if (warmPlay && mesh.name === 'Luminaires') enable(mesh);
       if ((mesh.name === 'verge-grass' || mesh.name === 'npc-lamp') && mesh.hasThinInstances) enable(mesh);
     }
   });

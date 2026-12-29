@@ -1,3 +1,4 @@
+import { installBlock } from '../../src/babylon/rivera-block.js';
 import { shopMirror, mirrorSamples } from '../../src/babylon/shop-mirror.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -454,4 +455,66 @@ test('large streaming changes keep the twelve costliest samples, excluding pause
   assert.equal(bursts[0].intervalMs, 33);
   assert.equal(bursts[0].distance, 20);
   assert.equal(bursts[0].queuedReleases, 14);
+});
+
+test('repacked sites have zero world motion before their first draw on every tier', async (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const sites = [0, 30].map((x) => ({
+    family: 'bins',
+    model: 'marked',
+    x,
+    y: 0,
+    z: 15,
+    yaw: 0,
+    scale: [1, 1, 1],
+  }));
+  const meshes = [];
+  const load = async () => {
+    const mesh = MeshBuilder.CreateBox('bin', {}, scene);
+    mesh.material = new PBRMaterial('Shell', scene);
+    meshes.push(mesh);
+    return { meshes: [mesh], textures: [], addAllToScene() {} };
+  };
+  const block = await installBlock(scene, { addShadowCaster() {} }, sites, true, load);
+  assert.equal(block.samples().length, 1);
+  for (const x of [0, 30, 100, 0]) {
+    block.select(x, 0);
+    for (const mesh of meshes) {
+      assert.ok(mesh.isVerticesDataPresent('previousWorld0'));
+      if (!mesh.isEnabled()) continue;
+      const data = mesh._thinInstanceDataStorage;
+      assert.equal(data.previousMatrixData, data.matrixData);
+    }
+    if (x < 100) assert.equal(meshes[0]._thinInstanceDataStorage.previousMatrixData[12], x + 116);
+  }
+});
+
+test('preparing tyre marks leaves no visible strip and the first skid reuses the material', async (t) => {
+  const { tyreTrails } = await import('../../src/babylon/tyre-trails.js');
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const paint = tyreTrails(scene, { roadAt: () => 15 }, [1.3, 0.7]);
+  const mesh = paint.prepare();
+  const material = mesh.material;
+  assert.equal(mesh.isEnabled(), false);
+  assert.ok(mesh.getVerticesData('position').every((n) => n === 0));
+  prepareInstances(
+    scene,
+    () => {
+      scene.onBeforeRenderObservable.notifyObservers(scene);
+      assert.equal(mesh.isEnabled(), true);
+    },
+    true,
+    [mesh]
+  );
+  assert.equal(mesh.isEnabled(), false);
+  const car = { x: 0, y: 0, heading: 0, speed: 12, pressure: 1, slide: 0, wet: 0 };
+  paint(car, 0);
+  paint({ ...car, x: 0.45 }, 0.04);
+  assert.equal(mesh.isEnabled(), true);
+  assert.equal(mesh.material, material);
+  assert.equal(scene.meshes.length, 1);
 });

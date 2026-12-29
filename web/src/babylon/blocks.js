@@ -246,6 +246,7 @@ export function rig(scene, pilot, texture) {
   }
   return {
     place,
+    prepareTrails: trails.prepare,
     parent,
     floor,
     focus,

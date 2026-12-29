@@ -441,7 +441,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   const blockStart = times && performance.now();
   if (times) times.storeMs = blockStart - storeStart;
-  if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
+  if (pilot?.blockSites?.length)
+    pilot.fitted = await installBlock(scene, shadow, pilot.blockSites, pilot.trackStatic);
   const heroStart = times && performance.now();
   if (times) times.blockMs = heroStart - blockStart;
   if (integral) exposure(scene, materials, pilot);
@@ -782,6 +783,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           const sceneReadyMs = performance.now() - start;
           const before = WebGPUCacheRenderPipeline.NumCacheMiss;
           const variants = prepareGame ? (pilot.fitted?.samples() ?? []) : [];
+          if (prepareGame && ['gt', 'taxi'].includes(pilot.vehicle)) variants.push(pilot.rig.prepareTrails());
           const prime = () =>
             prepareInstances(
               scene,
@@ -802,7 +804,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             ...times,
             sceneReadyMs,
             surfaceSamples: samples.length,
-            blockSamples: variants.length,
+            instanceSamples: variants.length,
             parallel,
             pipelines: WebGPUCacheRenderPipeline.NumCacheMiss - before,
             ms: performance.now() - start,
