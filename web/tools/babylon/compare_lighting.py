@@ -58,13 +58,36 @@ def sample(folder, name, width):
     return (data['hour'], data['weather'], observer['mode'], state['clock'], pose), values
 
 
-def film(before, after, route, target):
+def check_video(path):
+    info = subprocess.check_output([
+        'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-of', 'json',
+        '-show_entries', 'stream=width,height,avg_frame_rate,nb_frames', str(path)
+    ])
+    stream = json.loads(info)['streams'][0]
+    # Each pass holds a sample for four frames, then the split holds it for eight.
+    if (stream['width'], stream['height'], stream['avg_frame_rate']) != (1280, 720, '30/1') or (
+        int(stream['nb_frames']) != 16 * SAMPLES
+    ):
+        raise ValueError(f'Unexpected comparison format at {path}: {stream}')
+
+
+def film(before, after, route, target, replay=False):
     args = ['ffmpeg', '-y', '-loglevel', 'error', '-filter_complex_threads', '1']
     filters = []
     for i, (folder, title) in enumerate([(before, 'Before'), (after, 'After')]):
-        args.extend(['-framerate', '15/2', '-i', str(folder / (route + '%03d.jpg'))])
+        if replay and i == 0:
+            # Reuse the full-frame candidate segment of the published comparison.
+            # Four output frames correspond to each simulation sample.
+            clip = folder / (route + '.mp4')
+            check_video(clip)
+            args.extend(['-threads', '2', '-i', str(clip)])
+            source = f'trim=start_frame={4 * SAMPLES}:end_frame={8 * SAMPLES},setpts=PTS-STARTPTS,fps=30'
+        else:
+            args.extend(['-framerate', '15/2', '-i', str(folder / (route + '%03d.jpg'))])
+            source = f'trim=end_frame={SAMPLES},fps=30'
+        box = 'drawbox=x=12:y=12:w=120:h=46:color=black:t=fill,' if replay else ''
         filters.append(
-            f'[{i}:v]trim=end_frame={SAMPLES},fps=30,format=yuv420p,split=2[full{i}][detail{i}];'
+            f'[{i}:v]{source},format=yuv420p,{box}split=2[full{i}][detail{i}];'
             f"[full{i}]drawtext=text='{title}':x=24:y=24:fontsize=24:fontcolor=white:"
             f"box=1:boxcolor=black@0.72:boxborderw=10[pass{i}];"
             f"[detail{i}]crop=640:720:320:0,drawtext=text='{title}  /  0.5x':x=24:y=24:fontsize=22:"
@@ -74,8 +97,9 @@ def film(before, after, route, target):
     filters.append('[pass0][pass1][splitview]concat=n=3:v=1:a=0[out]')
     subprocess.run(args + [
         '-filter_complex', ';'.join(filters), '-map', '[out]', '-an', '-c:v', 'libx264',
-        '-threads', '2', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(target)
+        '-threads', '2', '-crf', '23' if replay else '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(target)
     ], check=True)
+    check_video(target)
 
 
 def preview(video):
@@ -88,14 +112,20 @@ def preview(video):
     ], check=True)
 
 
-def compare(before, after, target):
+def compare(before, after, target, replay=False):
+    previous = json.loads((before / 'capture.json').read_text()) if replay else {}
     report = {}
     names = [*STILLS, *(f'{route}{i:03}' for route in ROUTES for i in range(SAMPLES))]
     for name in names:
         width = 1920 if name in STILLS else 1280
-        first, a = sample(before, name, width)
+        if replay:
+            ref = previous[name]
+            first = (ref['hour'], ref['weather'], ref['mode'], ref['seconds'], ref['pose'])
+            a = ref.get('after')
+        else:
+            first, a = sample(before, name, width)
         second, b = sample(after, name, width)
-        if first[:3] != second[:3] or not math.isclose(first[3], second[3], abs_tol=1e-6) or any(
+        if first[:3] != second[:3] or not math.isclose(first[3], second[3], abs_tol=5.1e-5 if replay else 1e-6) or any(
             not math.isclose(x, y, abs_tol=1e-4) for x, y in zip(first[4], second[4])
         ):
             raise ValueError(f'Input mismatch for {name}: {first} vs {second}')
@@ -108,13 +138,15 @@ def compare(before, after, target):
         if distance < (2 if route == 'walk' else 10):
             raise ValueError(f'Insufficient {route} travel: {distance}')
     for folder, label in [(before, 'before'), (after, 'after')]:
+        if replay and label == 'before':
+            continue
         out = target / label
         out.mkdir(parents=True, exist_ok=True)
         for name in STILLS:
             shutil.copyfile(folder / (name + '.jpg'), out / (name + '.jpg'))
     for route in ROUTES:
         video = target / (route + '.mp4')
-        film(before, after, route, video)
+        film(before, after, route, video, replay)
         preview(video)
     (target / 'capture.json').write_text(json.dumps(report, indent=2) + '\n')
 
@@ -123,4 +155,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('before', 'after', 'target'):
         parser.add_argument(arg, type=Path)
+    parser.add_argument('--replay', action='store_true', help='Compare against a published candidate pass')
     compare(**vars(parser.parse_args()))
