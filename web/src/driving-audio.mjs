@@ -167,6 +167,8 @@ export function synth(ctx) {
   // Four slightly unequal firings per 720-degree cycle. Keep their
   // harmonics phase-locked and let the exhaust damp the high orders.
   const response = new EngineResponse();
+  let lastImpact = -1,
+    lastBump = -1;
   const exhaust = ctx.createOscillator();
   const partials = new Float32Array(41);
   const strengths = [1, 0.89, 1.04, 0.92];
@@ -250,6 +252,17 @@ export function synth(ctx) {
       electric?.(bus?.electric ? bus : undefined);
       // Four cylinders, two firings per crank revolution.
       const t = ctx.currentTime;
+      if (motor?.impact > 0.18 && t - lastImpact > 0.19) {
+        lastImpact = t;
+        hit(102, 0.45 * motor.impact, 0.34);
+        hit(545, 0.64 * motor.impact, 0.27, 0.004, true);
+        hit(1820, 0.28 * motor.impact, 0.16, 0.045, true);
+      }
+      if (motor?.bump > 0.16 && t - lastBump > 0.1) {
+        lastBump = t;
+        hit(114, 0.29 * motor.bump, 0.16);
+        hit(368, 0.32 * motor.bump, 0.19, 0.024, true);
+      }
       const { load, rpm } = response.update(motor, t);
       const rev = clip((rpm - 810) / 4300);
       const idle = (1 - clip(rev * 6)) * (14 * Math.sin(8 * t) + 9 * Math.sin(17 * t));
@@ -264,7 +277,7 @@ export function synth(ctx) {
       ramp(brakes.level, (motor?.brake ?? 0) * 0.013);
       ramp(squeal.hz, 840 + 260 * skid);
       ramp(squeal.level, 0.026 * skid);
-      ramp(tyres, 0.22 * skid + 0.09 * (motor?.brake ?? 0));
+      ramp(tyres, 0.24 * (motor?.scrape ?? 0) + 0.22 * skid + 0.09 * (motor?.brake ?? 0));
       ramp(road, 0.16 * (motor?.rolling ?? 0) + 0.12 * traffic + 0.18 * (motor?.spray ?? 0));
       ramp(city, 0.09 + 0.2 * traffic, 0.23);
     },
@@ -410,6 +423,9 @@ export function drivingAudio(car, input, traffic) {
           car.wet,
           car.automatic
         );
+        motor.impact = car.impact?.energy;
+        motor.scrape = car.impact?.scrape;
+        motor.bump = car.corners?.shock;
         gear = motor.gear;
         last = { x, y };
       } else if (last) {

@@ -19,6 +19,52 @@ Probá dar un toque corto a A o D por encima de 43 km/h. La dirección entra má
 
 [Escuchar la muestra del motor](motor.mp3). Son diez segundos sintetizados con el mezclador Web Audio del juego y una secuencia de velocidad programada. Incluye el relé de los señaleros, ralentí, aceleración hasta 26 m/s, cambios de marcha, desaceleración y frenado.
 
+## Etapa 6 y Gráficos 3 · GT y taxi
+
+[Ver choques y cordones con sonido](impactos.mp4) · [Ver conducción de día, de noche y con lluvia](graficos-3.mp4) · [Descargar tiempos de cuadro en ms](tiempos-etapa6.json)
+
+### Qué probar al manejar
+
+- Cruzá un cordón en diagonal a 18 km/h. El primer neumático comprime su suspensión antes que el segundo eje. El GT recupera la altura más rápido que el taxi. Un escalón fuerte puede restar velocidad. Al bajar un desnivel las ruedas pueden perder apoyo. Con las cuatro en el aire se conserva la trayectoria hasta el aterrizaje.
+- Compará un toque de frente contra el centro del paragolpes con un golpe en una esquina. La masa, la velocidad relativa y el punto de contacto determinan el impulso y el giro. El tránsito puede desplazarse lateralmente y recuperar su carril. Los vehículos estacionados y los ómnibus conservan su trayectoria o posición. La cámara y el audio reaccionan al golpe y al roce. No hay deformación de chapa.
+- Probá una corrección rápida con A y D en mojado. La dirección tarda más en invertir la carga. El giro que deja un choque y la velocidad lateral tardan más en disiparse con lluvia. La adherencia disponible depende de cuántas ruedas siguen en contacto.
+- En el menú de Play elegí **Detalle del auto**. En **Bajo** se desactiva el panorama local. **Medio**, el valor inicial, actualiza el reflejo de la calle aproximadamente seis veces por segundo. **Alto** también representa el entorno detrás del auto en los retrovisores y actualiza el panorama unas doce veces por segundo. La opción se guarda separada de la calidad general.
+
+Los reflejos usan una textura de 192 × 64 que representa alturas de edificios, árboles y siluetas del tránsito próximo. Los retrovisores muestran una aproximación del entorno y no sirven para medir distancias. El acabado de la pintura varía en puertas y pasarruedas. La cubierta se ensancha con la carga y se suaviza el dibujo al girar. Las sombras de contacto, los haces de luz y las marcas de derrape se calculan en el juego. La intensidad del agua levantada por las ruedas varía con la velocidad y la ubicación. Las gotas se deslizan sobre chapa y cristales.
+
+### Cómo leer las comparaciones
+
+A la izquierda se ve `f1dd05d` y a la derecha esta etapa con detalle medio. Cada secuencia en movimiento se repite. Se escucha primero la versión anterior y después la nueva. Se reprodujeron los datos de cada pasada en su sintetizador Web Audio a 60 Hz. Los cortes de detalle y los cuadros detenidos son silenciosos.
+
+| Inicio | Choques y cordones | Inicio | Conducción y gráficos |
+| --- | --- | --- | --- |
+| 0 s | GT contra la esquina de un hatchback | 0 s | GT de día, reflejos y giro en S |
+| 5,8 s | Taxi contra el lateral del hatchback | 5,4 s | Taxi de día, pintura y ruedas |
+| 11,6 s | GT en el cordón | 9,4 s | GT de noche, ópticas y chapa |
+| 17 s | Taxi en el cordón | 13,4 s | Taxi de noche, aceleración |
+| | | 19 s | GT con lluvia de día, freno de mano |
+| | | 23,8 s | Taxi con lluvia de noche, freno de mano |
+
+Ambas cámaras acompañan al auto con idéntico desplazamiento en el mundo. Los choques se prepararon con un vehículo de tránsito detenido, a 45 km/h de velocidad inicial del jugador. El rumbo es la variación respecto de la orientación inicial. La suspensión indica la altura de la carrocería respecto del plano que forman las ruedas. Las otras pruebas se hicieron sin tráfico ni peatones, con igual posición inicial, velocidad, hora, clima y secuencia de teclas. Play se capturó en WebGL 2 a 480 × 270 por vista, un cuadro cada seis pasos de 60 Hz. El montaje a 30 fps repite cada captura tres veces.
+
+### Rendimiento en este entorno
+
+Chromium con ANGLE y SwiftShader por CPU, sin GPU física. Se usó el método de [vehicle_frame_cost.py](../../../../web/tools/babylon/vehicle_frame_cost.py) a 480 × 270, en dos pasadas consecutivas, primero la base y luego la rama. Se fijó la velocidad inicial de cada cuadro en 8 m/s con W, sin peatones ni tránsito. Tras tres cuadros de calentamiento se midieron diez por caso, sin captura ni codificación. Cada muestra incluye un paso de física, la actualización de la cámara, el dibujo y la espera de WebGL con `readPixels`. Los FPS equivalen a cuadros divididos por tiempo total. El resultado global pondera por tiempo y usa los 60 cuadros de cada versión.
+
+| Escena | FPS antes | FPS después | Variación |
+| --- | ---: | ---: | ---: |
+| GT · 13 h | 0,886 | 0,904 | +2,0 % |
+| GT · 22 h | 0,816 | 0,717 | -12,1 % |
+| GT · 13 h con lluvia | 0,368 | 0,370 | +0,6 % |
+| Taxi · 13 h | 1,004 | 0,821 | -18,2 % |
+| Taxi · 22 h | 0,893 | 0,912 | +2,1 % |
+| Taxi · 22 h con lluvia | 0,312 | 0,315 | +1,0 % |
+| **Total** | **0,577** | **0,561** | **-2,8 %** |
+
+Las muestras son breves y la carga de CPU del entorno puede variar. Estos valores sirven para revisar el costo en software. Para estimar los FPS en una PC hace falta repetir la prueba con GPU y resolución de juego.
+
+La toma del cordón se repitió tras separar la respuesta de la suspensión a escalones pequeños del umbral para perder contacto. Las otras tomas del GT y sus tiempos se obtuvieron antes de ese ajuste y del cambio de rebote contra vehículos estacionados. En la prueba de choque se usó un vehículo de tránsito con libertad para moverse.
+
 ## Etapa 5 y Gráficos 2 · GT y taxi
 
 [Comparar la conducción y el sonido](etapa5.mp4) · [Comparar materiales, luces y lluvia](graficos-2.mp4)

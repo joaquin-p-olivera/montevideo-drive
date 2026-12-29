@@ -1,3 +1,4 @@
+import { carPanorama } from './car-panorama.js';
 import { firstView } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
 import {
@@ -243,6 +244,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       settings.spatial
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
+    if (pilot.drive.car.impact) pilot.actors.traffic.player.controller = pilot.drive.car;
     for (const mesh of scene.meshes) {
       if (
         !['verge-grass', 'hedge-sprays', 'More Buceo panels', 'npc-contact', 'npc-lamp'].includes(mesh.name)
@@ -582,7 +584,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     camera.setTarget(Vector3.FromArray(aim));
     camera.fov = fov;
   }
+  const reflectCar =
+    pilot?.integral && pilot.drive.car.automatic ? carPanorama(scene, pilot, settings) : null;
   function draw() {
+    reflectCar?.();
     if (pose) {
       history = historySample(history, pose.eye, pose.aim, pose.fov, engine.getRenderHeight(true));
       if (history.cut) camera.resetViewHistory();
@@ -605,6 +610,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     resolution(fixed, w = 1920, h = 1080) {
       if (fixed) engine.setSize(w, h);
       else engine.resize();
+    },
+    carDetail(value) {
+      settings.carDetail = value;
     },
     style(options) {
       if (!reflection) return;

@@ -36,7 +36,10 @@ export function tyreTrails(scene, ground, [half, track]) {
       }
       previous = undefined;
     }
-    const strength = Math.max(car.pressure, Math.abs(Math.sin(car.slide)) * 2);
+    const strength =
+      car.contacts === 0
+        ? 0
+        : Math.max(car.pressure, Math.abs(Math.sin(car.slide)) * 2, Math.abs(car.sideSpeed ?? 0) * 0.3);
     if (!(strength > 0.35) || Math.abs(car.speed) < 2 || car.collided) {
       previous = undefined;
       if (mesh?.isEnabled()) mesh.material.alpha = Math.max(0, Math.min(1, (8 - time + last) / 3));
@@ -48,7 +51,8 @@ export function tyreTrails(scene, ground, [half, track]) {
       y = car.y - half * s;
     const distance = previous ? Math.hypot(x - previous.x, y - previous.y) : Infinity;
     if (distance < 0.14) return;
-    const alpha = Math.min(1, strength) * (0.52 - 0.33 * car.wet);
+    const grain = 0.86 + 0.12 * Math.sin(x * 19 + y * 37);
+    const alpha = Math.min(1, strength) * grain * (0.69 - 0.42 * car.wet);
     const points = [];
     for (const side of [-track, track]) {
       for (const offset of [side - 0.088, side + 0.088]) {

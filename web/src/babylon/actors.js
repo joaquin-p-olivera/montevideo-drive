@@ -154,7 +154,7 @@ function population(props, models, signals, ground, arrays, integral, shape, urb
     for (const fleet of traffic.fleets.values()) fleet.distant.fill(0);
     for (const [i, car] of cars.entries()) {
       const { body, ...state } = starts[i];
-      Object.assign(car, state, { waitingAt: null, yellowStop: false, distance: 0 });
+      Object.assign(car, state, { deflection: null, waitingAt: null, yellowStop: false, distance: 0 });
       if (car.doors) {
         car.doors = busDoors(car.model);
         car.transmission = undefined;

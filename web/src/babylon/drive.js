@@ -1,3 +1,5 @@
+import { CornerSuspension } from '../corner-suspension.mjs';
+import { ImpactResponse } from '../impact-response.mjs';
 import { Automatic } from '../automatic.mjs';
 import { AxleLoad } from '../axle-load.mjs';
 import { VehicleLights } from '../vehicle-controls.mjs';
@@ -34,6 +36,8 @@ export function createDrive(city, ground, start, integral = false) {
   const axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
   const car = new DrivingState(bounded, shape, axles, model);
   if (model === 'gt' || model === 'taxi') {
+    car.corners = new CornerSuspension(car.axles, model === 'gt');
+    car.impact = new ImpactResponse();
     car.automatic = new Automatic(model === 'gt');
     car.load = new AxleLoad(car.axles, model === 'gt');
     const a = city.arrays;
@@ -108,6 +112,7 @@ export function createDrive(city, ground, start, integral = false) {
       collided = impact || collided;
       if (impact) car.load?.reset();
       else car.load?.update(tick, speed, car.v, car.heading - car.slide - heading, car.pitch);
+      car.corners?.step(tick, car);
       suspension.update(tick, speed, car.v, car.heading - car.slide - heading, car);
       const travel = Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
       distance += travel;
@@ -147,15 +152,27 @@ export function createDrive(city, ground, start, integral = false) {
       frontLoad: car.load?.front,
       lateralLoad: car.load?.side,
       wheelTwist: car.load?.twist,
-      bodyPitch: suspension.pitch,
-      bodyRoll: suspension.roll,
-      bodyLift: suspension.lift,
+      bodyPitch: suspension.pitch + (car.corners?.pitch ?? 0),
+      bodyRoll: suspension.roll + (car.corners?.roll ?? 0),
+      bodyLift: suspension.lift + (car.corners?.lift ?? 0),
+      wheelAir: car.corners?.offsets.slice(),
+      contacts: car.corners?.contacts,
+      bump: car.corners?.shock,
+      impact: car.impact?.energy,
+      scrape: car.impact?.scrape,
+      spin: car.impact?.spin,
+      sideSpeed: car.impact?.side,
       edge: !inside(x, y, 15),
     };
   }
   function pose() {
+    const pulse = (car.impact?.jolt ?? 0) + (car.corners?.kick ?? 0);
     return {
-      eye: local(camera.eyeX, camera.eyeY, camera.eyeZ),
+      eye: local(
+        camera.eyeX + pulse * Math.cos(camera.yaw),
+        camera.eyeY + pulse * Math.sin(camera.yaw),
+        camera.eyeZ + pulse * 0.45
+      ),
       aim: local(camera.aimX, camera.aimY, camera.aimZ),
       fov: Math.PI / 3 + (car.automatic ? camera.pace ** 2 * 0.095 : 0),
     };
