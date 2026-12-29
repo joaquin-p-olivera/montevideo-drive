@@ -37,7 +37,9 @@ export function wheelMist(scene, root, [half, track], ground) {
     );
     const dirt =
       pace > 0.2 && ground?.roadAt?.(p.x, p.y) === undefined && ground?.walkAt?.(p.x, p.y) === undefined;
-    const amount = wet ? wet * pace : dirt ? 0.72 * pace : smoke;
+    const spray =
+      wet * pace * (0.91 + 0.62 * Math.max(0, Math.sin(p.x * 1.7 + p.y * 0.5) * Math.cos(p.y * 0.94)));
+    const amount = p.contacts === 0 ? 0 : wet ? spray : dirt ? 0.72 * pace : smoke;
     if (!(amount > 0.08)) {
       mesh?.setEnabled(false);
       return;
@@ -53,7 +55,7 @@ export function wheelMist(scene, root, [half, track], ground) {
       const life = (time * (1.7 + seed * 1.3) + i * 0.4142) % 1;
       const spread = (0.14 + 0.55 * seed) * life;
       const x = axle * half - Math.sign(p.speed) * (0.12 + life * (0.46 + speed * 0.19));
-      const y = 0.064 + life * (1 - life) * (wet ? 1.5 * pace : 1.24) * (0.55 + seed);
+      const y = 0.064 + life * (1 - life) * (wet ? 2.35 * spray : 1.24) * (0.55 + seed);
       const z = side * (track + spread + 0.056 * Math.sin(i));
       const r = (wet ? 0.043 : 0.118) + life * 0.23;
       const j = i * 15;
@@ -72,7 +74,7 @@ export function wheelMist(scene, root, [half, track], ground) {
       rgba[c + 2] = dust ? 0.18 : 0.93;
       const driveAxle = p.frontDrive ? 1 : -1;
       const source = wet || dust || axle === ((p.wheelspin ?? 0) > 0.15 ? driveAxle : -1);
-      rgba[c + 3] = source ? amount * (1 - life) * 0.52 : 0;
+      rgba[c + 3] = source ? amount * (1 - life) * 0.72 : 0;
     }
     mesh.updateVerticesData(VertexBuffer.PositionKind, pos);
     mesh.updateVerticesData(VertexBuffer.ColorKind, rgba);

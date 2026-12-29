@@ -5,13 +5,23 @@ import { CityMaterial } from './city-material.js';
 // Metric coordinates stay attached to hinged doors and spinning wheels.
 // No additional textures or draws. Filter the smallest ribs at a distance.
 const details = {
+  cabin: `
+    let hoodGlow: vec3f = (coachP-vec3f(.43,.81,-.35))*vec3f(3.2,6.,5.);
+    let dashGlow: f32 = exp(-dot(hoodGlow,hoodGlow))*(1.-smoothstep(.10,.36,uniforms.carFilm.w));
+  `,
   paint: `
     let sill: f32 = 1.-smoothstep(.17,.68,coachP.y);
     let shoulder: f32 = smoothstep(.45,.92,coachP.y);
     let arch: f32 = 1.-smoothstep(.35,.55,length(vec2f(abs(coachP.x)-1.32,coachP.y-.32)));
     let grit: f32 = jitterRain.x;
     let sparkle: f32 = (fract(grit*79.3+jitterRain.y*131.9)-.5)*filmFilter;
-    let grime: f32 = .12*sill*(.7+.37*(grit-.5)*filmFilter);
+    let qualityCar: f32 = step(.5,uniforms.carRoad.w);
+    let speck: f32 = smoothstep(.76,.95,grit)*filmFilter;
+    let grime: f32 = (.10+.09*qualityCar)*sill*(.67+.37*(grit-.5)*filmFilter)+qualityCar*.22*arch*speck;
+    let chip: f32 = smoothstep(.974,.995,jitterRain.y)*filmFilter*(1.-smoothstep(.04,.12,abs(dropOffset.y-.12*dropOffset.x)));
+    let seam: f32 = (1.-smoothstep(.0015,.006,abs(abs(coachP.x+.17)-.913)))*smoothstep(.74,.82,abs(coachP.z))*(1.-smoothstep(.85,.97,coachP.y));
+    surfaceAlbedo*=1.-qualityCar*seam*.32;
+    surfaceAlbedo+=vec3f(.13,.11,.085)*chip*qualityCar;
     let occlusion: f32 = (1.-.37*sill)*(1.-.29*arch);
     surfaceAlbedo = surfaceAlbedo*occlusion*(.82+.18*shoulder+.073*sparkle-.18*uniforms.carFilm.y-grime)+vec3f(.12,.087,.055)*grime;
   `,
@@ -33,7 +43,9 @@ const details = {
     let groove: f32 = smoothstep(.67,.94,cos(185.*coachP.z));
     let blockTyre: f32 = smoothstep(.45,.91,cos(56.*atan2(coachP.y,coachP.x+.00001)+49.*acrossTyre));
     let treadTyre: f32 = smoothstep(.288,.312,radius)*(1.-smoothstep(.001,.008,length(fwidth(coachP))));
-    let sidewall: f32 = .94+.09*bead+.052*ribs+.48*ridge;
+    let rotating: f32 = smoothstep(4.,23.,uniforms.carRoad.x);
+    let sidewall: f32 = .94+.09*bead+.052*ribs*(1.-rotating)+.48*ridge;
+    surfaceAlbedo=mix(surfaceAlbedo,vec3f(.19,.185,.18),.39*rotating*smoothstep(.045,.09,radius)*(1.-rubber));
     surfaceAlbedo = mix(surfaceAlbedo*1.16,surfaceAlbedo*(sidewall-.49*treadTyre*max(groove,blockTyre))*(1.-.35*uniforms.carFilm.y)+vec3f(.006,.006,.007),rubber);
   `,
   lens: `
@@ -53,10 +65,17 @@ class CoachFinish extends CityMaterial {
     return 'CoachFinish';
   }
   getUniforms() {
-    return { ubo: [{ name: 'carFilm', size: 4, type: 'vec4' }] };
+    return {
+      ubo: [
+        { name: 'carRoad', size: 4, type: 'vec4' },
+        { name: 'carFilm', size: 4, type: 'vec4' },
+      ],
+    };
   }
   bindForSubMesh(buffer, scene) {
     const { time, water, rain } = roadFilm(scene);
+    const { speed = 0, front = 0.5, side = 0, detail = 1 } = roadFilm(scene);
+    buffer.updateFloat4('carRoad', speed, front, side, detail);
     buffer.updateFloat4('carFilm', time, water, rain, scene.environmentIntensity);
   }
   chunks(stage) {
@@ -66,7 +85,8 @@ class CoachFinish extends CityMaterial {
           this.kind === 'wheel'
             ? `
           let lowerSidewall: f32 = smoothstep(.244,.313,finalWorld[3].y-worldPos.y);
-          let sideSpread: f32 = .006*lowerSidewall*sign(vertexInputs.position.z);
+          let flexLoad: f32 = clamp(.5+abs(uniforms.carRoad.y-.5)*1.6+abs(uniforms.carRoad.z),.35,1.);
+          let sideSpread: f32 = (.005+.011*flexLoad)*lowerSidewall*sign(vertexInputs.position.z);
           worldPos=worldPos+vec4f(finalWorld[2].xyz*sideSpread+vec3f(0.,.005*lowerSidewall,0.),0.);
           vertexOutputs.vPositionW=worldPos.xyz;
         `
@@ -84,9 +104,12 @@ class CoachFinish extends CityMaterial {
         (coat ? droplets : '') +
         (details[this.kind] ?? '') +
         (glass ? pane : ''),
-      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: glass
-        ? 'finalColor=mix(finalColor,vec4f(.036,.043,.049,1.),wiper);'
-        : '',
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:
+        this.kind === 'cabin'
+          ? 'finalColor=vec4f(finalColor.rgb+vec3f(.05,.15,.165)*dashGlow,finalColor.a);'
+          : glass
+            ? 'finalColor=mix(finalColor,vec4f(.036,.043,.049,1.),wiper);'
+            : '',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: coat
         ? `
         #ifdef REFLECTION
@@ -94,6 +117,9 @@ class CoachFinish extends CityMaterial {
         let wetCoat: f32 = ${glass ? 'moisture' : 'uniforms.carFilm.y'};
         let coatSky: f32 = smoothstep(-.1,.42,reflect(-viewDirectionW,normalW).y);
         let fleck: f32 = beadMask*wetCoat;
+        let clearStreak: f32 = smoothstep(.6,.96,jitterRain.x)*(1.-smoothstep(.008,.032,abs(dropOffset.x)))*filmFilter;
+        let runnel: f32 = clearStreak*wetCoat*(1.-abs(normalW.y))*(.6+.4*sin(uniforms.carFilm.x*3.+coachP.y*33.));
+        finalRadianceScaled*=1.-.23*runnel;
         let tintRain: vec3f = vec3f(.38,.53,.73)*uniforms.carFilm.w;
         finalRadianceScaled=finalRadianceScaled*(1.+.32*wetCoat-.75*fleck)+
           tintRain*((.022+.15*wetCoat+.14*pow(1.-min(1.,clearView),4.))*coatSky+fleck*(.23+1.9*glintRain));

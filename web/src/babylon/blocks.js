@@ -1,5 +1,5 @@
 import { wheelMist } from './wheel-mist.js';
-import { weatherCar } from './road-film.js';
+import { weatherCar, roadFilm } from './road-film.js';
 import { tyreTrails } from './tyre-trails.js';
 import { grassTint } from './grass.js';
 import { wheelPose } from '../wheel-contact.js';
@@ -181,6 +181,12 @@ export function rig(scene, pilot, texture) {
     const { x, y, z, roll, heading, pitch, steer, distance } = player;
     chassis.position.set(x + 116, z - 15, 188 - y);
     weatherCar(scene, clock, player.wet);
+    const film = roadFilm(scene);
+    film.heading = heading;
+    film.speed = Math.abs(player.speed ?? 0);
+    film.front = player.frontLoad ?? 0.5;
+    film.side = player.lateralLoad ?? 0;
+    film.stopping = Number(!!player.braking);
     pilot.hero?.suspend?.(player);
     trails(player, clock);
     mist?.(player, clock);
@@ -191,7 +197,9 @@ export function rig(scene, pilot, texture) {
     }
     vehicleRotation(chassis.rotationQuaternion, roll, heading, pitch);
     for (const { node, side, axle } of wheels) {
-      node.position.y = start.radius - axle * side * (player.wheelTwist ?? 0);
+      const corner = (axle > 0 ? 0 : 2) + (side < 0 ? 0 : 1);
+      node.position.y =
+        start.radius - axle * side * (player.wheelTwist ?? 0) + (player.wheelAir?.[corner] ?? 0);
       node.rotation.y = (axle > 0 ? (player.wheelAngle ?? steer * 0.43) : 0) + (side < 0 ? Math.PI : 0);
       const spin = axle < 0 ? (player.rearDistance ?? distance) : (player.frontDistance ?? distance);
       node.rotation.z = (-side * spin) / start.radius;

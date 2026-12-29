@@ -463,6 +463,13 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     scale.reset();
     resize();
   });
+  if (el('carDetail')) {
+    el('carDetail').parentElement.hidden = !['gt', 'taxi'].includes(settings.vehicle);
+    select('carDetail', [], settings.carDetail, (v) => {
+      settings.carDetail = +v;
+      engine.carDetail(settings.carDetail);
+    });
+  }
   select('weather', [], settings.storm ? 'rain' : session.weather, (v) => {
     Object.assign(settings, weatherFlags(v));
     engine.wet(settings.wet);

@@ -178,6 +178,8 @@ export class DrivingState {
   place(x, y, heading) {
     this.pos.set(x, y);
     this.heading = heading;
+    this.corners?.reset();
+    this.impact?.reset();
     this.load?.reset();
     this.automatic?.reset();
     this.drive?.reset();
@@ -211,11 +213,13 @@ export class DrivingState {
       handbrake: input.down('KeyX'),
       wet: this.wet,
       load: this.load,
+      contacts: this.corners?.contacts,
       automatic: this.automatic,
     };
     const next = this.drive
       ? this.drive.advance(dt, controls)
       : advanceCar(dt, controls, this.profile, this.axles?.[0]);
+    this.impact?.advance(next, dt, this.wet ?? 0);
     this.steer = next.steer;
     this.wheelAngle = next.wheelAngle;
     this.yawRate = next.yawRate ?? 0;
@@ -231,12 +235,17 @@ export class DrivingState {
       next.heading,
       next.v,
       this.vehicles,
-      this.vehicleShape
+      this.vehicleShape,
+      this.impact
     );
     const travel = Math.sign(next.v) * move.distance;
     this.pos.set(move.x, move.y);
     this.heading = move.heading;
     this.v = move.speed;
+    if (move.collided && this.impact && !move.vehicle) {
+      this.impact.pulse(Math.abs(next.v - this.v), Math.abs(this.v));
+      this.impact.side = this.impact.spin = 0;
+    }
     if (move.collided) {
       this.yawRate = this.slide = this.pressure = 0;
       this.drive?.reset();

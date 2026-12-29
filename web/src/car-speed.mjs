@@ -64,7 +64,23 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const wet = profile.breakaway ? Math.max(0, Math.min(1, state.wet ?? 0)) : 0;
   const { load } = state;
   const traction = 1 - 0.34 * wet;
-  const capacity = load?.capacity ?? 1;
+  const support = (state.contacts ?? 4) / 4;
+  const capacity = (load?.capacity ?? 1) * Math.max(0.05, support);
+  if (!support) {
+    const course = state.heading - (state.slide ?? 0);
+    const v = state.v * Math.exp(-dt * 0.009);
+    return {
+      x: state.x + dt * v * Math.cos(course),
+      y: state.y + dt * v * Math.sin(course),
+      v,
+      heading: state.heading,
+      steer: state.steer,
+      wheelAngle: 0,
+      yawRate: 0,
+      pressure: 0,
+      slide: state.slide ?? 0,
+    };
+  }
   const pulling = profile.breakaway > 0 && state.handbrake === true && !brake && state.v * throttle >= 0;
   const pressure = state.pressure ?? 0;
   const lock = pressure + (Number(pulling) - pressure) * (1 - Math.exp(-dt * (pulling ? 12 : 8)));
@@ -83,7 +99,8 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const scrub = Math.abs(Math.sin(slide)) * 4.2;
   const drag = scrub + (brake ? 0 : lock * 4.8 * traction);
   v = Math.sign(v) * Math.max(0, Math.abs(v) - drag * dt) || 0;
-  const steer = steering(state.steer, steerIn, v, dt, profile.steerRate);
+  const reversing = state.automatic && state.steer * steerIn < 0;
+  const steer = steering(state.steer, steerIn, v, dt, profile.steerRate * (reversing ? 0.81 : 1));
   const speed = Math.abs(v);
   const wheelAngle = (steer * 0.51) / (1 + (speed / 12) ** 2);
   // Bicycle geometry at parking speed. Braking consumes some of the same

@@ -38,11 +38,15 @@ export function taxiLight(shell, materials, gt = false, concept = false) {
     beam: 0,
     high: 0,
   };
+  for (const mat of shell?.getScene().materials ?? []) {
+    if (/^npc-(paint|glass|trim)$/.test(mat.name)) new TaxiLight(mat, state);
+  }
   for (const kind of receivers) {
     const mat = materials.get(kind);
     if (mat) new TaxiLight(mat, state);
   }
   return (player, power, night, bus) => {
+    state.wheels = !!shell && !bus && player.contacts !== 0;
     state.beam = bus ? power * (0.52 + 0.48 * night) : 0;
     state.high = bus && player.lights === 'alta' ? 1 : 0;
     if (bus) {
@@ -106,7 +110,7 @@ class TaxiLight extends CityMaterial {
   }
   bindForSubMesh(buffer) {
     const { forward, red, points } = this.state;
-    buffer.updateFloat4('coachBeam', this.state.beam, this.state.high, 0, 0);
+    buffer.updateFloat4('coachBeam', this.state.beam, this.state.high, Number(this.state.wheels), 0);
     buffer.updateFloat4('taxiAxis', forward.x, forward.y, forward.z, red);
     for (let i = 0; i < points.length; i++) {
       const { world, amber } = points[i];
@@ -127,12 +131,13 @@ class TaxiLight extends CityMaterial {
         if(depthBus>0. && depthBus<65.){
           let sideBus: f32 = dot(pathBus.xz,vec2f(-axisBus.z,axisBus.x));
           let verticalBus: f32 = pathBus.y-axisBus.y*depthBus;
-          let coneBus: f32 = abs(abs(sideBus)-.93);
+          let coneBus: f32 = abs(abs(sideBus)-.83);
+          let beamCore: f32 = 1.-smoothstep(.24,1.25,coneBus/(.34+depthBus*.081));
           let lowBus: f32 = (1.-smoothstep(.7,1.35,coneBus/(.58+depthBus*.235)))*(1.-smoothstep(-.44,.22,verticalBus+.036*depthBus))*(1.-smoothstep(11.,30.,depthBus));
           let highBus: f32 = (1.-smoothstep(.27,1.,coneBus/(.74+depthBus*.14)))*(1.-smoothstep(.25,1.55,verticalBus+.012*depthBus))*(1.-smoothstep(28.,64.,depthBus));
           let sourceBus: vec3f = -pathBus/max(length(pathBus),.001);
           let incidenceBus: f32 = clamp(dot(normalW,sourceBus)*min(18.,1.+depthBus),0.,1.);
-          let fluxBus: f32 = (lowBus*1.14+uniforms.coachBeam.y*highBus*1.32)*incidenceBus*uniforms.coachBeam.x*smoothstep(.35,3.5,depthBus)*smoothstep(-3.2,-1.55,verticalBus);
+          let fluxBus: f32 = (lowBus*(1.06+.61*beamCore)+uniforms.coachBeam.y*highBus*(1.28+.58*beamCore))*incidenceBus*uniforms.coachBeam.x*smoothstep(.35,3.5,depthBus)*smoothstep(-3.2,-1.55,verticalBus);
           finalDiffuse+=vec3f(1.,.88,.65)*surfaceAlbedo*fluxBus;
           #ifdef REFLECTION
           let lobeBeam: f32 = max(0.,dot(reflect(-sourceBus,normalW),viewDirectionW));
@@ -142,6 +147,14 @@ class TaxiLight extends CityMaterial {
         }
       }
       let taxiOffset: vec3f = fragmentInputs.vPositionW - (uniforms.taxiFL.xyz+uniforms.taxiRR.xyz)*.5;
+      if(dot(taxiOffset,taxiOffset)<10. && abs(normalW.y)>.78 && uniforms.coachBeam.z>.5){
+        let foreCar: f32 = dot(taxiOffset,uniforms.taxiAxis.xyz);
+        let acrossCar: f32 = dot(taxiOffset.xz,vec2f(-uniforms.taxiAxis.z,uniforms.taxiAxis.x));
+        let wheelAO: vec2f = (abs(vec2f(foreCar,acrossCar))-vec2f(1.31,.76))*vec2f(2.7,5.4);
+        let tyreAO: f32 = 1.-smoothstep(.08,1.9,length(wheelAO));
+        let floorAO: f32 = 1.-smoothstep(.79,1.38,length(vec2f(foreCar*.45,acrossCar*.93)));
+        finalDiffuse*=1.-.56*tyreAO-.29*floorAO;
+      }
       if(dot(taxiOffset,taxiOffset)<100. && uniforms.taxiAxis.w+uniforms.taxiFL.w+uniforms.taxiFR.w>0.){
         let taxiWet: f32 = 1.-smoothstep(.16,.65,roughness);
         ${corners
