@@ -211,7 +211,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       engine.getCaps().texelFetch
     );
     pilot.rig = pilot.createRig(scene, pilot, texture);
-    if (pilot.volume)
+    if (settings.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
         console.warn('Buceo skins unavailable, retaining articulated actors', error);
         return null;

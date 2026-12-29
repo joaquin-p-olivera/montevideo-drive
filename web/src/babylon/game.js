@@ -5,7 +5,7 @@ import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
 import { rooms } from '../rivera-lab/block-assets.js';
 import { route } from './stress.js';
-import { filmProfile } from './film.js';
+import { detailedPlay, filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
@@ -80,6 +80,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     session.population = {};
   }
   settings.urban = urban;
+  settings.detailedPlay = detailedPlay(params, settings);
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =

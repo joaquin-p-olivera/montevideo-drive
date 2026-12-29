@@ -1,5 +1,5 @@
 import { busControl } from './bus-control.js';
-import { centerSun } from './film.js';
+import { centerSun, districtVisuals } from './film.js';
 import { createNavigator } from './navigator.js';
 import { createDrive } from './drive.js';
 import { createActors } from './actors.js';
@@ -14,17 +14,10 @@ export async function buceo(canvas, settings) {
     stablePlay: settings.stablePlay,
     solano: settings.solano,
     coveredWires: settings.stablePlay && !settings.webgl,
-    film: settings.film,
-    volume: settings.volume,
+    ...districtVisuals(settings),
     showcase: settings.showcase,
     storefront: settings.storefront ? { tenant: settings.storefront, room: settings.interior } : null,
     blockSites: settings.integratedBlock ? [] : null,
-    deepFronts: !!settings.architecture,
-    streetStudy: !!settings.streetStudy,
-    districtStudy: !!settings.districtStudy,
-    riveraBlock: !!settings.riveraBlock,
-    frontage: !!settings.frontage,
-    riveraTrial: !!settings.riveraTrial,
     vehicle: settings.integral ? settings.vehicle : 'gt',
     integral: !!settings.integral,
     createRig: rig,
@@ -81,7 +74,7 @@ export async function buceo(canvas, settings) {
     ...(pilot.film ? { film: pilot.film } : {}),
     ...(pilot.wardrobe?.commuter?.stats ? { civilian: pilot.wardrobe.commuter.stats() } : {}),
     ...(pilot.wardrobe?.resident?.stats ? { resident: pilot.wardrobe.resident.stats() } : {}),
-    ...(pilot.volume
+    ...(pilot.wardrobe?.runner
       ? { volume: true, playerTriangles: (pilot.wardrobe?.runner.data.indices.length ?? 0) / 3 }
       : {}),
     level,
