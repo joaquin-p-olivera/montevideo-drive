@@ -1,3 +1,6 @@
+import { pavementShade } from './solano-skin.js';
+import { postWidth } from './trim-coverage.js';
+import { wireRibbon } from './wire-coverage.js';
 import { blockTrees, blockContainers } from './rivera-block.js';
 import { approachPaint } from './pereyra-paint.js';
 import { pereyraIsland, approachDetails } from './pereyra-island.js';
@@ -90,7 +93,7 @@ class Channel {
   }
 }
 
-function batcher(tiled = false, integral = false) {
+function batcher(tiled = false, integral = false, stablePlay = false) {
   const groups = new Map();
   function add(kind, g, m = id, tint = white, map = null, r = 0, tile = 0) {
     // Bucket triangles by their first vertex. Keep long edges intact and
@@ -126,6 +129,9 @@ function batcher(tiled = false, integral = false) {
 
     Matrix.FromArrayToRef(m.elements ?? m.m, 0, world);
     world.toNormalMatrix(rotation);
+    // Preserve the post footprint before transforming and batching the
+    // surveyed boxes. Metal is opaque, so its vertex alpha is available.
+    const width = stablePlay && kind === 'metal' && g.attributes.finishData ? postWidth(world.m) : 1;
     // Surveyed shop shells also carry their own flat caps. Split only
     // broad upward box faces, preserving all four walls and the soffit.
     if (
@@ -173,7 +179,7 @@ function batcher(tiled = false, integral = false) {
           }
           b.positions.push(p.x - origin[0], p.y - origin[1], p.z - origin[2]);
           b.normals.push(n.x, n.y, n.z);
-          b.colors.push(c.r, c.g, c.b, 1);
+          b.colors.push(c.r, c.g, c.b, width);
           if (tile) {
             const top = Math.abs(n.y) > 0.6;
             b.uv.push((top || Math.abs(n.z) > 0.6 ? p.x : p.z) / tile, (top ? -p.z : p.y) / tile);
@@ -313,7 +319,7 @@ function cityLayers(city, ground, add, enhanced, pilot) {
 }
 
 export function survey(parts, add, enhanced, pilot) {
-  if (enhanced) retail(parts, add, pilot?.riveraTrial, pilot?.frontage, pilot?.showcase);
+  if (enhanced) retail(parts, add, pilot ?? {});
   let counter = 0;
   const tint = {};
   for (const mesh of parts) {
@@ -514,16 +520,17 @@ export async function district(enhanced = false, pilot = null) {
     ground,
     undefined,
     undefined,
-    pilot?.frontage,
-    pilot?.riveraBlock,
-    pilot?.streetStudy,
+    pilot?.frontage || pilot?.solano,
+    pilot?.riveraBlock || pilot?.solano,
+    pilot?.streetStudy || pilot?.solano,
     pilot?.storefront,
-    pilot?.blockSites
+    pilot?.blockSites,
+    enhanced && !!pilot?.integral
   );
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const integral = !!pilot?.integral;
-  const { add, finish } = batcher(!!pilot, integral);
+  const { add, finish } = batcher(!!pilot, integral, pilot?.stablePlay);
   const coast = [];
   if (integral) {
     city.rambla = props.rambla;
@@ -547,7 +554,8 @@ export async function district(enhanced = false, pilot = null) {
       pilot.streetStudy,
       pilot.volume,
       pilot.showcase,
-      pilot.deepFronts
+      pilot.deepFronts || pilot.solano,
+      pilot.solano
     );
     Object.assign(pilot.facades, surveyed);
     if (pilot.districtStudy) {
@@ -633,7 +641,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot
   );
   const links = buildCables(props.cables).geometry.attributes.position;
-  const rod = cylinder(0.017, 1, 5);
+  const rod = pilot?.coveredWires ? wireRibbon() : cylinder(0.017, 1, 5);
   for (let i = 0; i < links.count; i += 2) {
     if (!integral && !inside(links.getX(i), links.getZ(i), pilot ? 199 : 58)) continue;
     const a = Vector3.FromArray(links.array, i * 3),
@@ -651,6 +659,7 @@ export async function district(enhanced = false, pilot = null) {
     pilot?.riveraTrial ? await riveraSky() : clouds(integral)
   );
   const groups = finish();
+  if (pilot?.solano) pavementShade(groups, ground);
   if (integral) await installDisplay(groups, pilot?.riveraTrial, pilot?.volume);
   if (city.tiles)
     for (const kind of ['roof', 'mark']) {

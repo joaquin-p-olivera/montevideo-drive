@@ -136,10 +136,13 @@ class Continuation(unittest.TestCase):
                 patch.object(delivery, "browser_check", return_value=proof), patch.object(delivery.archive, "pack"), \
                 patch.object(delivery.archive, "restore", extract), \
                 patch.object(campaign.Seed, "validate", return_value=(read(work/"city/world.json"), {"revision": "i"})):
-            receipt = delivery.certify(self.seed, work, {}, self.plan, [], None)
+            parent = campaign.Seed(self.root, "a", self.root/"index", self.root/"observations", certificate="parent")
+            receipt = delivery.certify(parent, work, {}, self.plan, [], None)
+            self.assertEqual(receipt["history"][0]["sourceCertificate"], "parent")
             self.assertIn("territory.json", receipt["files"])
             restored, _, _ = campaign.restore(out, work/"second", receipt["revision"])
             self.assertEqual(restored.revision, "b")
+            self.assertEqual(restored.certificate, receipt["revision"])
             atomic(out/"ge.json", {})
             with self.assertRaisesRegex(ValueError, "damaged"):
                 campaign.restore(out, work/"third", receipt["revision"])

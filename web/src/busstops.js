@@ -30,7 +30,8 @@ function signPole(x, z) {
   const parts = [
     part(Geo.cylinder(0.032, 0.042, 2.7, 10).translate(x, 1.35, z), [0.4, 0.42, 0.44]),
     box(0.4, 0.51, 0.07, x, 2.45, z, white),
-    box(0.376, 0.485, 0.076, x, 2.45, z, blue),
+    // Keep a continuous 20 mm perimeter at street viewing distances.
+    box(0.36, 0.47, 0.076, x, 2.45, z, blue),
     box(0.217, 0.228, 0.083, x, 2.46, z, white),
     box(0.175, 0.085, 0.09, x, 2.49, z, blue),
   ];

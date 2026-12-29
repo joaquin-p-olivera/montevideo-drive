@@ -11,6 +11,9 @@ import { babylon, prepareGPU } from './engine.js';
 export async function buceo(canvas, settings) {
   const pilot = {
     session: settings.session,
+    stablePlay: settings.stablePlay,
+    solano: settings.solano,
+    coveredWires: settings.stablePlay && !settings.webgl,
     film: settings.film,
     volume: settings.volume,
     showcase: settings.showcase,
@@ -32,7 +35,7 @@ export async function buceo(canvas, settings) {
   // Let the browser acquire the device during transfer of the common grid.
   const [data, device] = await Promise.all([
     district(true, pilot),
-    prepareGPU(canvas, pilot.integral, settings.webgl),
+    prepareGPU(canvas, pilot.integral, settings.webgl, !!settings.session),
   ]);
   const drive = (pilot.drive = createDrive(pilot.city, pilot.ground, pilot.start, pilot.integral));
   let clock = 0,

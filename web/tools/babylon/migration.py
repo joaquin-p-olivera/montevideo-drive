@@ -66,6 +66,9 @@ def capture(browser, root, folder, engine, moving, lighting=False, streetscape=F
     page.on('response',lambda r:errors.append([r.url,r.status]) if not r.ok else None)
     page.on('requestfailed',lambda r:errors.append(r.url))
     url='play.html?test=1&weather=wet&hour=12'
+    # The MSAA test explicitly exercises spatial AA and switches it at runtime.
+    if options:
+        url += '&temporal=0'
     page.on('console',lambda m:errors.append(m.text[:400]) if 'WebGPU startup failed' in m.text else None)
     page.goto(root+url,wait_until='commit')
     page.wait_for_function('window.ready||window.failed')

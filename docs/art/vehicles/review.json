@@ -1,0 +1,107 @@
+{
+  "chromium": "156.0.8078.79",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "shots": {
+    "taxi-3": {
+      "query": "taxi&d=3",
+      "draws": 26
+    },
+    "taxi-15": {
+      "query": "taxi&d=15",
+      "draws": 26
+    },
+    "taxi-40": {
+      "query": "taxi&d=40",
+      "draws": 26
+    },
+    "civil-3": {
+      "query": "civil&d=3",
+      "draws": 24
+    },
+    "civil-15": {
+      "query": "civil&d=15",
+      "draws": 24
+    },
+    "civil-40": {
+      "query": "civil&d=40",
+      "draws": 24
+    },
+    "front": {
+      "query": "d=6&angle=-.69",
+      "draws": 26
+    },
+    "rear": {
+      "query": "civil&d=6&angle=-2.36",
+      "draws": 24
+    },
+    "group": {
+      "query": "group&d=15",
+      "draws": 122
+    },
+    "row": {
+      "query": "row&angle=-1.57&d=105",
+      "draws": 481
+    },
+    "flat": {
+      "query": "row&angle=-1.57&d=105&flat",
+      "draws": 271
+    },
+    "bare": {
+      "query": "row&angle=-1.57&d=105&flat&bare",
+      "draws": 191
+    },
+    "portrait": {
+      "query": "street&portrait&d=7&angle=-.92",
+      "draws": 94
+    },
+    "profile": {
+      "query": "profile&d=6",
+      "draws": 26
+    },
+    "reference": {
+      "query": "catalog&reference&lod=0",
+      "draws": 26
+    },
+    "catalog": {
+      "query": "catalog&d=13.5&lod=0&angle=-.90",
+      "draws": 26
+    },
+    "detail": {
+      "query": "d=6.7&portrait&angle=-.49",
+      "draws": 26
+    },
+    "tail": {
+      "query": "d=6.7&portrait&angle=-2.57",
+      "draws": 26
+    },
+    "evening": {
+      "query": "street&evening&portrait&d=7&angle=-.74",
+      "draws": 113
+    },
+    "street": {
+      "query": "street&d=6&angle=-.69",
+      "draws": 109
+    },
+    "quarter": {
+      "query": "street&d=6&angle=-2.36&civil",
+      "draws": 106
+    },
+    "opposite": {
+      "query": "street&d=6&angle=1",
+      "draws": 99
+    },
+    "turn": {
+      "query": "d=8&angle=-1.09",
+      "draws": 26
+    },
+    "chase": {
+      "query": "street&chase&d=7&angle=-3.14159",
+      "draws": 126
+    }
+  },
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "webgl": 2
+}

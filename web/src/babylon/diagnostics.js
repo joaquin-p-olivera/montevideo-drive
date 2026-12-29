@@ -40,6 +40,16 @@ export function pacing(intervals, cap) {
 }
 
 export function recording(engine, cap, duration = 10000) {
+  // RAF gaps follow the previous submission. Keep its workload rather
+  // than attributing the wait to a frame that has not run yet.
+  const slowFrames = [];
+  const indices = [],
+    streaming = [],
+    uploads = [];
+  let candidates = 0,
+    rejected = 0,
+    occluded = 0;
+  let previousWork, previousFrame, pipelines;
   const gpu = engine.gpu(true);
   let reads = gpu?.count,
     first,
@@ -50,9 +60,54 @@ export function recording(engine, cap, duration = 10000) {
     calls = [];
   return {
     stop: () => engine.gpu(false),
-    sample(now, submitMs, finish = false) {
+    sample(now, submitMs, finish = false, simulationMs) {
       if (first === undefined) first = now;
       if (last !== undefined) intervals.push(now - last);
+      if (engine.frameWork) {
+        if (previousFrame && now - last > 50) {
+          slowFrames.push({ ...previousFrame, intervalMs: now - last });
+          slowFrames.sort((a, b) => b.intervalMs - a.intervalMs);
+          slowFrames.length = Math.min(10, slowFrames.length);
+        }
+        const work = engine.frameWork();
+        if (Number.isFinite(work.pipelines)) {
+          pipelines ??= { created: 0, frames: [] };
+          pipelines.created += work.pipelines;
+          if (work.pipelines && pipelines.frames.length < 32)
+            pipelines.frames.push({ frame: cpu.length, count: work.pipelines });
+        }
+        if (work.instances) {
+          candidates += work.instances.candidates;
+          rejected += work.instances.rejected;
+          occluded += work.instances.occluded;
+        }
+        if (Number.isFinite(work.activeIndices)) indices.push(work.activeIndices);
+        if (previousWork && Number.isFinite(work.streamMs)) {
+          streaming.push(work.streamMs - previousWork.streamMs);
+          uploads.push(work.uploadMs - previousWork.uploadMs);
+        }
+        previousFrame = {
+          ...(pipelines ? { frame: cpu.length, pipelines: work.pipelines } : {}),
+          ...(work.instances ? { instances: work.instances } : {}),
+          ...(Number.isFinite(work.activeIndices) ? { activeIndices: work.activeIndices } : {}),
+          ...(streaming.length
+            ? {
+                streamMs: streaming.at(-1),
+                uploadMs: uploads.at(-1),
+                refreshes: work.refreshes - previousWork.refreshes,
+              }
+            : {}),
+          offsetMs: now - first,
+          simulationMs,
+          submitMs: simulationMs === undefined ? undefined : submitMs - simulationMs,
+          calls: engine.calls(),
+          reflectedMeshes: work.reflectedMeshes,
+          queuedUploads: work.queuedUploads,
+          uploads: previousWork ? work.uploadedTiles - previousWork.uploadedTiles : null,
+          evictions: previousWork ? work.evictedTiles - previousWork.evictedTiles : null,
+        };
+        previousWork = work;
+      }
       last = now;
       cpu.push(submitMs);
       calls.push(engine.calls());
@@ -63,6 +118,11 @@ export function recording(engine, cap, duration = 10000) {
       const elapsedMs = now - first;
       if (!finish && elapsedMs < duration) return null;
       return {
+        ...(pipelines ? { pipelines } : {}),
+        ...(previousFrame ? { slowFrames } : {}),
+        ...(indices.length ? { activeIndices: distribution(indices) } : {}),
+        ...(streaming.length ? { streamMs: distribution(streaming), uploadMs: distribution(uploads) } : {}),
+        ...(candidates ? { instances: { candidates, rejected, occluded } } : {}),
         elapsedMs,
         fps: (1000 * intervals.length) / elapsedMs,
         overBudget: cap ? intervals.filter((ms) => ms > 1000 / cap + 1).length : null,
@@ -84,6 +144,16 @@ export function snapshot(sim, settings) {
   const { session, ...graphics } = settings;
   return {
     graphics,
+    motionAA: !!state.motionAA,
+    ...(settings.solano !== undefined
+      ? {
+          preparation: state.preparation,
+          mainSamples: state.mainSamples,
+          postPasses: state.postPasses,
+          sectorErrors: state.network?.errors,
+          sectorPending: state.network?.pending,
+        }
+      : {}),
     ...(settings.volume
       ? {
           ...(settings.showcase

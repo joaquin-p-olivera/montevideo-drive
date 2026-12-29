@@ -2,13 +2,55 @@
 from regional_world import require
 
 
-def frontier(plan, count):
+URBAN_FIRST = "urban-first-v1"
+URBAN_STEP = 50
+URBAN_MILESTONES = range(500, 1001, URBAN_STEP)
+
+
+def check_milestone(plan, target):
+    request = plan["request"]
+    urban = plan["urbanSelection"]
+    require(target in URBAN_MILESTONES[1:] and request["targetTotal"] == target
+            and request.get("urbanOnly") is True and request.get("selectionPolicy") == URBAN_FIRST
+            and request["count"] == urban["urbanSectors"] == URBAN_STEP
+            and urban["baseline"] == target - URBAN_STEP and not urban["otherSectors"],
+            "Expected a complete urban milestone plan")
+
+
+def frontier(plan, count, *, urban_first=False):
     """Inspect the nearest complete rings, leaving alternatives for disputed owners."""
     cells = [t for t in plan["tiles"] if t["status"] == "survey" and t["edgeSteps"] is not None]
     require(2 <= count <= 256 and len(cells) >= count, "Insufficient reachable sectors for target")
     rings = sorted(t["edgeSteps"] for t in cells)
     depth = max(2, rings[min(len(cells), count*3)-1])
+    if urban_first:
+        # Keep potential bridges. Cap additional WFS work at one complete ring.
+        urban = [t["edgeSteps"] for t in cells if t["zonesM2"].get("urban", 0) > 0]
+        if sum(step <= depth for step in urban) < min(len(urban), count*3):
+            depth += 1
     return sorted(t["id"] for t in cells if t["edgeSteps"] <= depth)
+
+
+def urban_areas(request, territory):
+    """Positive municipal intersection matches the territorial capacity inventory."""
+    policy = request.get("selectionPolicy")
+    if policy is None:
+        return None
+    require(policy == URBAN_FIRST, "Unknown territorial selection policy")
+    return {tuple(t["index"]): t["zonesM2"].get("urban", 0) for t in territory["tiles"]}
+
+
+def urban_selection(areas, selected, certified):
+    if areas is None:
+        return {}
+    added = {r["id"]: areas[tuple(r["index"])] for r in selected}
+    outside = sorted(sid for sid, area in added.items() if not area)
+    # After a repair, certified includes the immutable prefix of this same campaign.
+    baseline = certified - {tuple(r["index"]) for r in selected}
+    return dict(urbanSelection=dict(baseline=sum(areas[c] > 0 for c in baseline),
+                                    total=sum(area > 0 for area in areas.values()),
+                                    urbanSectors=len(added)-len(outside), otherSectors=outside,
+                                    urbanAreaM2=round(sum(added.values()), 6)))
 
 
 def rank(plan, rows, demand):
@@ -59,6 +101,8 @@ def allocate(queue, prior, limit, owners, *, revisit):
 def progress(plan, receipt):
     """Reconcile a complete or resumed campaign using the certified batch history."""
     request = plan["request"]
+    if request.get("urbanOnly"):
+        check_milestone(plan, request["targetTotal"])
     limit = request["photoLimit"]
     initial = request["targetTotal"] - request["count"]
     selected = {t["id"] for t in plan["selected"]}
@@ -79,7 +123,16 @@ def progress(plan, receipt):
                          buildings=proof["addedBuildings"], props=proof["addedProps"],
                          routePeakBytes=proof["browserRoute"]["residentAndReservedBytes"]["maximum"]))
     require(receipt["complete"] == (done == selected), "Inconsistent target completion")
-    return dict(initial=initial, target=request["targetTotal"], reached=initial+len(done),
+    coverage = {}
+    if request.get("selectionPolicy") == URBAN_FIRST:
+        urban = plan["urbanSelection"]
+        outside = set(urban["otherSectors"])
+        require(outside <= selected and len(selected-outside) == urban["urbanSectors"]
+                and 0 <= urban["baseline"] <= initial
+                and urban["baseline"]+urban["urbanSectors"] <= urban["total"], "Invalid urban coverage")
+        coverage["urban"] = dict(reached=urban["baseline"]+len(done-outside), total=urban["total"],
+                                 added=len(done-outside), otherAdded=sorted(done & outside))
+    return dict(initial=initial, target=request["targetTotal"], reached=initial+len(done), **coverage,
                 remaining=sorted(selected-done), batches=rows, repairs=len(plan.get("repairs", [])),
                 camera={k: sum(t["camera"][k] for t in rows)
                         for k in ("allocated", "selected", "analyzed", "newSegments")})

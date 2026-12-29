@@ -1,3 +1,4 @@
+import { prepareSolano } from '../../src/babylon/solano-review.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compareRoutes, driveReview, reviewButton } from '../../src/babylon/route-review.js';
@@ -40,6 +41,7 @@ function harness(t, cap) {
 for (const cap of [30, 60])
   test('Rivera review completes the same manoeuvre at ' + cap + ' fps despite a hitch', async (t) => {
     const { sim, settings, cpu, capture } = harness(t, cap);
+    sim.engine.frameWork = () => ({ uploadedTiles: cpu.length, evictedTiles: 0, queuedUploads: 2 });
     let now = 0;
     const report = await driveReview(sim, settings, 520, () => (now += cpu.length === 60 ? 150 : 1000 / cap));
     assert.equal(cpu.length, 520);
@@ -47,6 +49,9 @@ for (const cap of [30, 60])
     assert.equal(cpu.filter((k) => k === 'KeyW').length, 436);
     assert.equal(report.frameMs.count, (520 * cap) / 60);
     assert.equal(report.overBudget, 1);
+    assert.equal(report.slowFrames.length, 1);
+    assert.equal(report.slowFrames[0].queuedUploads, 2);
+    assert.ok(report.slowFrames[0].simulationMs >= 0);
     assert.equal(report.gpuMs, null);
     assert.equal(report.sampledPeak.residentSectorBytes, 999);
     assert.deepEqual(capture, [true, false]);
@@ -139,6 +144,47 @@ test('one click runs two sessions and consumes the temporary report once', async
   assert.equal(data.first, 'baseline');
   assert.equal(data.studio.ticks, 520);
   assert.equal(data.baseline.frameMs.count, 260);
+  page.href = 'https://example.org/play.html?test=1&route=rivera&pair=temporal';
+  Object.assign(settings, { stablePlay: true, riveraTrial: false, temporal: false });
+  sim.stats = () => ({ webgpu: true, motionAA: !!sim.engine.motionAA });
+  reviewButton(sim, settings);
+  await elements.start.onclick();
+  assert.match(page.href, /temporal=1/);
+  assert.doesNotMatch(page.href, /rivera=studio/);
+  settings.temporal = sim.engine.motionAA = true;
+  reviewButton(sim, settings);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(map.size, 0);
+  const result = await (await fetch(elements.download.href)).json();
+  URL.revokeObjectURL(elements.download.href);
+  assert.deepEqual(result.profiles, ['base', 'temporal']);
+  assert.equal(compareRoutes(result.studio, result.baseline, true).first, 'studio');
+  page.href = 'https://example.org/play.html?test=1&route=rivera&pair=solano';
+  sim.stats = () => ({
+    webgpu: true,
+    width: 1920,
+    height: 1080,
+    cars: 100,
+    people: 200,
+    motionAA: settings.temporal,
+    network: { errors: 0, pending: 0 },
+    mainSamples: 4,
+    postPasses: 0,
+  });
+  prepareSolano(new URL(page.href).searchParams, settings);
+  reviewButton(sim, settings);
+  await elements.start.onclick();
+  assert.match(page.href, /solano=1/);
+  prepareSolano(new URL(page.href).searchParams, settings);
+  reviewButton(sim, settings);
+  await new Promise((resolve) => setImmediate(resolve));
+  const pair = await (await fetch(elements.download.href)).json();
+  URL.revokeObjectURL(elements.download.href);
+  assert.deepEqual(pair.profiles, ['play', 'solano']);
+  assert.equal(map.size, 0);
+  assert.match(elements.status.textContent, /Play .*Solano .*1920 × 1080/);
+  result.studio.final.motionAA = false;
+  assert.throws(() => compareRoutes(result.baseline, result.studio, true), /unavailable/);
 });
 
 test('the whole block requires both shop and lighting changes on the candidate only', () => {

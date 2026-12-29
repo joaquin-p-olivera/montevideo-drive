@@ -62,3 +62,38 @@ test('Showcase measurements identify the fitted block and flag missing interiors
   assert.equal(snapshot(sim, settings).room, null);
   assert.equal(snapshot(sim, settings).fitted, null);
 });
+
+test('worst RAF gaps identify the preceding simulation, uploads and mirror pass', () => {
+  let step = 0;
+  const run = recording(
+    {
+      gpu: () => null,
+      calls: () => 100 + step,
+      frameWork: () => ({
+        uploadedTiles: step * 3,
+        evictedTiles: step,
+        queuedUploads: 20 - step,
+        reflectedMeshes: step * 4,
+      }),
+    },
+    30
+  );
+  run.sample(0, 10, false, 2);
+  step++;
+  run.sample(33, 28, false, 8);
+  step++;
+  const result = run.sample(151, 7, true, 1);
+  assert.deepEqual(result.slowFrames, [
+    {
+      offsetMs: 33,
+      simulationMs: 8,
+      submitMs: 20,
+      calls: 101,
+      reflectedMeshes: 4,
+      queuedUploads: 19,
+      uploads: 3,
+      evictions: 1,
+      intervalMs: 118,
+    },
+  ]);
+});

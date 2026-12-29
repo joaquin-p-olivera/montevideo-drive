@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { Mesh, NullEngine, Scene, StandardMaterial, Vector3, VertexBuffer } from '@babylonjs/core';
 import { streaming, sunlightRange } from '../../src/babylon/streaming.js';
@@ -33,6 +34,8 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
   assert.equal(scene.meshes.length, 2);
   select(0);
   const initial = view.stats();
+  const sourceBytes = 5 * (9 + 3 + 9 + 6 + 12 + 6) * 4;
+  assert.equal(view.work().sourceGeometryBytes, sourceBytes);
   assert.equal(initial.activeTiles, 3);
   assert.equal(initial.residentTiles, 4);
   assert.equal(initial.residentBytes, 4 * (9 + 3 + 9 + 6 + 12 + 6) * 4);
@@ -48,6 +51,8 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
   assert.ok(mirror.renderList.includes(sky));
   assert.equal(view.stats().residentTiles, 1);
   assert.equal(view.stats().evictedTiles, 4);
+  assert.equal(view.work().sourceGeometryBytes, sourceBytes);
+  assert.equal(view.work().residentBytes, sourceBytes / 5);
   assert.ok(!mirror.renderList.includes(mesh) && !shadowMap.renderList.includes(mesh));
   assert.ok(mirror.renderList.includes(player) && shadowMap.renderList.includes(player));
   select(0);
@@ -74,4 +79,126 @@ test('only higher profiles extend structural shadows from the ground to the dron
   assert.ok(street.reach > 52);
   assert.ok(overhead.width > street.width);
   assert.ok(overhead.reach > street.reach && overhead.reach < 105);
+});
+
+test('prefetch is bounded, prioritises nearby meshes and drops stale work after teleport', (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const sources = Array.from({ length: 12 }, (_, i) => ({
+    materials: new Map(),
+    g: {
+      kind: 'wall',
+      positions: Float32Array.of(120 - i, 0, 0, 121 - i, 0, 0, 120 - i, 1, 0),
+      indices: Uint16Array.of(0, 1, 2),
+      normals: new Float32Array(9),
+      uv: new Float32Array(6),
+      colors: new Float32Array(12),
+    },
+  }));
+  const shadow = { renderList: [] };
+  const view = streaming(scene, sources, { getShadowMap: () => shadow }, {}, { smoothUploads: true });
+  view.select(Vector3.Zero(), 0);
+  assert.equal(view.stats().queuedUploads, 12);
+  view.prefetch();
+  assert.ok(view.stats().residentTiles > 0 && view.stats().residentTiles <= 4);
+  assert.equal(scene.meshes[0].getBoundingInfo().boundingBox.minimum.x, 109);
+  assert.equal(scene.meshes[0].isEnabled(), false);
+  view.select(new Vector3(8, 0, 0), 0);
+  assert.equal(view.stats().activeTiles, 5);
+  assert.equal(scene.meshes[0].isEnabled(), true);
+  view.select(new Vector3(500, 0, 0), 0);
+  view.prefetch();
+  assert.equal(view.stats().queuedUploads, 0);
+  assert.equal(view.stats().residentTiles, 0);
+});
+
+test('driving hides a block immediately, spreads releases and cancels stale releases on reversal', (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const sources = Array.from({ length: 12 }, () => ({
+    materials: new Map(),
+    g: {
+      kind: 'wall',
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+      indices: Uint16Array.of(0, 1, 2),
+      normals: new Float32Array(9),
+      uv: new Float32Array(6),
+      colors: new Float32Array(12),
+    },
+  }));
+  const shadow = { renderList: [] },
+    mirror = { renderList: [] };
+  const view = streaming(scene, sources, { getShadowMap: () => shadow }, mirror, { smoothUploads: true });
+  view.select(Vector3.Zero(), 0);
+  const far = new Vector3(165, 0, 0);
+  view.select(far, 0);
+  assert.equal(view.stats().queuedReleases, 12);
+  assert.ok(scene.meshes.every((m) => !m.isEnabled()));
+  assert.equal(mirror.renderList.length + shadow.renderList.length, 0);
+  view.prefetch();
+  const released = view.stats().evictedTiles;
+  assert.ok(released > 0 && released <= 4);
+  view.select(Vector3.Zero(), 0);
+  view.prefetch();
+  assert.equal(view.stats().evictedTiles, released);
+  assert.equal(view.stats().activeTiles, 12);
+  assert.equal(view.stats().queuedReleases, 0);
+  view.select(far, 0);
+  for (let i = 0; i < 12; i++) view.prefetch();
+  assert.equal(view.stats().residentBytes, 0);
+});
+
+test('dense metal retains one resident mesh with two independently bounded draws', (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const shadow = { renderList: [] };
+  const source = {
+    materials: new Map(),
+    g: {
+      kind: 'metal',
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 80, 0, 0, 79, 0, 0, 80, 1, 0),
+      indices: Uint16Array.from({ length: 9000 }, (_, i) => (i + 3) % 6),
+      normals: new Float32Array(18),
+      uv: new Float32Array(12),
+      colors: new Float32Array(24),
+    },
+  };
+  const view = streaming(scene, [source], { getShadowMap: () => shadow }, {}, { spatial: true });
+  for (let i = 0; i < 2; i++) {
+    view.select(Vector3.Zero(), 0);
+    assert.equal(view.stats().residentTriangles, 3000);
+    assert.equal(shadow.renderList.length, 1);
+    const [left, right] = scene.meshes[0].subMeshes;
+    assert.equal(left.getBoundingInfo().boundingBox.maximum.x, 1);
+    assert.equal(right.getBoundingInfo().boundingBox.minimum.x, 79);
+    view.select(new Vector3(500, 0, 0), 0);
+    assert.equal(view.stats().residentTiles, 0);
+  }
+});
+
+test('separate sector replies share a refresh and are visible by the ready barrier', async (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const data = gzipSync(new Uint8Array(84));
+  t.mock.method(globalThis, 'fetch', async () => new Response(data));
+  const shadow = { renderList: [] };
+  const options = { smoothUploads: true, spatial: true };
+  const view = streaming(scene, [], { getShadowMap: () => shadow }, {}, options);
+  const index = Array.from({ length: 8 }, (_, i) => ({
+    file: i + '.gz',
+    bounds: [0, 0, 1, 1],
+    roof: 3,
+    mark: 0,
+  }));
+  view.connect(index, (g) => ({ g, materials: new Map() }));
+  view.select(new Vector3(116, 0, 188), 0);
+  await view.ready();
+  assert.equal(view.stats().refreshes, 2);
+  assert.equal(view.stats().activeTiles, 8);
+  view.prefetch();
+  assert.equal(view.stats().refreshes, 2);
 });

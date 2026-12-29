@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { worldGrid, tileBounds, tileId } from '../src/world/grid.mjs';
+import { labExit } from '../src/world/regional-lab-exit.mjs';
 import { StreamManager, validateCatalog, planSelection } from '../src/world/streaming.mjs';
 
 const sha = 'a'.repeat(64);
@@ -50,6 +51,29 @@ const settled = async (manager) => {
   }
   throw Error('Not settled');
 };
+function checkExit(catalog) {
+  const tiles = validateCatalog(catalog);
+  for (const radius of [0, 80, 8 * worldGrid.tileSizeMeters]) {
+    const exit = labExit(catalog.tiles, radius);
+    assert.deepEqual(labExit([...catalog.tiles].reverse(), radius), exit);
+    const plan = planSelection(tiles, ...exit, { radius });
+    assert.equal(plan.missing, true);
+    assert.deepEqual(plan.active, []);
+    assert.equal(plan.tasks.size, 0);
+    assert.equal(plan.bytes, 0);
+  }
+}
+
+test('the lab exits beyond streaming range when batch seven changes the first tile', () => {
+  const catalog = fixture();
+  const first = tile(-10, -1);
+  catalog.tiles = [first, tile(-10, -10), tile(-20, -11)];
+  const [x, y] = first.bounds;
+  const previous = planSelection(validateCatalog(catalog), x - 2500, y - 2500, { radius: 0 });
+  assert.deepEqual(previous.active, ['x-20_y-11']);
+  checkExit(catalog);
+});
+
 test('reject duplicate, forged path, inconsistent origin and unresolved internal dependency', () => {
   for (const mutate of [
     (x) => x.tiles.push(x.tiles[0]),
@@ -208,6 +232,7 @@ test('failed layer does not create an endless retry loop; explicit retry works',
 if (process.env.REGIONAL_CATALOG)
   test('real catalog: all assets and boundary dependencies are selectable', () => {
     const catalog = JSON.parse(fs.readFileSync(process.env.REGIONAL_CATALOG, 'utf8'));
+    checkExit(catalog);
     const tiles = validateCatalog(catalog);
     for (const t of tiles.values()) {
       const plan = planSelection(tiles, ...center(t), { radius: 0 });

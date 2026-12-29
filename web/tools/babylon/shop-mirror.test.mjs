@@ -29,3 +29,14 @@ test('glass aperture keeps adjacent displays and crossing bounds but rejects lat
   assert.ok(!sees([2, 15, 4]));
   assert.ok(!sees([27, 1, 4]));
 });
+
+test('Play only captures prominent nearby displays with a retention band', () => {
+  const list = panes([{ position: [-116, 15, -188], angle: 0, width: 4 }]);
+  const see = (d, current = null, forward = new Vector3(0, 0, -1)) =>
+    dominant(list, list[0].center.add(new Vector3(0, 0, d)), forward, current, true);
+  assert.equal(see(9), list[0]);
+  assert.equal(see(11), null);
+  assert.equal(see(11, list[0]), list[0]);
+  assert.equal(see(14, list[0]), null);
+  assert.equal(see(8, null, new Vector3(0.6, 0, -0.8)), null);
+});

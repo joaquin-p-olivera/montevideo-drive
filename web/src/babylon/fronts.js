@@ -1,3 +1,4 @@
+import { skin } from './solano-skin.js';
 import { shopFittings, shopPrint } from './corner-shop.js';
 import { photoBay } from './facade-shops.js';
 import { retailStrips } from '../rivera-lab/strips.js';
@@ -158,7 +159,7 @@ export function bedPaving(plane, { nx, ny, cell }, paving) {
   for (const [i, depth] of recess) surface.array[i * 3 + 1] -= depth;
 }
 
-export function retail(parts, add, study = false, frontage = false, showcase = false) {
+export function retail(parts, add, { riveraTrial: study, frontage, showcase, integral: play, solano } = {}) {
   const openings = parts.find((m) => m.userData.shopOpenings).userData.shopOpenings;
   const anchor = openings[displayBays(openings).indexOf(true)];
   if (!anchor) throw Error('Missing Solano display datum');
@@ -168,7 +169,7 @@ export function retail(parts, add, study = false, frontage = false, showcase = f
     -116.12997 - 0.80540968 * 94 + 0.59271852 * 29,
   ];
   const angle = Math.atan2(0.59271852, 0.80540968);
-  if (showcase) {
+  if (showcase || solano) {
     const print = shopPrint();
     const panel = unit(false);
     const part = (side, kind, color, x, y, z, w, h, d) => {
@@ -205,7 +206,7 @@ export function retail(parts, add, study = false, frontage = false, showcase = f
   const g = unit(true);
   retailStrips(
     (side, kind, x, y, z, w, h, d) => {
-      if (frontage && y > 4) return;
+      if ((frontage || play) && y > 4) return;
       const m = place(origin, angle, side ? 18 + z : x, y, side ? x : -z, w, h, d, side ? -Math.PI / 2 : 0);
       const uv = box.attributes.uv;
       for (let i = 0; i < uv.count; i++)
@@ -214,19 +215,25 @@ export function retail(parts, add, study = false, frontage = false, showcase = f
     },
     { render: 'lime', concrete: 'plinth', alloy: 'flashing', trim: 'trim' }
   );
-  if (frontage) {
-    // Follow the photographed folded metal parapet. Share vertices only
-    // along a fold, keeping the different specular response of each facet.
+  if (frontage || play) {
+    // Keep Play's 28 cm rib spacing on both streets. The surveyed
+    // frontage study retains its finer pitch and individual facet shading.
     for (const side of [false, true]) {
       const from = side ? -0.72 : 3.6,
         end = side ? 10 : 18.72;
-      const count = Math.round((end - from) / 0.19);
+      const count = Math.round((end - from) / (frontage ? 0.19 : 0.28));
       const pitch = (end - from) / count;
       const at = (u, offset) =>
         place(origin, angle, side ? 18 + offset : u, 0, side ? u : -offset, 1, 1, 1, side ? -Math.PI / 2 : 0);
+      if (solano) {
+        add('solano-enamel', skin(from, end), at(0, 0));
+        continue;
+      }
       const positions = [],
         indices = [],
-        rgb = [];
+        rgb = [],
+        uv = [],
+        normals = [];
       for (let i = 0; i < count; i++) {
         const u = from + i * pitch;
         const folds = [
@@ -242,12 +249,22 @@ export function retail(parts, add, study = false, frontage = false, showcase = f
           for (const [fraction, out] of [folds[k - 1], folds[k]]) {
             for (const y of [3.765, 5.802]) {
               positions.push(u + fraction * pitch, y, -out);
-              const v = tone * (y > 5 ? 1 : 0.75);
+              if (!frontage) {
+                // Use the sheet basis for filtered relief. A full-strength
+                // specular normal per facet aliases at grazing angles.
+                normals.push(0, 0, -1);
+                uv.push((i + fraction - 0.75) / 8, y * 0.5);
+              }
+              const v = (frontage ? tone : 1) * (y > 5 ? 1 : 0.75);
               rgb.push(0.208 * v, 0.245 * v, 0.285 * v);
             }
           }
           indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3);
         }
+      }
+      if (!frontage) {
+        add('folded-sheet', triangles(positions, indices, rgb, uv, normals), at(0, 0));
+        continue;
       }
       add('flashing', triangles(positions, indices, rgb), at(0, 0));
       const panels = Math.ceil((end - from) / 1.8);
@@ -269,7 +286,7 @@ export function retail(parts, add, study = false, frontage = false, showcase = f
       }
     }
   }
-  if (study || frontage) {
+  if (study || frontage || solano) {
     // Match the two canopy returns, folded top cap and downlights in the
     // street survey. Reuse the metal and lamp batches across both faces.
     for (const side of [false, true]) {
@@ -302,7 +319,7 @@ export function retail(parts, add, study = false, frontage = false, showcase = f
         detail('flashing', 0x676f73, u, 4.79, 0.195, 0.078, 2.04, 0.065);
       }
     }
-    if (!frontage)
+    if (!frontage && !solano)
       for (const u of [4.01, 5.86]) {
         detailHandle(u);
       }

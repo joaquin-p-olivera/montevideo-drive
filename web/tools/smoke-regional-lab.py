@@ -14,11 +14,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--world", required=True, type=Path)
     parser.add_argument("--screenshots", required=True, type=Path)
+    parser.add_argument("--owners", type=Path, help="Additional single-core visits for an intermediate batch")
     args = parser.parse_args()
     args.screenshots.mkdir(parents=True, exist_ok=True)
     catalog = json.loads((args.world / "world.json").read_text())
     assert len(catalog["tiles"]) >= 2
     a, b = catalog["tiles"][:2]
+    owners = None
+    if args.owners:
+        selection = json.loads(args.owners.read_text())
+        owners = set(selection["owners"])
+        assert selection["revision"] == catalog["revision"]
+        assert {a["id"], b["id"]} <= owners <= {t["id"] for t in catalog["tiles"]}
     by_cell={tuple(t["index"]):t for t in catalog["tiles"]}
     seen={tuple(a["index"])}; queue=list(seen)
     for x,y in queue:
@@ -81,6 +88,8 @@ def main():
             page.screenshot(path=args.screenshots / "sector-second.png")
             assert report["second"]["disposed"] > 0
             for i,tile in enumerate(catalog["tiles"][2:],2):
+                if owners is not None and tile["id"] not in owners:
+                    continue
                 page.evaluate("(t) => regionalLab.move((t.bounds[0]+t.bounds[2])/2,(t.bounds[1]+t.bounds[3])/2)", tile)
                 report[tile["id"]] = await_selection(tile)
                 if len(catalog["tiles"])<=50 or i%5==0:

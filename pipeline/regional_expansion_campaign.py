@@ -11,7 +11,8 @@ from types import SimpleNamespace
 import lidar_catalog as lidar
 import regional_archive as archive
 from regional_campaign import atomic, seal
-from regional_campaign_scale import progress
+from regional_campaign_scale import URBAN_FIRST, URBAN_STEP, check_milestone, frontier, progress
+from regional_campaign_traversal import Traversal
 from regional_campaign_delivery import certify, inventory
 from regional_campaign_history import resume
 from regional_campaign_plan import members, next_build, prepare
@@ -29,6 +30,7 @@ class Seed:
     index: Path
     observations: Path
     reuse: Path | None = None
+    certificate: str | None = None
 
     def validate(self):
         archive.verify_world(self.world, self.revision)
@@ -49,7 +51,7 @@ def verify_history(plan, receipt):
     require(receipt["planRevision"] == plan["revision"] and 0 < len(history) <= len(groups)
             and receipt["complete"] == (len(history) == len(groups)), "Mismatched campaign history")
     parent = plan["request"]["baseline"]
-    for group, record in zip(groups, history):
+    for number, (group, record) in enumerate(zip(groups, history)):
         proof = record["verification"]
         require(record["added"] == members(group) and proof["passed"] is True
                 and record["previous"] == proof["previousRevision"] == parent
@@ -57,6 +59,14 @@ def verify_history(plan, receipt):
                 and proof["newTiles"] == len(record["added"]), "Broken campaign chain")
         if plan["request"].get("targetTotal"):
             require(proof["totalTiles"] == proof["priorTiles"] + len(record["added"]), "Batch size drift")
+        if "browserCoverage" in proof:
+            coverage = proof["browserCoverage"]
+            reused = coverage["reused"]
+            require(reused == sorted(set(reused)) and set(reused).isdisjoint(record["added"])
+                    and coverage["visited"] >= max(2, len(record["added"]))
+                    and coverage["visited"] + len(reused) == proof["totalTiles"]
+                    and coverage["source"] == (parent if reused else None)
+                    and (not reused or 0 < number < len(groups)-1), "Invalid browser coverage")
         parent = record["worldRevision"]
     require(parent == receipt["worldRevision"], "Uncertified world revision")
     if receipt["complete"] and plan["request"].get("targetTotal"):
@@ -71,7 +81,8 @@ def restore(bundle, destination, expected):
             "Incorrect or damaged campaign bundle")
     revision = receipt["worldRevision"]
     archive.restore(bundle/"world.zip", destination, revision)
-    seed = Seed(destination, revision, bundle/"index/index.json", bundle/"observations.json", bundle/"incremental")
+    seed = Seed(destination, revision, bundle/"index/index.json", bundle/"observations.json",
+                bundle/"incremental", expected)
     world, index = seed.validate()
     for product in ("territory.json", "preview/facades.json", "incremental/snapshot.json", "camera-queue.json"):
         layer = read(bundle/product)
@@ -115,6 +126,7 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
     root.mkdir(parents=True, exist_ok=True)
     start = len(history)
     require(start < len(plan["groups"]), "Campaign already complete")
+    traversal = Traversal() if plan.get("request", {}).get("targetTotal") else None
     latest = None
     repairs = 0
     while len(history) < len(plan["groups"]) and (not max_batches or len(history)-start < max_batches):
@@ -154,7 +166,10 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
                     atomic(root/"plan.json", plan)
             if (work/"reconstruction").is_dir():
                 shutil.rmtree(work/"reconstruction")
-            receipt = certify(seed, work, build, plan, history, token)
+            # The first batch populates an empty cache. Always close with a full sweep.
+            end = min(len(plan["groups"]), start+max_batches) if max_batches else len(plan["groups"])
+            options = {"traversal": traversal} if traversal and end-start > 2 and number+1 < end else {}
+            receipt = certify(seed, work, build, plan, history, token, **options)
             verify_history(plan, receipt)
             audit = progress(plan, receipt) if plan.get("request", {}).get("targetTotal") else None
             (work/"delivery").rename(destination)
@@ -197,6 +212,10 @@ def retry_initial(folder, seed, certificate, request, index, world, data, distri
 
 
 def run(args):
+    milestone = getattr(args, "urban_milestone", None)
+    if milestone is not None:
+        require(args.checkpoint and (args.resume or (args.history and args.target_total == milestone)),
+                "Continuous expansion requires a checkpoint and verified survey history")
     root = args.out.resolve()
     root.mkdir(parents=True)
     require(0 <= args.photo_limit <= 100 and args.max_batches >= 0, "Invalid campaign budgets")
@@ -205,6 +224,11 @@ def run(args):
     districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
     catalog = lidar.read_catalog(args.catalog) if args.catalog else lidar.fetch_catalog()
     history = []
+    if getattr(args, "planned_500", False):
+        require(args.checkpoint and not args.survey and not args.retry_initial, "Expected a new pinned extension")
+        args.target_total = 500
+    if getattr(args, "deferred", False):
+        require(args.checkpoint and not args.survey, "Deferred recovery needs a certified checkpoint")
     if args.retry_initial:
         require(args.checkpoint and args.target_total and not args.survey, "Expected a failed target campaign")
     with tempfile.TemporaryDirectory(dir=root) as tmp:
@@ -236,18 +260,39 @@ def run(args):
             request = dict(baseline=seed.revision, neighborhood=args.neighborhood, bounds=args.bounds,
                            count=args.count, batchSize=args.batch_size, photoLimit=args.photo_limit)
             if args.target_total is not None:
-                from regional_campaign_scale import frontier
                 from regional_territory import build as territory
                 count = args.target_total - len(world["tiles"])
-                targets = frontier(territory(data, districts, index, seed.revision), count)
+                if milestone is not None:
+                    require(count == URBAN_STEP, "Wrong urban milestone baseline")
+                    request["urbanOnly"] = True
+                # A reviewed plan or first-batch retry must replay its original policy.
+                policy = None if getattr(args, "planned_500", False) else URBAN_FIRST
+                if args.retry_initial:
+                    original = read(args.retry_initial/"plan.json")
+                    check_seal(original, "regional-campaign-plan")
+                    policy = original["request"].get("selectionPolicy")
+                if policy is not None:
+                    require(policy == URBAN_FIRST, "Unknown territorial selection policy")
+                    request.update(selectionPolicy=policy)
+                targets = frontier(territory(data, districts, index, seed.revision), count,
+                                   urban_first=policy == URBAN_FIRST)
                 previous = receipt["history"] if args.checkpoint else []
                 request.update(targetTotal=args.target_total, count=count, frontier=targets,
                                priorOwners=sorted({sid for b in previous for sid in b["added"]}))
-            if args.retry_initial:
+            if getattr(args, "deferred", False):
+                from regional_campaign_deferred import recover
+                seed, plan = recover(seed, prior, args.certificate, request, data, districts, catalog, Path(tmp))
+                args.repair_limit = 0
+            elif getattr(args, "planned_500", False):
+                from regional_campaign_plan import planned_500
+                plan = planned_500(args.certificate, request, world, index, data, districts, catalog)
+            elif args.retry_initial:
                 plan = retry_initial(args.retry_initial, seed, args.certificate, request, index, world,
                                      data, districts, catalog)
             else:
                 plan = prepare(request, index, data, districts, catalog, args.survey, world=world)
+        if milestone is not None:
+            check_milestone(plan, milestone)
         atomic(root/"plan.json", plan)
         logging.info("Selected %d sectors across %d batches", len(plan["selected"]), len(plan["groups"]))
         if not args.plan_only:
@@ -261,10 +306,13 @@ def main():
     for name in ("world", "index", "observations", "checkpoint", "out", "catalog", "history"):
         parser.add_argument("--"+name, type=Path, required=name == "out")
     parser.add_argument("--certificate")
+    parser.add_argument("--urban-milestone", type=int)
     parser.add_argument("--retry-initial", type=Path)
     parser.add_argument("--revision")
     target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--deferred", action="store_true")
     target.add_argument("--target-total", type=int)
+    target.add_argument("--planned-500", action="store_true")
     target.add_argument("--neighborhood")
     target.add_argument("--bounds", nargs=4, type=int)
     target.add_argument("--resume", action="store_true")

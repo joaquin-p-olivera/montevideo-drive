@@ -1,7 +1,9 @@
 import { cascadeCulling } from './cascade-culling.js';
 import { distant } from './horizon.js';
 import { sectorCache } from './sectors.js';
-import { Mesh, VertexData } from '@babylonjs/core';
+import { wallFaces, blockers } from './occlusion.js';
+import { splitDense } from './spatial.js';
+import { Mesh, SubMesh, VertexData } from '@babylonjs/core';
 
 const reach = [105, 157, 218, 260, 157];
 // Keep thin trim close to the observer. Only large occluders enter the outer ring.
@@ -77,7 +79,7 @@ function describe({ g, materials }) {
   return { left, right, top, bottom, g, materials, bytes, mesh: null, backdrop: distant(g.kind) };
 }
 
-function upload(scene, { g, materials }) {
+export function upload(scene, { g, materials, split }) {
   const mesh = new Mesh(g.kind, scene);
   const data = new VertexData();
   data.positions = g.positions;
@@ -87,6 +89,11 @@ function upload(scene, { g, materials }) {
   if (g.uv2) data.uvs2 = g.uv2;
   data.colors = g.colors;
   data.applyToMesh(mesh);
+  if (split) {
+    mesh.releaseSubMeshes();
+    SubMesh.CreateFromIndices(0, 0, split, mesh);
+    SubMesh.CreateFromIndices(0, split, g.indices.length - split, mesh);
+  }
   mesh.material = materials.get(g.kind);
   mesh.receiveShadows = !distant(g.kind);
   mesh.freezeWorldMatrix();
@@ -107,15 +114,38 @@ export function streaming(
   sources,
   shadow,
   mirror,
-  { volume = false, fullCasters = false, restoreShadows } = {}
+  {
+    volume = false,
+    fullCasters = false,
+    restoreShadows,
+    smoothUploads = false,
+    clipSun = false,
+    spatial = false,
+  } = {}
 ) {
   const detailRadius = (level) => reach[level] + (volume && level > 0 ? 16 : 0);
   const tiles = sources.map(describe);
+  // Initial CPU sources stay available for remounting even outside the
+  // residency window. Downloaded roof/paint sectors join the list later.
+  const sourceGeometryBytes = tiles.reduce((total, tile) => total + tile.bytes, 0);
+  const walls = [],
+    activeWalls = [];
+  let splitTiles = 0;
+  if (spatial) {
+    for (const tile of tiles) {
+      tile.split = splitDense(tile.g, tile);
+      if (tile.split) splitTiles++;
+      if (tile.g.kind === 'brick' || tile.g.kind === 'plaster') {
+        tile.faces = wallFaces(tile.g);
+        if (tile.faces.length) walls.push(tile);
+      }
+    }
+  }
   const dynamicReflection = scene.meshes.filter(
     (m) => !skipReflection.has(m.name) && !m.name.startsWith('npc-lamp') && !m.name.startsWith('hub')
   );
   const shadowMap = shadow.getShadowMap();
-  const culling = fullCasters ? null : cascadeCulling(shadow);
+  const culling = fullCasters ? null : cascadeCulling(shadow, clipSun);
   const outerRadius = shadow.numCascades > 1 ? shadow.shadowMaxZ + 12 : 0;
   const casterRadius = shadow.getLight?.().shadowFrustumSize > 63 ? 70 : 52;
   const dynamicCasters = shadowMap.renderList.slice();
@@ -140,22 +170,23 @@ export function streaming(
     if (tile.g.indices.BYTES_PER_ELEMENT === 2) compactIndexBytesSaved -= tile.g.indices.byteLength;
     residentTriangles -= tile.g.indices.length / 3;
   }
+  // Network completions can arrive in separate tasks between two frames.
+  // Rebuild visibility once before submission, or at the explicit ready barrier.
+  let dirty = false,
+    refreshes = 0,
+    streamMs = 0,
+    uploadMs = 0;
+  function flush() {
+    if (dirty && !scene.isDisposed) render(focus.center, focus.level);
+  }
   function connect(index, source) {
-    let scheduled = false;
-    function refresh() {
-      if (scheduled) return;
-      scheduled = true;
-      queueMicrotask(() => {
-        scheduled = false;
-        if (!scene.isDisposed) render(focus.center, focus.level);
-      });
-    }
     remote = sectorCache(
       index,
       (groups) => {
         const batch = groups.map((g) => describe(source(g)));
         tiles.push(...batch);
-        refresh();
+        dirty = true;
+        if (!spatial || !smoothUploads) queueMicrotask(flush);
         return batch;
       },
       (batch) => {
@@ -174,7 +205,47 @@ export function streaming(
     remote?.select(center, detailRadius(level));
     render(center, level);
   }
+  const pending = [],
+    retiring = [];
+  function mount(tile) {
+    const { g, bytes } = tile;
+    const start = performance.now();
+    tile.mesh = upload(scene, tile);
+    uploadMs += performance.now() - start;
+    culling?.track(tile.mesh);
+    uploadedTiles++;
+    residentTiles++;
+    residentBytes += bytes;
+    if (g.indices.BYTES_PER_ELEMENT === 2) compactIndexBytesSaved += g.indices.byteLength;
+    residentTriangles += g.indices.length / 3;
+  }
+  // Only speculative uploads are spread across frames. Visible geometry
+  // always mounts immediately, even on a teleport or a late sector arrival.
+  function prefetch() {
+    // Disable immediately, then free a few buffers per frame rather than
+    // disposing a whole block on the same simulation step. Give both
+    // queues a chance even if a single mesh exceeds the time budget.
+    const start = performance.now();
+    flush();
+    for (let i = 0; i < 4 && retiring.length; i++) {
+      release(retiring.pop());
+      if (performance.now() - start >= 0.6) break;
+    }
+    for (let i = 0; i < 4 && pending.length; i++) {
+      const tile = pending.pop();
+      mount(tile);
+      tile.mesh.setEnabled(false);
+      tile.enabled = false;
+      if (performance.now() - start >= 1) break;
+    }
+  }
   function render(center, level) {
+    dirty = false;
+    refreshes++;
+    const start = performance.now();
+    // Rebuild against current bounds, dropping detached or stale sectors.
+    pending.length = retiring.length = 0;
+    let retained = 0;
     const { x, z } = center;
     const mirrorRange = reflectionReach[level];
     const reflect = dynamicReflection.slice(),
@@ -183,21 +254,32 @@ export function streaming(
     for (const tile of tiles) {
       const d2 =
         Math.max(0, tile.left - x, x - tile.right) ** 2 + Math.max(0, tile.top - z, z - tile.bottom) ** 2;
-      const { g, bytes, backdrop } = tile;
+      const { g, backdrop } = tile;
       const range = backdrop ? 685 : g.kind === 'sea' || g.kind === 'sand' ? 285 : detailRadius(level);
       // A short prefetch ring ahead of reveal, plus hysteresis so backing
       // up or turning near a threshold doesn't churn the same GPU buffers.
       if (!tile.mesh) {
         if (d2 > (range + 22) ** 2) continue;
-        tile.mesh = upload(scene, tile);
-        culling?.track(tile.mesh);
-        uploadedTiles++;
-        residentTiles++;
-        residentBytes += bytes;
-        if (g.indices.BYTES_PER_ELEMENT === 2) compactIndexBytesSaved += g.indices.byteLength;
-        residentTriangles += g.indices.length / 3;
+        if (smoothUploads && d2 > range ** 2) {
+          tile.margin = Math.sqrt(d2) - range;
+          pending.push(tile);
+          continue;
+        }
+        mount(tile);
       } else if (d2 > (range + 48) ** 2) {
-        release(tile);
+        // Re-selecting rebuilds this queue so turning back can reuse the
+        // mesh. Bound both the backlog and its memory, including teleports.
+        if (
+          smoothUploads &&
+          d2 < (range + 85) ** 2 &&
+          retiring.length < 64 &&
+          retained + tile.bytes <= 8 * 1024 * 1024
+        ) {
+          if (tile.enabled) tile.mesh.setEnabled(false);
+          tile.enabled = false;
+          retiring.push(tile);
+          retained += tile.bytes;
+        } else release(tile);
         continue;
       }
       // Stop drawing each shell as its detailed facade cell arrives.
@@ -221,23 +303,46 @@ export function streaming(
         casters.push(tile.mesh);
       if (d2 < mirrorRange ** 2 && !skipReflection.has(g.kind)) reflect.push(tile.mesh);
     }
+    if (pending.length) pending.sort((a, b) => b.margin - a.margin);
+    activeWalls.length = 0;
+    for (const tile of walls) if (tile.enabled) activeWalls.push(tile);
     shadowMap.renderList = casters;
     // Streaming snapshots the original casters before pedestrian imports finish.
     restoreShadows?.();
     mirror.renderList = reflect;
+    streamMs += performance.now() - start;
   }
   return {
     select,
+    blockers: (eye, planes) => blockers(activeWalls, eye, planes),
+    prefetch: smoothUploads ? prefetch : undefined,
+    work: () => ({
+      sourceGeometryBytes,
+      residentBytes,
+      uploadedTiles,
+      evictedTiles,
+      queuedUploads: pending.length,
+      refreshes,
+      streamMs,
+      uploadMs,
+    }),
     connect,
-    ready: () => remote?.ready(),
+    async ready() {
+      await remote?.ready();
+      flush();
+    },
     stats: () => ({
       shadowPasses: culling?.stats(),
       network: remote?.stats(),
       tiles: tiles.length,
+      splitTiles,
+      refreshes,
       activeTiles,
       backdropTiles,
       residentTiles,
       uploadedTiles,
+      queuedUploads: pending.length,
+      queuedReleases: retiring.length,
       evictedTiles,
       residentBytes,
       residentTriangles,

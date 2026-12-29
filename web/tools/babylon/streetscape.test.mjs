@@ -1,5 +1,5 @@
 import { groundGrid } from '../../src/babylon/terrain.js';
-import { retailPaving, bedPaving } from '../../src/babylon/fronts.js';
+import { retail, retailPaving, bedPaving } from '../../src/babylon/fronts.js';
 import { shopRecesses, shopType } from '../../src/babylon/facade-shops.js';
 import { triangles } from '../../src/babylon/surface-data.js';
 import * as Geo from '../../src/geometry/index.js';
@@ -141,10 +141,50 @@ test('facade courses keep their metric size and distinct relief through a sheare
       assert.equal(g.attributes.uv.getY(k), 2 + 1.5 * uv.getY(k) + 0.5 * g.attributes.position.getX(k));
     }
   assert.equal(panelUV(g, m, 1, uv), 'boards');
-  for (const kind of ['fieldstone', 'roller', 'slips', 'boards', 'ribs']) {
+  for (const kind of ['fieldstone', 'roller', 'slips', 'boards', 'ribs', 'folded-sheet']) {
     const { albedo, normal } = relief(kind);
     assert.ok(new Set(albedo.data).size > 2);
     assert.ok(new Set(normal.data).size > 3);
+  }
+});
+
+test('Play keeps 3D folds on both Ta-Ta faces with one texture period per rib', (t) => {
+  canvas(t);
+  const sample = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
+  const details = solanoDetails(
+    sample,
+    new Ground(sample),
+    undefined,
+    undefined,
+    false,
+    false,
+    false,
+    null,
+    null,
+    true
+  );
+  const panels = [];
+  retail(
+    details,
+    (kind, geo) => {
+      if (kind === 'folded-sheet') panels.push(geo);
+    },
+    { integral: true }
+  );
+  assert.equal(panels.length, 2);
+  for (const [i, folds] of [54, 38].entries()) {
+    const { position, normal, uv } = panels[i].attributes;
+    assert.equal(panels[i].index.count, folds * 4 * 6);
+    for (let j = 0; j < folds; j++) {
+      const start = j * 16;
+      assert.ok(Math.abs(position.getZ(start) - position.getZ(start + 8) - 0.052) < 1e-6);
+      assert.equal(uv.getX(start + 15) - uv.getX(start), 1 / 8);
+      assert.equal(normal.getZ(start + 8), -1);
+      if (j > 0) {
+        assert.equal(position.getX(start - 1), position.getX(start));
+        assert.equal(uv.getX(start - 1), uv.getX(start));
+      }
+    }
   }
 });
 

@@ -26,7 +26,7 @@ export function vehicleRotation(out, roll, heading, pitch) {
 
 // The surveyed geometry uses column-major right handed transforms.
 // A single copy of each crown, trunk and floor is shared across all its sites.
-export function templates(scene, instances, texture, study = false) {
+export function templates(scene, instances, texture, study = false, trackStatic = false) {
   const groups = [];
   for (const source of instances) {
     const tree = source.name.startsWith('tree-'),
@@ -80,6 +80,9 @@ export function templates(scene, instances, texture, study = false) {
     }
     const tint = (grass || source.instanceColor) && new Float32Array(matrices.length / 4);
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    // Compaction reassigns slots. Static instances need their own current
+    // transform as history, never the previous occupant of that slot.
+    if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);
     if (tint) mesh.thinInstanceSetBuffer('color', tint, 4, false);
     const lod = source.userData.instanceLOD;
     function select(x, y, reach) {
@@ -115,7 +118,8 @@ export function templates(scene, instances, texture, study = false) {
       mesh.thinInstanceCount = Math.max(1, count);
       if (count) {
         mesh.thinInstanceBufferUpdated('matrix');
-        if (tint) mesh.thinInstanceBufferUpdated('color');
+        if (trackStatic) mesh.thinInstanceBufferUpdated('previousMatrix');
+        if (tint) mesh.thinInstancePartialBufferUpdate('color', count, 0);
         if (!grass) mesh.thinInstanceRefreshBoundingInfo();
       }
       return count;
@@ -133,7 +137,8 @@ export function rig(scene, pilot, texture) {
           scene,
           instances.filter((m) => !m.name.startsWith('tree-')),
           texture,
-          pilot.riveraTrial
+          pilot.riveraTrial,
+          pilot.trackStatic
         ),
         ...grove(scene, pilot, texture),
       ]

@@ -1,14 +1,18 @@
 name: Territorial expansion campaign
+run-name: ${{ inputs.urban_target > 0 && format('Urban {0} / 1000 · {1} · retry {2}', inputs.urban_target, inputs.operation, inputs.chain_retry) || github.workflow }}
+concurrency:
+  group: ${{ inputs.urban_target > 0 && 'territorial-urban-chain' || github.run_id }}
+  cancel-in-progress: false
 on:
   workflow_dispatch:
     inputs:
       operation:
         type: choice
         description: Plan, build, verify or prepare a checkpoint for integration
-        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover]
+        options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover, backup, restore-backup, prime, benchmark-browser, verify-delta]
         default: campaign-plan
       area:
-        description: Neighborhood, four half-open grid bounds, or auto-400 for a target world size
+        description: Neighborhood, grid bounds, auto-N (urban first), planned-500 or deferred
         default: 'Pocitos'
       campaign_source:
         type: choice
@@ -16,7 +20,7 @@ on:
         options: [pilot-304, reference-300, resume, repair, next]
         default: pilot-304
       checkpoint_run:
-        description: Previous run for resume, repair, next, verification, quality or recovery
+        description: Checkpoint run, restore source key or base..target runs for verify-delta
       certificate:
         description: Approved certificate for resume, repair, next, verification, quality or recovery
       batch_size:
@@ -39,6 +43,14 @@ on:
         description: New sectors (2–256)
         type: number
         default: 4
+      urban_target:
+        description: Continuous urban milestone (0 disables chaining, start with restore-backup at 500)
+        type: number
+        default: 0
+      chain_retry:
+        description: Automatic retries used at this milestone
+        type: number
+        default: 0
   pull_request:
     paths:
       - .github/workflows/regional-territorial-campaign.yml
@@ -47,6 +59,8 @@ on:
       - pipeline/regional_recovery*.py
       - pipeline/reference/recovery/**
       - pipeline/reference/recovery-approved.zip
+      - pipeline/reference/expansion-500.zip
+      - web/tools/smoke-regional-lab.py
       - pipeline/regional_campaign_*.py
       - pipeline/regional_revisit_views.py
       - pipeline/territory_tests/**
@@ -54,6 +68,19 @@ permissions:
   contents: read
   actions: read
 jobs:
+  guard:
+    if: github.event_name == 'workflow_dispatch' && inputs.urban_target > 0
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            pipeline
+            architecture
+      - run: python pipeline/regional_campaign_chain.py validate
+        env:
+          CHAIN_INPUTS: ${{ toJSON(inputs) }}
   verify:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
@@ -118,11 +145,15 @@ jobs:
           path: data/verified/
           if-no-files-found: error
   campaign:
-    if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'campaign' || inputs.operation == 'campaign-plan')
+    needs: guard
+    if: >-
+      always() && !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (inputs.urban_target == 0 || needs.guard.result == 'success') &&
+      (inputs.operation == 'campaign' || inputs.operation == 'campaign-plan')
     runs-on: ubuntu-24.04
     outputs:
       complete: ${{ steps.checkpoint.outputs.complete }}
-      certificate: ${{ steps.checkpoint.outputs.certificate }}
+      certificate: ${{ steps.upload.outcome == 'success' && steps.checkpoint.outputs.certificate || '' }}
     timeout-minutes: 350
     env:
       PYTHONPATH: pipeline
@@ -135,6 +166,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout: |
+            .github
+            pipeline
+            architecture
+            web
       - uses: ./.github/actions/photo-inputs
         if: inputs.campaign_source == 'pilot-304' || inputs.campaign_source == 'reference-300'
         with:
@@ -162,6 +198,7 @@ jobs:
         if: inputs.campaign_source == 'next'
         env:
           GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_RUN: ${{ inputs.checkpoint_run }}
           CERTIFICATE: ${{ inputs.certificate }}
         run: python pipeline/regional_campaign_history.py "$CERTIFICATE" data/history
       - name: Install pinned Roofer 1.0.0
@@ -190,7 +227,7 @@ jobs:
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
       - name: Identify the failed initial campaign
         id: retry
-        if: inputs.campaign_source == 'next' && startsWith(inputs.area, 'auto-') && contains(inputs.area, '-retry-')
+        if: inputs.urban_target == 0 && inputs.campaign_source == 'next' && startsWith(inputs.area, 'auto-') && contains(inputs.area, '-retry-')
         env:
           AREA: ${{ inputs.area }}
         run: |
@@ -210,7 +247,8 @@ jobs:
           MODE: ${{ inputs.operation }}
           COUNT: ${{ inputs.count }}
           SIZE: ${{ inputs.batch_size }}
-          LIMIT: ${{ inputs.max_batches }}
+          LIMIT: ${{ inputs.urban_target > 0 && 2 || inputs.max_batches }}
+          MILESTONE: ${{ inputs.urban_target }}
           PHOTOS: ${{ inputs.photo_limit }}
           CERTIFICATE: ${{ inputs.certificate }}
           MAPILLARY_ACCESS_TOKEN: ${{ inputs.operation == 'campaign' && secrets.MAPILLARY_ACCESS_TOKEN || '' }}
@@ -225,13 +263,24 @@ jobs:
             args+=(--world data/world --revision "$REVISION" --index data/seed/index/index.json --observations data/prior/observations.json)
           fi
           if [[ -d data/history ]]; then args+=(--history data/history); fi
-          if [[ "$SOURCE" == resume ]]; then
+          if [[ "$MILESTONE" -gt 0 ]]; then
+            args+=(--urban-milestone "$MILESTONE" --repair-limit 5)
+            if [[ "$SOURCE" == resume ]]; then
+              args+=(--resume)
+            else
+              args+=(--target-total "$MILESTONE" --batch-size "$SIZE" --photo-limit "$PHOTOS")
+            fi
+          elif [[ "$SOURCE" == resume ]]; then
             args+=(--resume)
           elif [[ "$SOURCE" == repair ]]; then
             args+=(--repair data/failure)
           else
             args+=(--count "$COUNT" --batch-size "$SIZE" --photo-limit "$PHOTOS")
-            if [[ "$AREA" =~ ^auto-([0-9]+)(-retry-[0-9]+)?$ ]]; then
+            if [[ "$AREA" == deferred ]]; then
+              args+=(--deferred)
+            elif [[ "$AREA" == planned-500 ]]; then
+              args+=(--planned-500 --repair-limit 5)
+            elif [[ "$AREA" =~ ^auto-([0-9]+)(-retry-[0-9]+)?$ ]]; then
               args+=(--target-total "${BASH_REMATCH[1]}" --repair-limit 5)
               if [[ -d data/failure ]]; then args+=(--retry-initial data/failure); fi
             elif [[ "$AREA" =~ ^-?[0-9]+([[:space:]]+-?[0-9]+){3}$ ]]; then
@@ -247,6 +296,7 @@ jobs:
         if: always() && hashFiles('data/series/plan.json') != ''
         run: |
           jq -r '"## Territorial campaign", "Selected \(.selected | length) of \(.eligible) eligible sectors in \(.groups | length) batches.", "", "| Batch | New sectors |", "| --- | --- |", (.groups | to_entries[] | "| \(.key + 1) | \(.value | map(length) | add) |")' data/series/plan.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.urbanSelection // empty | "Urban priority selected \(.urbanSectors) sectors covering \(.urbanAreaM2 / 1000000) km² of urban land. Sectors outside urban land — \(if .otherSectors == [] then "none" else .otherSectors | join(", ") end)."' data/series/plan.json >> "$GITHUB_STEP_SUMMARY"
       - name: Locate the last certified checkpoint even after a later failure
         id: checkpoint
         if: always() && hashFiles('data/series/latest.json') != ''
@@ -255,13 +305,17 @@ jobs:
           jq -r '"complete=\(.complete)","certificate=\(.certificate)"' data/series/latest.json >> "$GITHUB_OUTPUT"
           cat data/series/latest.json >> "$GITHUB_STEP_SUMMARY"
           if [[ -f data/series/progress.json ]]; then
+            jq -r '.urban // empty | "Certified urban coverage reached \(.reached) of \(.total) sectors, including \(.added) in this campaign."' data/series/progress.json >> "$GITHUB_STEP_SUMMARY"
             jq -r '"", "Certified \(.reached) of \(.target) sectors. First pass analyzed \(.camera.analyzed) images out of \(.camera.allocated) allocated. Repairs \(.repairs)."' data/series/progress.json >> "$GITHUB_STEP_SUMMARY"
           fi
+          jq -r '.history[] | select(.verification.browserCoverage) | .verification.browserCoverage | "Chromium visited \(.visited) sectors and reused \(.reused | length) single-core observations."' "data/series/$(jq -r .directory data/series/latest.json)/certificate.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        id: upload
         if: always() && steps.checkpoint.outputs.directory != ''
         with:
           name: territorial-checkpoint
           path: data/series/${{ steps.checkpoint.outputs.directory }}/
+          retention-days: ${{ inputs.urban_target > 0 && steps.checkpoint.outputs.complete == 'false' && 7 || 0 }}
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
@@ -272,10 +326,122 @@ jobs:
             data/series/latest.json
             data/series/progress.json
             data/series/diagnostics/
+  verify-delta:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'verify-delta'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Identify the two integration runs
+        id: runs
+        env:
+          PAIR: ${{ inputs.checkpoint_run }}
+        run: |
+          [[ "$PAIR" =~ ^([0-9]+)[.][.]([0-9]+)$ ]]
+          echo "base=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "target=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            pipeline
+            architecture
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy geopandas rasterio pillow 'laspy[lazrs]>=2.5' 'mapbox_earcut>=1.0' shapely==2.2.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.runs.outputs.base }}
+          name: regional-integration
+          path: data/base
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.runs.outputs.target }}
+          name: regional-integration
+          path: data/target
+      - run: python pipeline/regional_campaign_delta.py compare data/base data/target data/delta
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-integration-delta
+          path: |
+            data/comparison.json
+            data/delta/
+          if-no-files-found: error
+  prime:
+    if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'prime' || inputs.operation == 'benchmark-browser')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      CERTIFICATE: ${{ inputs.certificate }}
+      CHECKPOINT_RUN: ${{ inputs.checkpoint_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            pipeline
+            architecture
+            web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: territorial-checkpoint
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.checkpoint_run }}
+          path: data/checkpoint
+      - name: Install geometry and facade checks
+        run: |
+          python -m pip install numpy scipy geopandas rasterio pillow 'laspy[lazrs]>=2.5' 'mapbox_earcut>=1.0' shapely==2.2.0
+          npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: Compare a full traversal with a replay of the last batch
+        if: inputs.operation == 'benchmark-browser'
+        run: |
+          python -m pip install playwright
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          export CHROMIUM_PATH
+          CHROMIUM_PATH=$(command -v google-chrome)
+          python pipeline/regional_campaign_benchmark.py "$CERTIFICATE"
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'benchmark-browser'
+        with:
+          name: browser-benchmark
+          path: data/browser.json
+          if-no-files-found: error
+      - name: Restore the selected evidence
+        if: inputs.operation == 'prime'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python pipeline/regional_campaign_history.py "$CERTIFICATE" data/history
+      - name: Compare cold and warm integration on identical inputs
+        if: inputs.operation == 'prime'
+        env:
+          NODE_PATH: ${{ github.workspace }}/data/check/node_modules
+        run: python pipeline/regional_campaign_products.py prime "$CERTIFICATE"
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'prime'
+        with:
+          name: integration-benchmark
+          path: data/products/benchmark.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'prime'
+        with:
+          name: regional-products-${{ inputs.certificate }}
+          path: data/products/
+          if-no-files-found: error
   quality:
-    needs: campaign
+    needs: [guard, campaign]
     if: >-
       always() && !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (inputs.urban_target == 0 || needs.guard.result == 'success') &&
       ((inputs.operation == 'quality' || inputs.operation == 'recover') || (needs.campaign.result == 'success' && needs.campaign.outputs.complete == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -300,6 +466,13 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.checkpoint_run || github.run_id }}
           path: data/checkpoint
+      - name: Keep a quality retry independently recoverable
+        if: inputs.urban_target > 0 && inputs.operation == 'quality'
+        uses: actions/upload-artifact@v4
+        with:
+          name: territorial-checkpoint
+          path: data/checkpoint/
+          if-no-files-found: error
       - name: Install geometry and facade checks
         run: |
           python -m pip install numpy scipy geopandas rasterio pillow 'laspy[lazrs]>=2.5' 'mapbox_earcut>=1.0' shapely==2.2.0
@@ -307,10 +480,40 @@ jobs:
       - name: Recover the latest successful survey for this certificate
         env:
           GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_RUN: ${{ inputs.checkpoint_run }}
           CERTIFICATE: ${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
         run: python pipeline/regional_campaign_history.py "$CERTIFICATE" data/history
+      - name: Find products for the previous certificate
+        id: products
+        if: inputs.certificate != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.certificate }}
+        run: |
+          parent=$(jq -r '.history[0].sourceCertificate // empty' data/checkpoint/certificate.json)
+          for candidate in "$SOURCE" "$parent"; do
+            if [[ "$candidate" =~ ^[0-9a-f]{64}$ ]]; then
+              number=$(python pipeline/regional_campaign_products.py locate "$candidate")
+              if [[ -n "$number" ]]; then
+                echo "run=$number" >> "$GITHUB_OUTPUT"
+                echo "source=$candidate" >> "$GITHUB_OUTPUT"
+                break
+              fi
+            fi
+          done
+      - uses: actions/download-artifact@v4
+        id: reuse
+        if: steps.products.outputs.run != ''
+        continue-on-error: true
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.products.outputs.run }}
+          name: regional-products-${{ steps.products.outputs.source }}
+          path: data/prior-products
       - name: Refresh legacy layers and verify all integration assets
         env:
+          SOURCE: ${{ steps.products.outputs.source }}
+          REUSE: ${{ steps.reuse.outcome }}
           CERTIFICATE: ${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
           MAPILLARY_ACCESS_TOKEN: ${{ inputs.quality_owners > 0 && inputs.photo_limit > 1 && secrets.MAPILLARY_ACCESS_TOKEN || '' }}
           NODE_PATH: ${{ github.workspace }}/data/check/node_modules
@@ -318,8 +521,9 @@ jobs:
           RECOVER: ${{ inputs.operation == 'recover' }}
           LIMIT: ${{ inputs.photo_limit }}
         run: |
-          extra=()
-          if [[ -d data/history ]]; then extra=(--history data/history); fi
+          extra=(--products data/products)
+          if [[ "$REUSE" == success ]]; then extra+=(--reuse data/prior-products --source-certificate "$SOURCE"); fi
+          if [[ -d data/history ]]; then extra+=(--history data/history); fi
           if [[ "$RECOVER" == true ]]; then extra+=(--recover-added); fi
           python pipeline/regional_campaign_quality.py "${extra[@]}" --checkpoint data/checkpoint --certificate "$CERTIFICATE" \
             --out data/integration --owners "$OWNERS" --photo-limit "$LIMIT"
@@ -333,6 +537,44 @@ jobs:
           jq -r '"## Expansion assembly", "New sectors \(.added | length), resolved references \(.resolved | length), pending references \(.pending | length).", "Measured fronts \(.sources.measuredFronts), remaining \(.sources.pendingFronts). Complementary source queries cover \(.sources.queriedOwners) sectors."' data/integration/assembly.json >> "$GITHUB_STEP_SUMMARY"
           jq -r '.approvals | "Approved catalog \(.revision) with \(.totals.buildings) fallback buildings, \(.totals.props) prop changes and \(.totals.colors) colors."' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
           jq -r '"## Recovery previews", (.totals | "Estimated buildings \(.estimated)/\(.rejected). Prop previews \(.propPreviews)/\(.flagged). New colors \(.measured), pending \(.missing). Proposed matches \(.proposed)/\(.overlapping).")' data/integration/recovery/recovery.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## Incremental integration", (.layers | to_entries[] | "\(.key) reused \(.value.reused), rebuilt \(.value.rebuilt)")' data/products/timings.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Package changed files against the prior integration
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_RUN: ${{ inputs.checkpoint_run }}
+        run: |
+          base=data/history
+          if [[ ! -f "$base/integration.json" ]]; then
+            parent=$(jq -r '.history[0].sourceCertificate // empty' data/checkpoint/certificate.json)
+            if [[ ! "$parent" =~ ^[0-9a-f]{64}$ ]]; then exit 0; fi
+            base=data/parent-history
+            if ! python pipeline/regional_campaign_history.py "$parent" "$base"; then
+              echo "::warning::Previous integration unavailable. Delivering the full export."
+              exit 0
+            fi
+            if [[ ! -f "$base/integration.json" ]]; then exit 0; fi
+            jq -e --arg parent "$parent" '.certificate == $parent' "$base/integration.json"
+          fi
+          python pipeline/regional_campaign_delta.py pack "$base" data/integration data/delta
+          jq -r '"## Integration delta", "Reused \(.reused) files, added \(.added | length), updated \(.changed | length), removed \(.removed | length)."' data/delta/delta.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('data/delta/delta.json') != ''
+        with:
+          name: regional-integration-delta
+          path: data/delta/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-integration-metrics
+          path: |
+            data/products/timings.json
+            data/products/changes.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-products-${{ (inputs.operation == 'quality' || inputs.operation == 'recover') && inputs.certificate || needs.campaign.outputs.certificate }}
+          path: data/products/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: inputs.operation == 'recover'
         with:
@@ -364,3 +606,101 @@ jobs:
             data/integration/integration.json
             data/integration/observations.json
           if-no-files-found: error
+  archive:
+    needs: [guard, campaign, quality]
+    outputs:
+      verified: ${{ steps.milestone.outputs.verified }}
+    if: >-
+      always() && !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (inputs.urban_target == 0 || needs.guard.result == 'success') &&
+      (inputs.operation == 'backup' || inputs.operation == 'restore-backup' || needs.quality.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: archive-${{ needs.campaign.outputs.certificate || inputs.certificate }}
+      cancel-in-progress: false
+    env:
+      CERTIFICATE: ${{ needs.campaign.outputs.certificate || inputs.certificate }}
+      SOURCE: ${{ (inputs.operation == 'backup' || inputs.operation == 'restore-backup') && inputs.checkpoint_run || github.run_id }}
+      MODE: ${{ inputs.operation == 'restore-backup' && 'restore-backup' || 'backup' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            pipeline
+            architecture
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        if: env.MODE == 'backup'
+        with:
+          name: territorial-checkpoint
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.campaign.outputs.certificate && github.run_id || inputs.checkpoint_run }}
+          path: data/checkpoint
+      - uses: actions/download-artifact@v4
+        if: env.MODE == 'backup'
+        with:
+          name: regional-evidence-${{ env.CERTIFICATE }}
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE }}
+          path: data/history
+      - run: python -m pip install numpy scipy geopandas rasterio pillow shapely==2.2.0
+      - name: Verify an unpublished backup by downloading and restoring all parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python pipeline/regional_campaign_backup.py "$MODE" "$SOURCE" "$CERTIFICATE" data
+          echo "Verified checkpoint $CERTIFICATE with source key $SOURCE." >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirm restored urban coverage before continuing
+        id: milestone
+        if: inputs.urban_target > 0
+        env:
+          CHAIN_INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          python pipeline/regional_campaign_chain.py verify
+          echo "verified=$CERTIFICATE" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-backup-report
+          path: data/verified/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: env.MODE == 'restore-backup' || (inputs.urban_target > 0 && inputs.operation == 'backup')
+        with:
+          name: territorial-checkpoint
+          path: data/restored/checkpoint/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: env.MODE == 'restore-backup' || (inputs.urban_target > 0 && inputs.operation == 'backup')
+        with:
+          name: restored-evidence-${{ env.CERTIFICATE }}
+          path: data/restored/history/
+          if-no-files-found: error
+  advance:
+    needs: [guard, campaign, quality, archive]
+    if: >-
+      always() && !cancelled() && needs.guard.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            pipeline
+            architecture
+      - name: Continue from the last uploaded checkpoint or verified archive
+        env:
+          CHAIN_INPUTS: ${{ toJSON(inputs) }}
+          JOBS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+        run: python pipeline/regional_campaign_chain.py advance

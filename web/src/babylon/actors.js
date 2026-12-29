@@ -1,3 +1,5 @@
+import { extent, instanceView } from './instance-view.js';
+import { trafficSteps } from './cadence.js';
 import { startWalking } from '../sidewalk-behavior.mjs';
 import { loadTorino } from './torino.js';
 import { busDoors } from '../bus-doors.js';
@@ -189,7 +191,7 @@ function population(props, models, signals, ground, arrays, integral, shape, urb
       if (parked) vehicles.push(...parked.bodies);
     }
     // Limit advancement per traffic snapshot even on a slow software GPU.
-    const steps = Math.max(1, Math.ceil(dt * 30));
+    const steps = trafficSteps(dt);
     for (let i = 0; i < steps; i++) {
       time += dt / steps;
       traffic.update(dt / steps, time, camera.position);
@@ -304,7 +306,9 @@ function contact(length = 2.43, width = 1.07) {
   return data;
 }
 
-function batch(scene, name, data, source, colors, radius, integral, parked, close, cast) {
+function batch(scene, name, data, source, colors, radius, integral, parked, close, cast, view) {
+  const bounds = view && extent(data.positions);
+  const casts = name !== 'contact' && name !== 'lamp';
   const mesh = new Mesh('npc-' + name, scene);
   data.applyToMesh(mesh);
   const mat = (mesh.material = new PBRMaterial(mesh.name, scene));
@@ -360,6 +364,7 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.thinInstanceSetBuffer('matrix', matrix, 16, false);
   if (tint) mesh.thinInstanceSetBuffer('color', tint, 4, false);
+  let nearby;
   function pack(input, attributes, player, count) {
     const poses = input.instanceMatrix.array;
     for (let i = 0; i < input.count; i++) {
@@ -372,6 +377,8 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
         (!integral && (x + 108) ** 2 + (z + 191) ** 2 > 196 ** 2)
       )
         continue;
+      if (input === source) nearby++;
+      if (view?.skip(poses, offset, bounds, casts)) continue;
       if (labels) {
         const tile = (input === source ? close.moving : close.parked)?.getX(i) ?? i;
         labels[count] = (input === source ? 1 : -1) * (1 + (tile % 128));
@@ -391,6 +398,7 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
     return count;
   }
   return (player) => {
+    nearby = 0;
     const moving = pack(source, colors, player, 0);
     const count = parked ? pack(parked, parked.instanceColor, player, moving) : moving;
     mesh.setEnabled(count > 0);
@@ -399,10 +407,10 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
     mesh.thinInstanceCount = Math.max(1, count);
     if (count) {
       mesh.thinInstanceBufferUpdated('matrix');
-      if (tint) mesh.thinInstanceBufferUpdated('color');
-      if (labels) mesh.thinInstanceBufferUpdated('fleetSerial');
+      if (tint) mesh.thinInstancePartialBufferUpdate('color', count, 0);
+      if (labels) mesh.thinInstancePartialBufferUpdate('fleetSerial', count, 0);
     }
-    return moving;
+    return nearby;
   };
 }
 
@@ -420,7 +428,8 @@ export async function createActors(
   street = false,
   wardrobe,
   volume = false,
-  urban = null
+  urban = null,
+  clipInstances = false
 ) {
   const finish = { lights: 0 };
   if (integral && texture) {
@@ -453,7 +462,7 @@ export async function createActors(
   const sim = population(props, models, signals, ground, city.arrays, integral, shape, urban);
   const { people, traffic } = sim;
   if (cast) cast.torso = people.torso;
-  const uploads = [];
+  const buses = [];
   for (const driver of traffic.buses ?? []) {
     const asset =
       driver.model === 'diesel' && texture
@@ -463,10 +472,12 @@ export async function createActors(
           })
         : null;
     const show = busRenderer(scene, driver, texture, geometry, contact, asset);
-    uploads.push((observer) => show(observer, traffic.cars.includes(driver), finish.lights));
+    buses.push((observer) => show(observer, traffic.cars.includes(driver), finish.lights));
   }
+  const uploads = [];
+  const view = clipInstances ? instanceView() : null;
   const draw = (kind, data, source, colors, radius, parked, close) =>
-    batch(scene, kind, data, source, colors, radius, integral, parked, close, cast);
+    batch(scene, kind, data, source, colors, radius, integral, parked, close, cast, view);
   let near = 0,
     far = 0,
     visiblePeople = 0,
@@ -570,8 +581,20 @@ export async function createActors(
   for (const lamp of signals.lamps)
     uploads.push(draw('lamp', geometry([[lamp.geometry]]), lamp, lamp.instanceColor, 190));
 
+  // In Play the final camera is chosen after simulation (including a bus
+  // seat or a review camera). Pack from the original streams on every draw,
+  // even when the camera turns without a simulation tick.
+  let lastObserver;
+  function submit(planes, sun, cones) {
+    if (!lastObserver) return;
+    view?.begin(planes, sun, cones);
+    near = far = 0;
+    for (const upload of uploads) upload(lastObserver);
+  }
   return {
     traffic,
+    submit,
+    visibility: view?.stats,
     vehicles: sim.vehicles,
     parkedBodies: sim.parked?.bodies ?? [],
     finish,
@@ -607,8 +630,9 @@ export async function createActors(
       cast?.update(people, observer, sim.clock, level);
       articulate(people, reactions, cast?.replaced);
       visibleParked = sim.parked?.select(observer) ?? 0;
-      near = far = 0;
-      for (const upload of uploads) upload(observer);
+      for (const show of buses) show(observer);
+      lastObserver = observer;
+      if (!view) submit();
     },
     stats: () => ({
       cars: traffic.cars.length,

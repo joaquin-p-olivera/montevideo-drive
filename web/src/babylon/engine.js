@@ -1,3 +1,18 @@
+import { firstView } from './frame-check.js';
+import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
+import {
+  animatedUVs,
+  surfaceSamples,
+  prepareInstances,
+  retainStudyEffects,
+  studyBindings,
+} from './solano-preparation.js';
+import { solanoDay } from './solano-day.js';
+import { applyEnamel } from './solano-skin.js';
+import { TrimCoverage } from './trim-coverage.js';
+import { historySample, resolveMotion, limitJitter } from './play-history.js';
+import { PaintCoverage, preparePaint } from './paint-coverage.js';
+import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
@@ -23,6 +38,7 @@ import { atmosphere } from './skyline.js';
 import { frontFinish } from './fronts.js';
 import { carFinish } from './sedan.js';
 import {
+  PostProcess,
   SceneInstrumentation,
   TAARenderingPipeline,
   WebGPUEngine,
@@ -31,6 +47,7 @@ import {
   Vector3,
   Color3,
   FreeCamera,
+  Frustum,
   DirectionalLight,
   ShadowGenerator,
   CascadedShadowGenerator,
@@ -50,7 +67,7 @@ import { rainfall } from './rain.js';
 import { daylight, grade } from './daylight.js';
 import { probe, sun, surface, casts } from './look.js';
 
-export async function prepareGPU(canvas, integral, webgl = false) {
+export async function prepareGPU(canvas, integral, webgl = false, opaque = false) {
   if (webgl) {
     const engine = new Engine(canvas, true, { disableWebGL2Support: false }, false);
     if (engine.webGLVersion < 2) {
@@ -67,6 +84,9 @@ export async function prepareGPU(canvas, integral, webgl = false) {
   const engine = new WebGPUEngine(canvas, {
     antialias: true,
     adaptToDeviceRatio: false,
+    // Play draws a full opaque world. Intermediate post-process alpha
+    // must never expose the page background when the canvas is composed.
+    premultipliedAlpha: !opaque,
     // Babylon filters requested features against the selected adapter.
     ...(integral ? { deviceDescriptor: { requiredFeatures: ['timestamp-query'] } } : {}),
   });
@@ -79,9 +99,18 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   let { enhanced, graded, planar, integral } = settings;
   if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
+  const bindings = settings.preparePipelines ? studyBindings() : null;
+  if (bindings) retainStudyEffects(engine);
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
   scene.useRightHandedSystem = true;
+  // Play consumes DOM pointer deltas. Map destinations use map coordinates,
+  // so dragging the camera never needs a ray query through the district.
+  if (pilot?.stablePlay) {
+    scene.skipPointerMovePicking = true;
+    scene.skipPointerDownPicking = true;
+    scene.skipPointerUpPicking = true;
+  }
   const camera = new FreeCamera('eye', new Vector3(0, 2, 8), scene);
   camera.minZ = 0.14;
   camera.maxZ = integral ? 950 : 380;
@@ -104,6 +133,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   light.shadowFrustumSize = 60;
   light.shadowMinZ = 1;
   light.shadowMaxZ = 210;
+  // Snap sun movement to the actual depth-map texel grid in normal Play.
+  if (pilot?.stablePlay) pilot.shadowResolution = 2048;
   if (pilot?.film?.shadows)
     pilot.shadowResolution = Math.min(2560, scene.getEngine().getCaps().maxTextureSize);
   const cascades =
@@ -173,6 +204,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         return null;
       });
     }
+    pilot.trackStatic = !!(
+      settings.temporal &&
+      pilot.stablePlay &&
+      engine.isWebGPU &&
+      engine.getCaps().texelFetch
+    );
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (pilot.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
@@ -201,7 +238,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.streetStudy,
       pilot.wardrobe,
       pilot.volume,
-      pilot.urban
+      pilot.urban,
+      settings.spatial
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
     for (const mesh of scene.meshes) {
@@ -296,15 +334,37 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (integral) {
       finishFacade(mat, g.kind, texture, g.map);
-      if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
+      if (pilot.stablePlay && g.kind === 'metal') new TrimCoverage(mat);
+      if (pilot.stablePlay && g.kind === 'gate-bars') {
+        // Keep fractional bar coverage in minified mip levels. A binary 50%
+        // cutoff erased the bars entirely when the four-pixel stripes shrank.
+        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+        mat.useAlphaFromAlbedoTexture = true;
+        mat.albedoTexture.anisotropicFilteringLevel = 1;
+      }
+      if (pilot.stablePlay && g.kind === 'roller') {
+        // The repeating slats need isotropic mip selection when foreshortened.
+        for (const map of [mat.albedoTexture, mat.bumpTexture, mat.metallicTexture])
+          map.anisotropicFilteringLevel = 1;
+        mat.bumpTexture.level = 0.42;
+      }
+      if (g.kind === 'solano-enamel') applyEnamel(mat, texture);
+      if (pilot.solano) {
+        // Brushed returns keep their silhouettes without sharp specular
+        // peaks from the masonry normal field on narrow metal faces.
+        if (['trim', 'flashing', 'metal'].includes(g.kind)) {
+          mat.roughness = Math.max(mat.roughness, 0.61);
+          mat.specularIntensity = 0.44;
+        } else cornerFinish(mat, texture);
+      } else if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
       if (pilot.volume && g.kind === 'residential-pane')
         mat.emissiveTexture = texture(residenceSheet(true, true));
       await finishGround(
         mat,
         g.kind,
         texture,
-        pilot.riveraBlock,
-        pilot.districtStudy,
+        pilot.riveraBlock || pilot.solano,
+        pilot.districtStudy || pilot.solano,
         pilot.film?.materials,
         pilot.film?.glass,
         pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
@@ -330,6 +390,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         mat.metallic = 0.32;
       }
     }
+    if (pilot?.stablePlay && engine.isWebGPU && pilot.city.tiles && g.kind === 'mark') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      new PaintCoverage(mat);
+    }
+    if (pilot?.coveredWires && g.kind === 'wire') {
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      new WireCoverage(mat);
+    }
     if (s.street) {
       if (pilot) mat.directIntensity = 0.69;
       roads.push({ mat, s });
@@ -350,7 +418,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
-  if (pilot?.film?.detail) {
+  if (pilot?.film?.detail || pilot?.stablePlay) {
     // High frequency normal detail and polished trim alias before FXAA.
     // Limit specular variance on the affected PBR surfaces only.
     for (const material of scene.materials) {
@@ -364,7 +432,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     const cap = scene.getEngine().getCaps().maxAnisotropy;
     for (const { mat } of roads) {
       for (const map of [mat.albedoTexture, mat.bumpTexture])
-        if (map && cap > 8) map.anisotropicFilteringLevel = Math.min(16, cap);
+        if (pilot.film?.detail && map && cap > 8) map.anisotropicFilteringLevel = Math.min(16, cap);
     }
   }
   const local = integral ? streetLight(scene, pilot) : null;
@@ -373,20 +441,49 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // Babylon requires TAA to precede every other camera pass. Evaluate
   // this separately from the always-available spatial AA toggle. Avoid
   // motion-vector varyings on the two-cascade WebGPU path.
+  if (pilot?.trackStatic) {
+    PostProcess.RegisterShaderCodeProcessing('TAA', { processCodeAfterIncludes: resolveMotion });
+    scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
+  }
   const temporal =
-    settings.temporal && pilot?.film?.detail && engine.isWebGPU && engine.getCaps().texelFetch
+    settings.temporal &&
+    (pilot?.film?.detail || pilot?.stablePlay) &&
+    engine.isWebGPU &&
+    engine.getCaps().texelFetch
       ? new TAARenderingPipeline('Rivera temporal', scene, [camera], Constants.TEXTURETYPE_HALF_FLOAT)
       : null;
+  let pose, history;
+  const motionAA = !!temporal && !!pilot?.stablePlay;
   if (temporal) {
     temporal.samples = 8;
     temporal.factor = 0.28;
-    temporal.disableOnCameraMove = true;
+    if (motionAA) {
+      temporal.reprojectHistory = true;
+      limitJitter(scene, camera, () => history?.jitter);
+    }
+    temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;
   }
   let wet = true,
     ao;
+  if (settings.spatial && pilot?.actors) {
+    const planes = Frustum.GetPlanes(camera.getTransformationMatrix());
+    // Registered after shopMirror selects its pane. A reflected view can
+    // see behind the driver, so preserve the full fleet for either mirror.
+    scene.onBeforeRenderObservable.add(() => {
+      if ((wet && planar) || paneStats?.() || cascades) {
+        pilot.actors.submit();
+        return;
+      }
+      camera.getViewMatrix();
+      camera.getProjectionMatrix();
+      Frustum.GetPlanesToRef(camera.getTransformationMatrix(), planes);
+      const cones = pilot.view.blockers?.(camera.position, planes);
+      pilot.actors.submit(planes, shadow.getTransformMatrix()?.m, cones);
+    });
+  }
   if (enhanced) {
-    ao = daylight(scene, camera, light, shadow, integral);
+    if (!pilot?.solano) ao = daylight(scene, camera, light, shadow, integral, pilot?.stablePlay);
     grade(pipeline, graded);
   }
   if (pilot) {
@@ -412,11 +509,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     // Planar clipping costs one more varying. Evaluate spherical harmonics
     // per fragment for dual-UV PBR receivers to leave that slot available.
-    if (cascades) {
+    if (cascades || motionAA) {
       for (const mat of scene.materials) if (mat instanceof PBRMaterial) mat.forceIrradianceInFragment = true;
     }
     pilot.view = pilot.visibility(scene, tiles, shadow, pilot.mirror, integral, {
       volume: pilot.volume && !settings.baseRange,
+      smoothUploads: pilot.stablePlay,
+      spatial: settings.spatial,
+      clipSun: pilot.stablePlay,
       fullCasters: settings.fullCasters,
       restoreShadows: pilot.urban?.restoreShadows,
     });
@@ -426,6 +526,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (pilot.city.tiles)
       pilot.view.connect(pilot.city.tiles, (g) => {
+        if (pilot.stablePlay && engine.isWebGPU && g.kind === 'mark') preparePaint(g);
         groundCoords(g, pilot.ground);
         return { g, materials };
       });
@@ -437,46 +538,57 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     await pilot.view.ready?.();
   }
-  const reflection = new SSRRenderingPipeline(
-    'Rivera',
-    scene,
-    [camera],
-    false,
-    Constants.TEXTURETYPE_HALF_FLOAT
-  );
-  if (!reflection.isSupported) throw Error('El adaptador no admite SSR');
-  reflection.maxDistance = 65;
-  reflection.maxSteps = pilot ? 146 : 220;
-  reflection.step = 3;
-  reflection.thickness = 0.26;
-  reflection.enableSmoothReflections = true;
-  reflection.reflectivityThreshold = 0.045;
-  // Keep the planar road pass dominant. Restrict screen-space hits to
-  // higher reflectance surfaces to avoid tracing the paint into the lane.
   const gain = integral ? 0.31 : 1.35;
-  reflection.strength = ssr ? gain : 0;
-  reflection.useFresnel = true;
-  reflection.blurDispersionStrength = 0.019;
-  reflection.reflectionSpecularFalloffExponent = 0.82;
-  if (integral) {
-    reflection.maxSteps = 128;
-    reflection.reflectivityThreshold = 0.145;
-    reflection.thickness = 0.082;
-    reflection.step = 2;
-    reflection.blurDispersionStrength = 0.013;
-    pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
-  } else new FxaaPostProcess('AA', 1, camera);
+  let reflection;
+  if (pilot?.solano) {
+    pilot.sky = solanoDay(scene, camera, light, shadow, materials, pilot);
+  } else {
+    reflection = new SSRRenderingPipeline('Rivera', scene, [camera], false, Constants.TEXTURETYPE_HALF_FLOAT);
+    if (!reflection.isSupported) throw Error('El adaptador no admite SSR');
+    reflection.maxDistance = 65;
+    reflection.maxSteps = pilot ? 146 : 220;
+    reflection.step = 3;
+    reflection.thickness = 0.26;
+    reflection.enableSmoothReflections = true;
+    reflection.reflectivityThreshold = 0.045;
+    // Keep the planar road pass dominant. Restrict screen-space hits to
+    // higher reflectance surfaces to avoid tracing the paint into the lane.
+    reflection.strength = ssr ? gain : 0;
+    reflection.useFresnel = true;
+    reflection.blurDispersionStrength = 0.019;
+    reflection.reflectionSpecularFalloffExponent = 0.82;
+    if (integral) {
+      reflection.maxSteps = 128;
+      reflection.reflectivityThreshold = 0.145;
+      reflection.thickness = 0.082;
+      reflection.step = 2;
+      reflection.blurDispersionStrength = 0.013;
+      pilot.motionAA = motionAA;
+      pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
+    } else new FxaaPostProcess('AA', 1, camera);
+  }
+  let preparation;
+  if (settings.preparePipelines) animatedUVs(materials, settings.solano);
   function setPose({ eye, aim, fov }) {
+    if (motionAA) pose = { eye, aim, fov };
     camera.position.copyFromFloats(...eye);
     camera.setTarget(Vector3.FromArray(aim));
     camera.fov = fov;
   }
   function draw() {
+    if (pose) {
+      history = historySample(history, pose.eye, pose.aim, pose.fov, engine.getRenderHeight(true));
+      if (history.cut) camera.resetViewHistory();
+      temporal.factor = history.factor;
+    }
+    pilot?.view?.prefetch?.();
     engine.beginFrame();
     scene.render();
     engine.endFrame();
+    bindings?.afterFrame();
   }
   return {
+    motionAA,
     hour: (h) => pilot.sky?.hour(h),
     gpu(value) {
       if (!engine.getCaps().timerQuery) return null;
@@ -488,6 +600,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       else engine.resize();
     },
     style(options) {
+      if (!reflection) return;
       reflection.strength = options.ssr ? gain : 0;
       pilot.sky.apply(options);
     },
@@ -503,14 +616,26 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     setPose,
     draw,
     calls: () => instrumentation.drawCallsCounter.current,
+    frameWork: () => ({
+      ...(settings.solano !== undefined
+        ? { pipelines: WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame }
+        : {}),
+      ...bindings?.stats(),
+      reflectedMeshes: paneStats?.()?.submitted ?? 0,
+      activeIndices: scene.getActiveIndices(),
+      instances: pilot?.actors?.visibility?.(),
+      ...pilot?.view?.work?.(),
+    }),
     grade: (on) => grade(pipeline, on),
     resize: () => engine.resize(),
     ssr: (on) => {
-      reflection.strength = on ? gain : 0;
+      if (reflection) reflection.strength = on ? gain : 0;
     },
     stats: () => ({
+      preparation,
       ...(integral
         ? {
+            motionAA,
             shopReflection: paneStats?.(),
             heroTriangles: pilot.hero.triangles,
             localLightUpdates: local.updates,
@@ -539,7 +664,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           }
         : {}),
       webgpu: engine.isWebGPU,
-      ssr: reflection.isReady() && reflection.strength > 0,
+      ...(pilot?.solano
+        ? { mainSamples: engine.currentSampleCount, postPasses: camera._postProcesses.filter(Boolean).length }
+        : {}),
+      ssr: !!reflection && reflection.isReady() && reflection.strength > 0,
       planar: !!(rain && wet && planar),
       indices: scene.getActiveIndices(),
       width: engine.getRenderWidth(),
@@ -559,12 +687,53 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         mat.bumpTexture.level = on ? 0.19 : 0.62;
       }
     },
-    async present() {
-      await scene.whenReadyAsync();
+    async present(checkFrame) {
+      // Babylon can clear its ready observers without settling whenReadyAsync.
+      // Surface a terminal shader failure or an expired wait to the launcher.
+      const warm = settings.preparePipelines && !preparation;
+      const start = performance.now();
+      const samples = warm ? surfaceSamples(scene, materials, pilot.ground) : [];
+      let expired, failed;
+      try {
+        const failure = new Promise((_, reject) => {
+          expired = scene.onReadyTimeoutObservable.addOnce(() => reject(Error('La escena no respondió.')));
+          failed = engine.onEffectErrorObservable.add(({ effect, errors }) => {
+            if (!effect.isReady() && effect.allFallbacksProcessed()) reject(Error(errors));
+          });
+        });
+        await Promise.race([scene.whenReadyAsync(), failure]);
+        if (warm) {
+          const before = WebGPUCacheRenderPipeline.NumCacheMiss;
+          // The motion pass binds its previous instance matrices on frame two.
+          for (let i = 0; i < (motionAA ? 2 : 1); i++) {
+            prepareInstances(scene, paneStats ? () => paneStats.prime(draw, samples) : draw);
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+          preparation = {
+            pipelines: WebGPUCacheRenderPipeline.NumCacheMiss - before,
+            ms: performance.now() - start,
+          };
+        }
+      } finally {
+        // The study retains effects independently of the disposable samples.
+        for (const mesh of samples) mesh.dispose(false, false);
+        scene.onReadyTimeoutObservable.remove(expired);
+        engine.onEffectErrorObservable.remove(failed);
+      }
       for (let k = 0; k < 36; k++) {
         draw();
+        const ready = k >= 2 && scene.isReady() && (!reflection?.isEnabled || reflection.isReady());
+        // Queue the copy during this frame, before the swap texture expires.
+        const visible = ready && checkFrame ? checkFrame() : true;
         await new Promise((r) => requestAnimationFrame(r));
-        if (k >= 2 && scene.isReady() && (!reflection.isEnabled || reflection.isReady())) {
+        if (ready && (await visible)) {
+          if (settings.preparePipelines) {
+            // The automatic run presents the reset pose without a readback.
+            // Finish those submissions before handing control to the driver.
+            const queue = canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue;
+            if (!checkFrame && queue) await firstView(queue.onSubmittedWorkDone(), 90000);
+            if (warm) preparation.firstViewMs = performance.now() - start;
+          }
           if (enhanced && !pilot) shadow.getShadowMap().refreshRate = 0;
           return;
         }
