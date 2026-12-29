@@ -73,25 +73,7 @@ export function telltales(scene, parent, texture) {
     const ctx = map.getContext();
     ctx.fillStyle = '#111719';
     ctx.fillRect(0, 0, 512, 96);
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.translate(256 + side * 177, 48);
-      ctx.scale(side, 1);
-      ctx.fillStyle = flashing === 2 || flashing === -side ? '#5aff77' : '#243531';
-      ctx.beginPath();
-      ctx.moveTo(-47, -13);
-      for (const [x, y] of [
-        [0, -13],
-        [0, -33],
-        [46, 0],
-        [0, 33],
-        [0, 13],
-        [-47, 13],
-      ])
-        ctx.lineTo(x, y);
-      ctx.fill();
-      ctx.restore();
-    }
+    dashArrows(ctx, flashing, 177, 48, 1);
     const high = mode === 'alta';
     ctx.strokeStyle = power ? (high ? '#55baff' : '#6afb94') : '#283431';
     ctx.lineWidth = 8;
@@ -107,4 +89,27 @@ export function telltales(scene, parent, texture) {
     }
     map.update(true);
   };
+}
+
+// Draw the arrows explicitly so colour emoji fonts cannot override their state.
+export function dashArrows(ctx, flashing, offset, yCenter, size) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(256 + side * offset, yCenter);
+    ctx.scale(side * size, size);
+    ctx.fillStyle = flashing === 2 || flashing === -side ? '#5aff77' : '#243531';
+    ctx.beginPath();
+    ctx.moveTo(-47, -13);
+    for (const [x, y] of [
+      [0, -13],
+      [0, -33],
+      [46, 0],
+      [0, 33],
+      [0, 13],
+      [-47, 13],
+    ])
+      ctx.lineTo(x, y);
+    ctx.fill();
+    ctx.restore();
+  }
 }

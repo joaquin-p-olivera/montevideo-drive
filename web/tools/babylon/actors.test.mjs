@@ -439,3 +439,54 @@ test('Torino player keeps control across traffic ticks, board changes and parkin
   assert.equal(bus.transmission, undefined);
   assert.ok(!control.current());
 });
+
+test('Switching to the BYD isolates both buses from automatic traffic and animates the rear door and lights', async (t) => {
+  const { actors, ground, scene } = await district(t, true);
+  const { traffic, vehicles } = actors;
+  const control = busControl(traffic, { ground, vehicles, graph: traffic.graph });
+  const [diesel, bus] = traffic.buses;
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  const update = (dt) => actors.update(dt, player, 0, {}, { ...bus.body, z: 20 });
+  update(0);
+  control.key('KeyU');
+  control.key('KeyU');
+  assert.equal(control.current(), bus);
+  const parked = diesel.body.x;
+  function drive(count, key) {
+    for (let i = 0; i < count; i++) {
+      control.step(1 / 30, new Set([key]));
+      update(1 / 30);
+    }
+  }
+  drive(90, 'Space');
+  control.key('KeyZ');
+  control.key('KeyG');
+  assert.doesNotMatch(control.hint(), /ocupado|no disponible|Detenete/);
+  const x = bus.body.x;
+  control.key('Digit3');
+  drive(50, 'KeyW');
+  assert.ok(bus.body.x > x + 1);
+  assert.equal(bus.doors.leaves[2].travel, 1);
+  assert.equal(diesel.body.x, parked);
+  const lamp = (name) => scene.getMeshByName('CUTCSA electric bus-' + name).material.emissiveColor.r;
+  control.key('KeyQ');
+  control.key('KeyL');
+  drive(4, 'KeyW');
+  assert.ok(lamp('left') > 1 && lamp('right') === 0 && lamp('main') === 0);
+  control.key('KeyB');
+  control.key('KeyL');
+  drive(4, 'KeyW');
+  assert.ok(lamp('left') > 1 && lamp('right') > 1 && lamp('main') > 1);
+  drive(20, 'Space');
+  assert.equal(lamp('reverse'), 0);
+  drive(30, 'KeyS');
+  assert.ok(bus.v < 0 && lamp('reverse') > 1);
+  assert.equal(bus.doors.leaves[2].travel, 1);
+  control.key('KeyU');
+  const stop = bus.body.x;
+  update(0.5);
+  assert.equal(bus.body.x, stop);
+  assert.equal(bus.v, 0);
+  assert.equal(lamp('left'), 0);
+  assert.ok(!control.current());
+});

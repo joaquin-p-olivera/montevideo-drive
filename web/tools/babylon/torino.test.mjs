@@ -194,7 +194,7 @@ test('Both Torino entrances swing the leaves into the stairwell and leave the mi
 
 test('Eight Torino services use one LED grid and keep the narrowest letters legible', async () => {
   const { destination } = await import('../../src/babylon/bus-atlas.js');
-  const { services } = await import('../../src/torino-drive.mjs');
+  const { services } = await import('../../src/bus-drive.mjs');
   const boards = new Set();
   const lit = new Set();
   let count = 0;

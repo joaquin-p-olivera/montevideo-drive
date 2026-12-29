@@ -122,8 +122,9 @@ export function cutcsaShell({ near, electric: e, patch: grid, add, box, steps })
     patch([-0.019, 0.019], [1.24, 2.49], (z, y) => face(z, y, 0.018), true, black);
   }
   const badge = (z, y, r, tint, depth, key = 'body', scale = 1) => {
-    const disc = Geo.disc(r, near ? (key === 'front' ? 18 : 10) : 6);
-    if (near && key === 'front') {
+    const projector = key === 'front' || key === 'main';
+    const disc = Geo.disc(r, near ? (projector ? 18 : 10) : 6);
+    if (near && projector) {
       disc.attributes.position.array[2] = 0.008;
       disc.computeVertexNormals();
     }
@@ -200,7 +201,7 @@ export function cutcsaShell({ near, electric: e, patch: grid, add, box, steps })
     }
     const lamps = e
       ? [
-          [0.638, 0.634],
+          [0.638, 0.634, 'main'],
           [0.782, 0.646],
           [0.93, 0.665],
         ]
@@ -208,12 +209,13 @@ export function cutcsaShell({ near, electric: e, patch: grid, add, box, steps })
           [0.733, 0.787],
           [0.9, 0.89],
         ];
-    for (const [x, y] of lamps) {
+    for (const [x, y, group = 'front'] of lamps) {
       if (near) {
         badge(s * x, y, 0.068, e ? 0x030815 : 0x44474b, 0.034);
       }
-      badge(s * x, y, near ? 0.061 : 0.058, 0xffffff, 0.044, 'front');
+      badge(s * x, y, near ? 0.061 : 0.058, 0xffffff, 0.044, group);
     }
+    if (e) badge(s * 1.034, 0.69, 0.043, amber, 0.045, s < 0 ? 'left' : 'right', 0.76);
     if (!e) badge(s * 0.973, 0.982, 0.029, amber, 0.038, 'body', 1.55);
     if (near) {
       badge(s * 0.918, 2.913, 0.024, 0xdd8132, 0.029, 'body', 1.37);
@@ -432,7 +434,8 @@ export function cutcsaShell({ near, electric: e, patch: grid, add, box, steps })
       for (const x of [-4.22, -1.63, 1.63, 4.22]) {
         panel(x - 0.071, x + 0.071, 0.706, 0.741, steel, 0.014);
       }
-      for (const x of [-3.79, 3.773]) panel(x - 0.058, x + 0.058, 0.724, 0.77, amber, 0.015);
+      for (const x of [-3.79, 3.773])
+        panel(x - 0.058, x + 0.058, 0.724, 0.77, amber, 0.015, e ? (s < 0 ? 'left' : 'right') : 'body');
       if (!e)
         for (let j = 0; j < 8; j++) panel(-5.39, -4.75, 0.915 + j * 0.046, 0.937 + j * 0.046, black, 0.018);
     }
@@ -495,9 +498,9 @@ export function cutcsaShell({ near, electric: e, patch: grid, add, box, steps })
     if (e) {
       patch([0.78, 0.98], [0.66, 1.29], (z, y) => back(s * z, y, 0.011), s < 0, black);
       for (const [y, c, part] of [
-        [0.72, steel, 'body'],
+        [0.72, steel, 'reverse'],
         [0.91, 0xb01413, 'rear'],
-        [1.1, amber, 'body'],
+        [1.1, amber, s < 0 ? 'left' : 'right'],
       ])
         patch([0.798, 0.962], [y, y + 0.13], (z, h) => back(s * z, h, 0.023), s < 0, c, part);
     } else {

@@ -281,7 +281,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       el('camera').textContent = 'Vista · C';
       el('speed').firstElementChild.textContent =
         (bus.model === 'electric'
-          ? 'BYD 711'
+          ? 'BYD 711 ' + (bus.v < 0 ? 'R' : 'D') + ' · ' + Math.round(bus.transmission.power) + ' kW'
           : 'Torino ' +
             (bus.v < 0 ? 'R' : 'D' + (bus.transmission.gear + 1)) +
             ' · ' +

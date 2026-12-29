@@ -82,3 +82,52 @@ test('steady acceleration is not mistaken for cruise, even at low frame rates', 
     assert.equal(response.update(motor, i * 0.1).load, 1);
   }
 });
+
+test('BYD rotor follows road speed, changes timbre on recovery and fades on exit', async () => {
+  const { electricVoice } = await import('../src/byd-audio.mjs');
+  const param = () => ({
+    setTargetAtTime(value) {
+      assert.ok(Number.isFinite(value));
+      this.value = value;
+    },
+  });
+  const gains = [],
+    oscillators = [];
+  const node = () => ({
+    frequency: param(),
+    Q: param(),
+    start() {},
+    connect(n) {
+      return n;
+    },
+  });
+  const ctx = {
+    currentTime: 1,
+    sampleRate: 8000,
+    createBuffer: (_, size) => ({ getChannelData: () => new Float32Array(size) }),
+    createBufferSource: node,
+    createBiquadFilter: node,
+    createOscillator() {
+      const o = node();
+      oscillators.push(o);
+      return o;
+    },
+    createGain() {
+      const g = param();
+      gains.push(g);
+      return { ...node(), gain: g };
+    },
+  };
+  const play = electricVoice(ctx, node());
+  play({ speed: 0, rpm: 0 });
+  assert.ok(gains.slice(0, 4).every((g) => g.value === 0));
+  play({ speed: 5, rpm: 965, load: 1 });
+  const low = oscillators[0].frequency.value;
+  play({ speed: 10, rpm: 1930, load: 1 });
+  assert.equal(oscillators[0].frequency.value, 2 * low);
+  const balance = gains[1].value / gains[0].value;
+  play({ speed: 10, rpm: 1930, regen: 0.6, brake: 0.8, cabin: true });
+  assert.ok(gains[1].value / gains[0].value > balance);
+  play(undefined);
+  assert.ok(gains.every((g) => g.value === 0));
+});
