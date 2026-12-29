@@ -85,5 +85,5 @@ test('All Showcase tiers preserve geometry and PNG fallback with optional Basis 
       }
     }
   }
-  assert.deepEqual([models.length, maps.size, chosen.size], [54, 20, 12]);
+  assert.deepEqual([models.length, maps.size, chosen.size], [63, 23, 15]);
 });

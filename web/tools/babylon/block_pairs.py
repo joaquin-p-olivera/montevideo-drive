@@ -61,7 +61,7 @@ def pair(root, name, tick, pose, size):
         root, name, tick, hour, 'wet' if name == 'wet' else 'clear', size, pose, fitted_trees=2
     )
     state = json.loads((root / 'after' / (name + '.json')).read_text())['state']
-    if state.get('fitted', {}).get('sites') != 19 or state['storefront'].get('room') != 'cafe':
+    if state.get('fitted', {}).get('sites') != 29 or state['storefront'].get('room') != 'cafe':
         raise ValueError(f'{name} missing block or interior')
     result['fitted'] = state['fitted']
     result['storefront'] = state['storefront']
