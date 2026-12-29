@@ -70,10 +70,14 @@ def capture(root, out):
             """{ const submit=GPUQueue.prototype.submit; GPUQueue.prototype.submit=function(buffers){window.lastQueue=this;return submit.call(this,buffers);} }"""
         )
         if os.getenv("START"):
-            p.set_viewport_size({"width": 1280, "height": 720})
+            # Let the initial software GPU pipeline warm up before resizing.
             p.goto(host + "play.html", wait_until="commit")
+            p.wait_for_function("!document.querySelector('#start').disabled")
+            backend = p.locator("#backend").text_content()
+            print("Backend", backend)
+            assert "WebGPU" in backend
+            p.set_viewport_size({"width": 1280, "height": 720})
             p.locator("#start").click()
-            print("Backend", p.locator("#backend").text_content())
             p.screenshot(path=out / "start.jpg", quality=95)
             p.add_style_tag(content="body>*:not(#world){display:none!important}")
             p.screenshot(path=out / "nohud.jpg", quality=95)

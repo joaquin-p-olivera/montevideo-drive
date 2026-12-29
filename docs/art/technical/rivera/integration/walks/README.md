@@ -1,80 +1,96 @@
-# F0-128 · Veredas de Rivera y Donizetti en Play
+# F0-128 · Veredas completas en Play
 
-Primer piloto de [#558](https://github.com/joaquin-p-olivera/montevideo-drive/issues/558). Las **roturas son ejemplos sintéticos**. Las cotas proceden de la malla del juego. Ninguno de estos daños se atribuye a un padrón real.
+Piloto de [#558](https://github.com/joaquin-p-olivera/montevideo-drive/issues/558) corregido tras la [revisión de DA](https://github.com/joaquin-p-olivera/montevideo-drive/pull/561#pullrequestreview-6549139711). Las roturas son **pruebas sintéticas**. Las cotas proceden de la malla del juego. Ningún daño se atribuye a un padrón real.
 
-## Recorrido
+![Anterior y corregida en Rivera](fix-angle.jpg)
 
-| Lugar | Estación, lateral (m) | Recurso | Qué mirar |
+## Qué cambió
+
+La partida normal detallada de WebGPU usa el embaldosado de TA en **toda la superficie común de vereda**, incluso donde no hay ninguna intervención. Se mantienen los pavimentos especiales de comercios, parques con material propio, rambla, cordones y rebajes. La trama comparte orientación, escala y fase en ambas aceras. La prueba se centra en Rivera y Donizetti. El material común se comparte con el resto de Buceo y no se inspeccionó cada cuadra.
+
+El recorte de 3,60 × 1,80 m solo sirve para adaptar la geometría de desgaste. El remate, los fragmentos y la vereda municipal tienen el mismo material y las mismas coordenadas métricas. Se eliminó el material independiente y la segunda lectura rotada de las juntas. Se mantiene la orientación de Rivera como eje de la cuadrícula de 30 cm, con Donizetti en el eje perpendicular. El centro de la reparación se ajustó 15 mm para coincidir con las juntas.
+
+| Prueba | Resultado para revisar |
+| --- | --- |
+| PR anterior 63f5f98 → corrección 6ffdb58 | [Rotura](fix-angle.jpg) · [Fisura](fix-crack.jpg) · [Mortero](fix-don.jpg) |
+| Misma geometría de corte con interior plano → rotura | [3 m frontal](plain-front.jpg) · [3 m a 45°](plain-angle.jpg) · [15 m](plain-street.jpg) |
+| Inicio sin parámetros, según [#560](https://github.com/joaquin-p-olivera/montevideo-drive/pull/560) | [GT con HUD y diagnóstico sin interfaz](hud.jpg) |
+| GT en movimiento | [Video comparado y repetición al 25 %](gt.mp4) · [Datos por cuadro](gt.csv) |
+
+En el control sano se sustituyó en el navegador únicamente el GLB de rotura por una grilla plana de ocho por cuatro celdas. Se conservaron los cortes, la pendiente y el material. En las dos zonas de la toma frontal que señaló DA, la mediana de luminancia de los originales JPEG pasa de 175 y 134 a 154 y 147. El control sano da 154 y 147. Se midieron 38 × 20 y 38 × 19 píxeles en (650, 395) y (650, 430) sin el encabezado. El objetivo es que la junta siga de largo aun cuando el tono varíe con la sombra.
+
+![Control sano y daño real en la malla de prueba](plain-front.jpg)
+
+## Ubicaciones y materiales
+
+| Lugar | Estación, lateral en metros | Recurso | Qué mirar |
 | --- | --- | --- | --- |
-| Rivera frente a TaTa y Grido | −14,50 · 6,54 | wear/slab L1 | Fisura discreta y paño sano hasta la siguiente intervención |
-| Rivera | −4,30 · 6,54 | wear/broken L0 | Dos baldosas ausentes, cantos, fragmentos y lecho a 49 mm |
-| Rivera | XY −108,63 · 187,68 | Control intacto | Contacto de la columna, paso libre y continuidad hacia el rebaje |
-| Donizetti entre Rivera y Verdi | 46,30 · 3,96 | wear/patch L1 | Reparación de mortero sobre otra pendiente |
+| Rivera frente a TaTa y Grido | −14,50 · 6,54 | wear/slab L1 | Fisura y tramo sano hasta la siguiente intervención |
+| Rivera | −4,30 · 6,54 | wear/broken L0 | Dos faltantes, cantos, fragmentos y lecho a 49 mm |
+| Rivera | XY −108,63 · 187,68 | Control intacto | Apoyo de la columna y paso hacia el rebaje |
+| Donizetti entre Rivera y Verdi | 46,303 · 3,975 | wear/patch L1 | Mortero sobre otra pendiente |
 
-Estación y lateral siguen los dos marcos de [dry-ground.js](../../../../../../web/src/rivera-lab/dry-ground.js). Cada paño ocupa 3,60 × 1,80 m. La corona de baldosas de 30 cm viene de **sidewalks/plain L0**. Se descartan su cordón y el centro de 2,40 × 1,20 m antes de insertar el desgaste. Se conserva el cordón continuo con su rebaje de #549. No se repiten postes ni se cambia la física. El peatón y la rueda siguen la superficie transitable anterior, incluso sobre el hueco.
+Estación y lateral siguen los marcos de [dry-ground.js](../../../../../../web/src/rivera-lab/dry-ground.js). [walk-kit.js](../../../../../../web/src/rivera-lab/walk-kit.js) retira las caras bajo cada pieza y conserva los remanentes exteriores. Interpola la altura de cada cara bajo el relieve y baja la base visual con `bedPaving`. Se conserva el cordón continuo de #549. Si falla una descarga se conserva la vereda previa. Si el área cubierta cambia se omite el corte correspondiente.
 
-## Integración
+- La base utiliza las cuatro caras sanas de sidewalks y una repetición de 18 × 18 baldosas en 5,40 m. Las juntas, el desgaste y la rugosidad se calculan sobre esa superficie. El remate usa sidewalks/plain L1, sin duplicar su cordón.
+- Para la fisura y el mortero se conservan las máscaras del kit wear, sin su fondo de baldosas. La geometría de la cavidad conserva detalle fijo, con subdivisión irregular de los cantos y un sombreado separado para el lecho. El tamaño de la rotura se mantuvo con independencia del HUD.
+- La prueba geométrica recorre 648 puntos por paño. Verifica la continuidad del perímetro a menos de 0,1 mm, el fondo, la cobertura, la ausencia de una segunda vereda y el apoyo del poste. También se comprueba la fase de la grilla en 1.125 puntos interiores y exteriores, la falta de cobertura y el fallo HTTP.
 
-- En Play detallado de WebGPU se solicitan cuatro GLB gzip y un atlas común. Verificado en una sesión limpia de `play.html` sin parámetros, con cinco respuestas HTTP 200. Si falla la carga, se conserva la vereda. Si cambia el área cubierta, se omite ese corte.
-- [walk-kit.js](../../../../../../web/src/rivera-lab/walk-kit.js) recorta las caras existentes y mantiene las porciones exteriores con el material municipal. Interpola la altura de cada cara bajo el relieve local y baja la base visual con `bedPaving`. Los quiebres largos de los fragmentos comparten puntos intermedios desplazados para suavizar las diagonales.
-- El detalle de cada pieza es fijo. Se evita un salto de nivel en los cantos del hueco. Para el parche y la fisura se conserva el relieve reducido y el dibujo del atlas. Se reutiliza la oclusión local y la respuesta seca y mojada del piso. La corona y los tres interiores comparten un material con color y oclusión por vértice, sin mapas adicionales de normales o rugosidad.
-- La prueba de malla verifica 648 puntos por paño, continuidad del perímetro a menos de 0,1 mm, fondo, cobertura, ausencia de una segunda vereda y apoyo del poste. Incluye falta de cobertura, error HTTP y vuelta a seco. El piloto queda sujeto a revisión de DA, cotas de DE y validación de tránsito y rendimiento de GE y PE.
+## Comparaciones en Play
 
-## Costo del piloto
+En las vistas de referencia, `main` 74e9a85 queda a la izquierda y 6ffdb58 a la derecha. Las tomas peatonales son cámaras libres a 1280 × 720. Se fijaron exposición y hora a las 12:00, salvo la toma nocturna a las 22:00. Las comparaciones de lluvia usan la versión corregida en ambos paneles.
+
+| Toma | Base y corrección | Corrección en seco y mojado |
+| --- | --- | --- |
+| Rivera | [Frontal](front.jpg) · [45°](angle.jpg) · [15 m](street.jpg) | [Frontal](rain-front.jpg) · [45°](rain-angle.jpg) · [15 m](rain-street.jpg) |
+| Detalle | [Cantos y fondo](close.jpg) · [Fisura](crack.jpg) · [Tramo sano](slab.jpg) · [Poste](control.jpg) | [Fisura](rain-crack.jpg) |
+| Donizetti | [Frontal](don.jpg) · [45°](don45.jpg) · [15 m](don15.jpg) | [Frontal](rain-don.jpg) · [45°](rain-don45.jpg) · [15 m](rain-don15.jpg) |
+| GT en Rivera | [Aproximación a unos 40 m](gt40.jpg) · [Seco](dry.jpg) · [Noche](night.jpg) | [Lluvia](wet.jpg) · [Vuelta a seco](return.jpg) |
+
+![Vista del GT](dry.jpg)
+
+## Costo
 
 | Descarga | Bytes |
 | --- | ---: |
-| plain | 17.935 |
-| broken | 10.139 |
-| slab | 1.844 |
-| patch | 1.959 |
-| Atlas WebP de 1024 × 1024 | 388.258 |
-| Total de recursos | **420.135** |
+| plain L1 | 3.873 |
+| broken L0 | 10.139 |
+| slab L1 | 1.844 |
+| patch L1 | 1.959 |
+| Atlas WebP de 1024 × 512 | 181.794 |
+| Total bruto del kit | **199.609** |
 
-Tamaño de archivos sin cabeceras. El paquete `babylon/game.js` aumenta 3.813 bytes, o 760 bytes al comparar ambos con gzip nivel 6. El atlas RGBA8 con mipmaps completos requiere unos **5,33 MiB** de GPU, sin contar copias de CPU ni alineación del controlador. La malla de prueba sustituye 38 triángulos por 5.088 de los módulos adaptados y 150 de remates, un incremento neto de **5.200 triángulos** en los tres paños. Los contadores de la escena incluyen visibilidad y carga de sectores.
+Archivos sin cabeceras. El paquete `babylon/game.js` aumenta 6.415 bytes, o 1.523 bytes comparando con gzip nivel 6. Las caras sanas reutilizan los mapas del suelo de 2048 × 2048. La máscara de desgaste adicional de 512 × 256 RGBA8 ocupa unos 0,67 MiB con mipmaps, sin copias CPU ni alineación del controlador. El atlas fuente se decodifica en CPU. La malla de prueba sustituye 38 triángulos por 4.567 de los módulos adaptados y 150 de remates, un incremento neto de **4.679 triángulos**. La geometría fuente del distrito aumenta 818.570 bytes.
 
-## Comparación visual
+[Contadores por vista](views.csv) · 0 corresponde a la base y 1 a la propuesta. La toma nocturna base se capturó en una sesión independiente y la de propuesta después del ciclo de lluvia, por lo que las cachés de texturas y residencia de sectores no son directamente comparables en esa toma.
 
-A la izquierda, `main` en 74e9a85. A la derecha, 509ac36. Son capturas de Play WebGPU con la misma cámara, exposición fija y luz de las 12:00, salvo la toma de las 00:22. Las vistas peatonales se hicieron con cámara libre sin HUD. En el GT se conserva la interfaz completa.
-
-![Rivera al nivel del peatón](angle.jpg)
-
-| Prueba | Pares de capturas a 1280 × 720 por lado |
-| --- | --- |
-| Rivera | [Frente a 3 m](front.jpg) · [45° a 3 m](angle.jpg) · [15 m](street.jpg) · [Aproximación en GT a unos 40 m](gt40.jpg) |
-| Detalle | [Baldosas partidas](close.jpg) · [Fisura](crack.jpg) · [Tramo intermedio sano](slab.jpg) · [Control de la columna](control.jpg) |
-| Donizetti | [Frente a 3 m](don.jpg) · [45° a 3 m](don45.jpg) · [15 m](don15.jpg) |
-| GT en Rivera | [Seco](dry.jpg) · [Mojado](wet.jpg) · [Seco recuperado](return.jpg) · [Noche](night.jpg) |
-
-![Rivera desde el GT con el minimapa](dry.jpg)
-
-La rotura se distingue por encima del minimapa en la aproximación. A unos 40 m se lee el conjunto de la vereda. Los fragmentos individuales se distinguen al acercarse. Se ve el cambio de patrón y orientación de las baldosas en el borde de la reparación. En Donizetti un automóvil tapa parcialmente el parche a 15 m. Se conservó para la comparación.
-
-[Contadores por vista](views.csv) · propuesta 0 para la base y 1 para el piloto. La geometría fuente del distrito aumenta 787.112 bytes. En las capturas desde el GT a mediodía se midieron estos totales, con todas las pasadas de dibujo incluidas.
-
-| Estado | Llamadas antes → después | Triángulos activos antes → después | Texturas antes → después |
+| Estado del GT | Llamadas antes → después | Triángulos activos antes → después | Texturas antes → después |
 | --- | ---: | ---: | ---: |
-| Seco | 916 → 919 | 2.673.447 → 2.685.985 | 216 → 217 |
-| Mojado | 1.139 → 1.143 | 3.515.685 → 3.532.395 | 222 → 223 |
-| Seco recuperado | 916 → 919 | 2.673.447 → 2.685.985 | 222 → 223 |
+| Seco | 916 → 916 | 2.673.447 → 2.686.736 | 216 → 217 |
+| Mojado | 1.139 → 1.139 | 3.515.685 → 3.533.279 | 222 → 223 |
+| Seco recuperado | 916 → 916 | 2.673.447 → 2.686.736 | 222 → 223 |
 
-## Paso continuo del GT
+## Recorrido
 
-[Video en paralelo y repetición a un cuarto de velocidad](gt.mp4) · [40 muestras de cada versión](gt.csv). El GT arranca en la estación −26 m con lateral 1,45 m. Tras 129 pasos de aceleración se registran 40 imágenes consecutivas, con tres pasos de 1/60 s por imagen. El auto recorre 30,31 m durante la toma y pasa junto al rebaje. Las coordenadas XY coinciden en los 40 pares. En la ventana de 640 × 360 el minimapa tapa parte de la vereda a la derecha. Revisar también el par fijo del GT a 1280 × 720. El recorrido comprueba la aproximación por la calzada. Queda pendiente con GE pasar una rueda por la rampa y validar a pie el contacto en la cavidad.
+El GT arranca en la estación −26 m con lateral 1,45 m. Tras 129 pasos de aceleración se registran 40 imágenes consecutivas con tres pasos de 1/60 s por imagen. El auto recorre 30,31 m durante la toma y pasa junto al rebaje. El video reproduce tiempo simulado. La ventana de 640 × 360 deja parte de la vereda bajo el minimapa. La captura de arranque a 1280 × 720 muestra la rotura a la izquierda del mapa.
 
-| Métrica del recorrido | 74e9a85 | 509ac36 |
+La referencia de 74e9a85 es la misma de la entrega previa. Se repitió el recorrido en 6ffdb58. Una pasada por versión en Chromium con SwiftShader sobre Linux con 4 CPU, en momentos distintos. El p95 corresponde al valor 38 de 40 tiempos ordenados. La medición incluye la simulación y la espera de la cola GPU, y excluye la captura JPEG.
+
+| Métrica | 74e9a85 | 6ffdb58 |
 | --- | ---: | ---: |
-| Mediana en ms | 4.343,1 | 5.054,2 |
-| p95 en ms | 5.486,8 | 7.677,9 |
-| p95 de llamadas | 935 | 938 |
-| p95 de triángulos activos | 2.975.644 | 2.988.182 |
-| Máximo de geometría residente en bytes | 71.518.434 | 72.027.188 |
+| Mediana en ms | 4.343,1 | 4.407,7 |
+| p95 en ms | 5.486,8 | 5.243,5 |
+| p95 de llamadas | 935 | 935 |
+| p95 de triángulos activos | 2.975.644 | 2.988.933 |
+| Máximo de geometría residente en bytes | 71.518.434 | 72.322.738 |
 
-**Riesgo de rendimiento pendiente de revisión en M2**. El p95 subió 39,9 % en una pasada por versión en Chromium con WebGPU por software (SwiftShader, Linux, 4 CPU). Se tomó el valor 38 de 40 tiempos ordenados. La medición incluye la simulación y la espera de la cola GPU, y excluye la captura JPEG. El video reproduce tiempo simulado. Estos resultados no permiten afirmar que se sostengan 30 FPS en el hardware objetivo. Se solicita a GE y PE repetir en la Air M2 de 16 GB, con resolución de juego, antes de extender el piloto.
+Las coordenadas XY coinciden en los 40 pares. El p95 de 7.677,9 ms medido en 63f5f98 no se repitió en esta pasada. A corta distancia se siguen distinguiendo dos fragmentos angulosos. DA debe revisar los cantos en la captura de detalle.
+
+**Pendiente en GPU física.** Estos tiempos por software no permiten atribuir la diferencia al piloto ni verificar el objetivo de 30 FPS. Se solicita a GE y PE repetir en la Air M2 de 16 GB y revisar el contacto de peatón y rueda en el rebaje. La trayectoria pasa por la calzada. La superficie física sigue continua incluso sobre el hueco visual. Quedan pendientes la aprobación de DA y la confirmación de cotas de DE.
 
 ## Reproducción
 
-Con dos copias del repositorio, compilar en ambas desde `web` con `npm ci && npm run build`. Desde la raíz de la propuesta, con Pillow, Playwright y Chromium disponibles, ejecutar lo siguiente para cada copia, cambiando WEB y OUT. El atlas ya está incluido. El primer comando permite regenerarlo con los originales de TA.
+Compilar ambas copias del repositorio desde `web` con `npm ci && npm run build`. Desde la raíz de la propuesta, con Pillow, Playwright y Chromium disponibles, cambiar WEB y OUT para cada copia. El atlas ya está incluido. El primer comando permite regenerarlo con los originales de TA.
 
 ```sh
 python -m art.technical.rivera.integration.walk_atlas
@@ -82,7 +98,9 @@ WEB=web
 OUT=/tmp/propuesta
 python -m art.technical.rivera.integration.walk_review "$WEB" "$OUT/fijas"
 DRIVE=1 python -m art.technical.rivera.integration.walk_review "$WEB" "$OUT/gt"
+START=1 python -m art.technical.rivera.integration.walk_review "$WEB" "$OUT/inicio"
+HEALTHY=1 python -m art.technical.rivera.integration.walk_review "$WEB" "$OUT/sano"
 (cd web && node tools/babylon/walk-kit.test.mjs)
 ```
 
-La instrumentación de prueba permite fijar la cámara y avanzar la simulación en Play. El recurso se activa por defecto. El identificador `slab` del capturador marca el paño sano entre intervenciones y `crack` muestra la fisura.
+El control sano usa el kit de la propuesta. Para repetir solamente la noche se puede usar `NIGHT_ONLY=1`. Las vistas fijas y el recorrido usan la instrumentación de Play para repetir las condiciones. El arranque usa `play.html` sin parámetros y perfil nuevo. Con dos sesiones de SwiftShader en paralelo, el primer intento a 1280 × 720 activó el respaldo WebGL 2. La toma publicada se hizo en una sesión aislada, iniciando la carga en 480 × 270, verificando WebGPU y ajustando a 1280 × 720 antes de pulsar Jugar. El segundo panel oculta la interfaz sin mover la cámara.
