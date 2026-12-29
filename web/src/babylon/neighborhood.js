@@ -1,3 +1,4 @@
+import { strip } from '../world/wall-strip.mjs';
 import { parapet, sash, ledge } from './edge-volume.js';
 // Static facade geometry for the WebGPU driving slice. Inputs remain in the
 // survey's east, north, elevation frame until vertices enter the renderer.
@@ -65,19 +66,6 @@ function facadeStreams(add, integral, volume) {
     faceCount = 0;
   }
   return { face, flush };
-}
-
-// Only cut complete two-triangle wall strips. Any roof step, missing
-// triangle or altered triangulation keeps its original municipal mesh.
-function strip(a, i) {
-  const p = a.wall_pos,
-    j = 3 * i;
-  if (a.wall_bld[i] !== a.wall_bld[i + 3]) return false;
-  for (let k = 0; k < 3; k++) {
-    if (p[j + k] !== p[j + 9 + k] || p[j + 6 + k] !== p[j + 12 + k]) return false;
-    if (k < 2 && (p[j + k] !== p[j + 15 + k] || p[j + 3 + k] !== p[j + 6 + k])) return false;
-  }
-  return Math.min(p[j + 2], p[j + 5]) - Math.max(p[j + 8], p[j + 17]) > 2.4;
 }
 
 const windowTint = { r: 0.84, g: 0.86, b: 0.87 };
@@ -446,7 +434,8 @@ export function neighborhood(
   const { face, flush } = facadeStreams(add, integral, volume);
   const stats = { openings: 0, recessedFronts: 0, terraceTriangles: 0 };
   if (integral) Object.assign(stats, { slabEdges: 0, upperPaneTriangles: 0 });
-  if (volume || solano)
+  if (city.corridor) stats.regionalFronts = 0;
+  if (volume || solano || city.corridor)
     Object.assign(stats, { parapets: 0, slidingFrames: 0, layeredBays: 0, canopies: 0, juliets: 0 });
   const infill = (cell, ...triangle) =>
     face('residential-pane', windowTint, ...triangle.map((p) => paneVertex(p, cell, p[3], p[4])));
@@ -488,7 +477,15 @@ export function neighborhood(
       stats.terraceTriangles++;
       continue;
     }
-    const near = solano ? distance < 65 : volume && (distance < 180 || Math.hypot(x + 172, y + 130) < 92);
+    const regional =
+      city.corridor?.fronts.has(i) &&
+      !covered.has(id) &&
+      !special &&
+      !city.panelCuts?.has(i + 3) &&
+      !city.moreAccess?.walls.has(i + 3);
+    if (regional) stats.regionalFronts++;
+    const near =
+      regional || (solano ? distance < 65 : volume && (distance < 180 || Math.hypot(x + 172, y + 130) < 92));
     if (
       near &&
       kind !== 'tower' &&

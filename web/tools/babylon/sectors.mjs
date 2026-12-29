@@ -1,3 +1,4 @@
+import { publishCorridor } from './rivera-corridor.mjs';
 import { approachPaint } from '../../src/babylon/pereyra-paint.js';
 import * as Geo from '../../src/geometry/index.js';
 import { wallField } from './wall-field.mjs';
@@ -112,6 +113,7 @@ export async function publish() {
     tiles.push({ file, bounds, roof: roof.length / 7, mark: mark.length / 7 });
   }
   const index = { ...manifest, arrays: meta, core, tiles };
+  index.riveraPatch = publishCorridor(out, city, raw, core);
   index.reflectance = await write(out, 'reflectance', wallField(city, new Ground(city)));
   index.backdrop = await write(out, 'backdrop', Buffer.from(bakeBackdrop(city).buffer));
   // Validate against the complete export before the sector split changes the roof hash.
