@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { solanoLoader, kitReport, installKits } from '../../src/babylon/kit-textures.js';
+import { solanoLoader, kitReport, installKits, prefetchKits } from '../../src/babylon/kit-textures.js';
 import { withBasis } from './solano-ktx2.mjs';
 
 const png = './models/buceo/solano/';
@@ -130,4 +130,51 @@ test('a failed kit releases unclaimed siblings and stops further batches', async
     /failed GLB/
   );
   assert.deepEqual(disposed, [0, 1, 2, 4, 5]);
+});
+
+test('early geometry preserves external texture paths and retries a miss without disabling Basis', async () => {
+  const calls = [];
+  const load = solanoLoader(
+    async (src, scene, options) => ({ src, options }),
+    () => {}
+  );
+  const a = 'bins/clean-1.glb',
+    b = 'trees/lime-1.glb';
+  const early = prefetchKits(
+    [a, b, a],
+    async (url) => {
+      calls.push(url);
+      if (url.endsWith(b)) throw Error('prefetch failed');
+      return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2]).buffer };
+    },
+    load
+  );
+  const scene = {};
+  const kit = await early.load(a, scene);
+  assert.deepEqual(kit.src, new Uint8Array([1, 2]));
+  assert.equal(kit.options.rootUrl, mixed + 'bins/');
+  assert.equal(kit.options.name, 'clean-1.glb');
+  assert.equal((await early.load(b, scene)).src, mixed + b);
+  assert.deepEqual(kitReport(scene), { basis: 2, png: 0, timeouts: 0 });
+  assert.deepEqual(calls, [mixed + a, mixed + b]);
+  assert.deepEqual(early.report, { hits: 1, bytes: 2 });
+});
+
+test('when demand catches up, do not fetch already requested GLBs again', async () => {
+  const requested = [],
+    resolve = [];
+  const early = prefetchKits(
+    ['a', 'b', 'c', 'd', 'e', 'f'],
+    (url) =>
+      new Promise((r) => {
+        requested.push(url);
+        resolve.push(r);
+      }),
+    async (file) => file
+  );
+  assert.equal(requested.length, 4);
+  assert.equal(await early.load('e', {}), 'e');
+  for (const finish of resolve) finish({ ok: false });
+  await new Promise((r) => globalThis.setTimeout(r, 0));
+  assert.equal(requested.length, 4);
 });

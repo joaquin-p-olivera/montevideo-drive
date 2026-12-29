@@ -10,6 +10,18 @@ export function freePlayWatch() {
   // Aggregate only. The old >50 counter straddles a 60 Hz refresh
   // boundary, so separate one missed refresh from two or more.
   const cadence = {};
+  // Timestamp reads are delayed and can skip submissions. Aggregate only
+  // new samples, without attributing them to the current simulation step.
+  const gpu = { samples: 0, totalMs: 0, overBudget: 0, maxMs: 0 };
+  const render = {
+    samples: 0,
+    indices: 0,
+    calls: 0,
+    candidates: 0,
+    rejected: 0,
+    staticCandidates: 0,
+    staticRejected: 0,
+  };
   const gaps = [];
   const bursts = [];
   const droneReturns = [];
@@ -29,6 +41,21 @@ export function freePlayWatch() {
         previousWork && Number.isFinite(work[key]) && Number.isFinite(previousWork[key])
           ? work[key] - previousWork[key]
           : null;
+      if (Number.isFinite(work.gpuMs) && work.gpuMs > 0) {
+        gpu.samples++;
+        gpu.totalMs += work.gpuMs;
+        if (work.gpuMs > 1000 / 30) gpu.overBudget++;
+        gpu.maxMs = Math.max(gpu.maxMs, work.gpuMs);
+      }
+      if (Number.isFinite(work.calls) && Number.isFinite(work.activeIndices)) {
+        render.samples++;
+        render.indices += work.activeIndices;
+        render.calls += work.calls;
+        render.candidates += work.instances?.candidates ?? 0;
+        render.rejected += work.instances?.rejected ?? 0;
+        render.staticCandidates += work.staticInstances?.candidates ?? 0;
+        render.staticRejected += work.staticInstances?.rejected ?? 0;
+      }
       const current = {
         frame: frames++,
         now,
@@ -210,6 +237,14 @@ export function freePlayWatch() {
         droneReturns,
         lightChanges,
         cadence,
+        gpuScene: gpu.samples ? { ...gpu, meanMs: gpu.totalMs / gpu.samples } : null,
+        render: render.samples
+          ? {
+              ...render,
+              meanIndices: render.indices / render.samples,
+              meanCalls: render.calls / render.samples,
+            }
+          : null,
         lastFrame: previous,
         failure,
       };

@@ -203,3 +203,22 @@ test('cadence counts preceding uploads separately from light transitions, pauses
   );
   assert.equal(r.elapsedMs, 530);
 });
+
+test('free drive counts only new valid GPU timestamps and reports instance savings separately', () => {
+  const watch = freePlayWatch();
+  assert.equal(watch.report().gpuScene, null);
+  for (const [i, gpuMs] of [20, undefined, NaN, 0, 40].entries()) {
+    watch.sample(
+      i * 33,
+      1,
+      4,
+      { gpuMs, calls: 10 + i, activeIndices: 300, instances: { candidates: 10, rejected: 4 } },
+      { mode: 'drive', x: 0, y: 0 }
+    );
+  }
+  const { gpuScene, render } = watch.report();
+  assert.deepEqual(gpuScene, { samples: 2, totalMs: 60, meanMs: 30, maxMs: 40, overBudget: 1 });
+  assert.equal(render.meanCalls, 12);
+  assert.equal(render.meanIndices, 300);
+  assert.equal(render.rejected, 20);
+});

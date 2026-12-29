@@ -30,7 +30,7 @@ export function kitReport(scene) {
 export function solanoLoader(load, setup, timeout = 30000) {
   let enabled = typeof globalThis.WebAssembly === 'object';
   let configured = false;
-  return async (file, scene) => {
+  return async (file, scene, prefetched) => {
     // Track the actual fallback path, including siblings already in flight.
     let report = kitReport(scene);
     if (scene && !report) {
@@ -50,8 +50,14 @@ export function solanoLoader(load, setup, timeout = 30000) {
         setup();
         configured = true;
       }
-      const request = load(mixed + file, scene, { pluginExtension: '.glb' }).then((kit) => {
-        if (expired) kit.dispose();
+      const request = (async () => {
+        const bytes = await prefetched;
+        if (expired) return;
+        if (!bytes) return load(mixed + file, scene, { pluginExtension: '.glb' });
+        const rootUrl = mixed + file.slice(0, file.lastIndexOf('/') + 1);
+        return load(bytes, scene, { pluginExtension: '.glb', rootUrl, name: file.split('/').pop() });
+      })().then((kit) => {
+        if (expired) kit?.dispose();
         return kit;
       });
       const kit = await Promise.race([
@@ -73,6 +79,58 @@ export function solanoLoader(load, setup, timeout = 30000) {
     } finally {
       globalThis.clearTimeout(timer);
     }
+  };
+}
+
+// Fetch binary geometry while Play assembles the actors. Only the usual
+// six ordered imports can create Babylon resources. Never retain a second
+// copy after handoff or let a speculative failure disable Basis textures.
+export function prefetchKits(files, fetchFile = globalThis.fetch, loader = loadSolano) {
+  const queue = [...new Set(files)].slice(0, 48);
+  const pending = new Map();
+  const report = { hits: 0, bytes: 0 };
+  let next = 0;
+  function pump() {
+    if (next >= queue.length) return;
+    const file = queue[next++];
+    const job = (async () => {
+      try {
+        const reply = await fetchFile(mixed + file, {
+          priority: 'low',
+          signal: globalThis.AbortSignal.timeout(15000),
+        });
+        return reply.ok ? new Uint8Array(await reply.arrayBuffer()) : null;
+      } catch {
+        return null;
+      }
+    })();
+    pending.set(file, job);
+    job.then(pump);
+  }
+  for (let i = 0; i < 4; i++) pump();
+  return {
+    report,
+    load(file, scene) {
+      const task = pending.get(file);
+      pending.delete(file);
+      if (!task) {
+        // Demand caught up with speculation. Leave all unstarted files to
+        // the normal loader so they are never requested twice.
+        next = queue.length;
+        return loader(file, scene);
+      }
+      return loader(
+        file,
+        scene,
+        task.then((bytes) => {
+          if (bytes) {
+            report.hits++;
+            report.bytes += bytes.length;
+          }
+          return bytes;
+        })
+      );
+    },
   };
 }
 

@@ -1,3 +1,4 @@
+import { localBox } from './instance-view.js';
 import { tyreTrails } from './tyre-trails.js';
 import { grassTint } from './grass.js';
 import { wheelPose } from '../wheel-contact.js';
@@ -70,6 +71,9 @@ export function templates(scene, instances, texture, study = false, trackStatic 
       mat.needDepthPrePass = true;
     }
     mesh.receiveShadows = true;
+    const bounds = trackStatic && source.name.startsWith('More Buceo ') ? localBox(mesh) : null;
+    const selected = bounds && new Uint32Array(source.count);
+    let previous = -1;
     const grass = source.name === 'verge-grass';
     if (grass) mesh.alwaysSelectAsActiveMesh = true;
     const matrices = new Float32Array(source.instanceMatrix.array.length);
@@ -86,7 +90,8 @@ export function templates(scene, instances, texture, study = false, trackStatic 
     if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);
     if (tint) mesh.thinInstanceSetBuffer('color', tint, 4, false);
     const lod = source.userData.instanceLOD;
-    function select(x, y, reach) {
+    function select(x, y, reach, view) {
+      let changed = false;
       const src = source.instanceMatrix.array;
       let count = 0;
       for (let i = 0; i < source.count; i++) {
@@ -101,6 +106,15 @@ export function templates(scene, instances, texture, study = false, trackStatic 
           const d2 = (src[j + 12] - x) ** 2 + (-src[j + 14] - y) ** 2;
           if (d2 > reach ** 2 || lod.near !== d2 < lod.distance ** 2) continue;
         }
+        if (bounds) {
+          if (view?.skip(src, j, bounds, !glass)) continue;
+          if (count < previous && selected[count] === i) {
+            count++;
+            continue;
+          }
+          selected[count] = i;
+          changed = true;
+        }
         matrices.set(src.subarray(j, j + 16), 16 * count);
         matrices[count * 16 + 12] += 116;
         matrices[count * 16 + 13] -= 15;
@@ -113,6 +127,8 @@ export function templates(scene, instances, texture, study = false, trackStatic 
         }
         count++;
       }
+      if (bounds && !changed && previous === count) return count;
+      previous = count;
       mesh.setEnabled(count > 0);
       // Scene.isReady checks disabled meshes too. Keep the instance shader
       // layout when a bucket empties. setEnabled(false) suppresses the draw.
@@ -125,7 +141,7 @@ export function templates(scene, instances, texture, study = false, trackStatic 
       }
       return count;
     }
-    groups.push({ mesh, tree, leaves, select, near: lod?.near });
+    groups.push({ mesh, tree, leaves, select, clip: !!bounds, near: lod?.near });
   }
   return groups;
 }
@@ -247,6 +263,13 @@ export function rig(scene, pilot, texture) {
   }
   return {
     place,
+    // Use the last LOD anchor but the final camera, including rotations
+    // without translation. Always repack from immutable survey transforms.
+    submitStatic(view) {
+      if (!Number.isFinite(lastX)) return;
+      for (const p of plants) if (p.clip) p.select(lastX, lastY, [100, 148, 204, 245, 148][lastLevel], view);
+      pilot.riveraModels?.submit(view);
+    },
     prepareTrails: trails.prepare,
     parent,
     floor,

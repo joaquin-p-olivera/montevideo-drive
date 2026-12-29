@@ -182,6 +182,16 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
     const setupMs = performance.now() - start;
     const room = [...materials].find((m) => m.name === 'Rivera room');
     return {
+      // Preserve the real UV/instance layouts when priming a hidden facade.
+      samples() {
+        const unique = new Map();
+        for (const { mesh } of layers) {
+          const key = mesh.material.uniqueId + '/' + mesh.geometry.getVerticesDataKinds().join(',');
+          const other = unique.get(key);
+          if (!other || mesh.getTotalIndices() < other.getTotalIndices()) unique.set(key, mesh);
+        }
+        return [...unique.values()];
+      },
       illuminate(lamps) {
         room?.emissiveColor.set(1.48 * lamps, 0.91 * lamps, 0.45 * lamps);
       },

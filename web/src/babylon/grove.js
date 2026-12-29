@@ -1,3 +1,4 @@
+import { localBox } from './instance-view.js';
 import { CityMaterial } from './city-material.js';
 import { lowerCrown, rootCollar } from './street-grove.js';
 import { Color3, Mesh, PBRMaterial, VertexData } from '@babylonjs/core';
@@ -383,6 +384,7 @@ function batch(
   }
   mesh.receiveShadows = true;
   const sway = leaves && near ? wind(mesh, data, palm, phase) : () => {};
+  const bounds = trackStatic && localBox(mesh);
   const matrices = new Float32Array(source.count * 16);
   const colors = source.instanceColor && new Float32Array(source.count * 4);
   mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
@@ -411,13 +413,14 @@ function batch(
   const replaced = !palm && source.name.startsWith('tree-') && models?.replaced(src);
   const selected = new Uint32Array(source.count);
   let previousCount = -1;
-  function select(x, y, reach) {
+  function select(x, y, reach, view) {
     let changed = false;
     let count = 0;
     for (let j = 0, i = 0; j < src.length; j += 16, i++) {
       const d2 = (src[j + 12] - x) ** 2 + (src[j + 14] + y) ** 2;
       if (replaced && replaced(i)) continue;
       if (d2 > reach * reach || (split !== null && d2 < split * split !== near)) continue;
+      if (bounds && view?.skip(asymmetric, j, bounds, true)) continue;
       if (count < previousCount && selected[count] === i) {
         count++;
         continue;
@@ -461,7 +464,7 @@ function batch(
     }
     return count;
   }
-  return { mesh, leaves, near, sway, select };
+  return { mesh, leaves, near, sway, select, clip: !!bounds };
 }
 
 export function grove(scene, pilot, texture) {

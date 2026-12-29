@@ -122,6 +122,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   el('backend').textContent = compatible ? backend + ' compatible' : backend;
   let retrying = false,
     firstViewError;
+  let deviceClock, gpuReads;
   const watch = manual || tracePlay ? freePlayWatch() : null;
   let stage,
     stopped = false;
@@ -202,7 +203,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
-        build: 'ge-v7.4',
+        build: 'ge-v7.5',
         trafficSim: document.documentElement.dataset.trafficSim,
         trafficReadyMs,
         trafficSteps: sim.traffic.kernel.steps,
@@ -416,11 +417,19 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     present();
     if (watch) {
       stage = 'Interfaz';
+      const gpuMs = deviceClock && deviceClock.count !== gpuReads ? deviceClock.current / 1e6 : undefined;
+      gpuReads = deviceClock?.count;
       watch.sample(
         now,
         simulationMs,
         performance.now() - start - simulationMs,
-        { ...engine.frameWork(), hour: settings.hour, weather: el('weather').value },
+        {
+          ...engine.frameWork(),
+          gpuMs,
+          calls: engine.calls(),
+          hour: settings.hour,
+          weather: el('weather').value,
+        },
         explore.state(),
         start
       );
@@ -714,6 +723,10 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     world.focus();
   };
   readyMs = performance.now();
+  if (tracePlay && !webgl) {
+    deviceClock = engine.gpu(true);
+    gpuReads = deviceClock?.count;
+  }
   if (tracePlay) el('status').textContent = 'Diagnóstico de sesión activo · Esc para descargar el JSON';
   el('start').focus();
   if (test) {

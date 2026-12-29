@@ -1,3 +1,4 @@
+import { instanceView } from './instance-view.js';
 import { createDisplay } from './presentation.js';
 import { initialSectors } from './streaming.js';
 import { firstView } from './frame-check.js';
@@ -17,7 +18,7 @@ import { historySample, resolveMotion, detailMotion, limitJitter } from './play-
 import { PaintCoverage, preparePaint } from './paint-coverage.js';
 import { WireCoverage } from './wire-coverage.js';
 import { kitReport } from './kit-textures.js';
-import { installBlock } from './rivera-block.js';
+import { installBlock, preloadBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
 import { installRivera } from './rivera-models.js';
@@ -217,7 +218,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       : undefined;
   const times = pilot?.loadTimes;
   const actorsStart = times && performance.now();
+  let earlyBlock;
   if (pilot) {
+    pilot.trackStatic = !!(
+      settings.temporal &&
+      pilot.stablePlay &&
+      engine.isWebGPU &&
+      engine.getCaps().texelFetch
+    );
     if (pilot.riveraDetail && (settings.loadCivilian || settings.urban)) {
       pilot.riveraModels = await installRivera(scene, pilot).catch((error) => {
         console.warn('Rivera models unavailable, keeping the district trees', error);
@@ -225,12 +233,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         return null;
       });
     }
-    pilot.trackStatic = !!(
-      settings.temporal &&
-      pilot.stablePlay &&
-      engine.isWebGPU &&
-      engine.getCaps().texelFetch
-    );
+    if (prepareGame && pilot.blockSites?.length) earlyBlock = preloadBlock(pilot.blockSites);
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (settings.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
@@ -430,8 +433,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     mesh.receiveShadows = true;
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
+  // The frontage GLB needs the district finishes but not the store or its
+  // LOD kits. Overlap the independent imports; join before lighting and
+  // the immutable snapshots of casters and reflection sources.
+  let facades;
   if (pilot?.riveraDetail && pilot.deepFronts && (settings.loadCivilian || settings.urban)) {
-    pilot.architecture = await installArchitecture(scene, shadow, materials).catch((error) => {
+    facades = installArchitecture(scene, shadow, materials).catch((error) => {
       console.warn('Keeping the original Rivera elevations', error);
       return null;
     });
@@ -444,13 +451,20 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const blockStart = times && performance.now();
   if (times) times.storeMs = blockStart - storeStart;
   if (pilot?.blockSites?.length)
-    pilot.fitted = await installBlock(scene, shadow, pilot.blockSites, pilot.trackStatic);
+    pilot.fitted = await installBlock(scene, shadow, pilot.blockSites, pilot.trackStatic, earlyBlock?.load);
+  const blockEnd = times && performance.now();
+  if (facades) pilot.architecture = await facades;
   const heroStart = times && performance.now();
-  if (times) times.blockMs = heroStart - blockStart;
+  if (times) {
+    times.blockMs = blockEnd - blockStart;
+    times.facadeWaitMs = heroStart - blockEnd;
+    times.facadeMs = pilot.architecture?.stats().setupMs ?? 0;
+  }
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
   if (times) {
     times.kits = kitReport(scene);
+    if (earlyBlock) times.prefetch = earlyBlock.report;
     times.heroMs = performance.now() - heroStart;
     times.materialsMs = performance.now() - materialsStart;
   }
@@ -510,20 +524,29 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   let wet = true,
     ao;
+  const staticView = settings.spatial && pilot?.trackStatic && cascades ? instanceView() : null;
   if (settings.spatial && pilot?.actors) {
     const planes = Frustum.GetPlanes(camera.getTransformationMatrix());
     // Registered after shopMirror selects its pane. A reflected view can
     // see behind the driver, so preserve the full fleet for either mirror.
     scene.onBeforeRenderObservable.add(() => {
-      if ((wet && planar) || paneStats?.() || cascades) {
+      if ((wet && planar) || paneStats?.() || warming) {
+        if (staticView) {
+          staticView.begin();
+          pilot.rig.submitStatic();
+        }
         pilot.actors.submit();
         return;
       }
       camera.getViewMatrix();
       camera.getProjectionMatrix();
       Frustum.GetPlanesToRef(camera.getTransformationMatrix(), planes);
+      if (staticView) {
+        staticView.begin(planes, light);
+        pilot.rig.submitStatic(staticView);
+      }
       const cones = pilot.view.blockers?.(camera.position, planes);
-      pilot.actors.submit(planes, shadow.getTransformMatrix()?.m, cones);
+      pilot.actors.submit(planes, cascades ? light : shadow.getTransformMatrix()?.m, cones);
     });
   }
   if (enhanced) {
@@ -701,6 +724,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       reflectedMeshes: paneStats?.()?.submitted ?? 0,
       activeIndices: scene.getActiveIndices(),
       instances: pilot?.actors?.visibility?.(),
+      staticInstances: staticView?.stats(),
       ...pilot?.view?.work?.(),
     }),
     grade: (on) => grade(pipeline, on),
@@ -783,7 +807,13 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           warming = true;
           const sceneReadyMs = performance.now() - start;
           const before = WebGPUCacheRenderPipeline.NumCacheMiss;
-          const variants = prepareGame ? (pilot.fitted?.samples() ?? []) : [];
+          const variants = prepareGame
+            ? [
+                ...(pilot.fitted?.samples() ?? []),
+                ...(pilot.architecture?.samples() ?? []),
+                ...(pilot.riveraModels?.samples() ?? []),
+              ]
+            : [];
           if (prepareGame && ['gt', 'taxi'].includes(pilot.vehicle)) variants.push(pilot.rig.prepareTrails());
           const prime = () =>
             prepareInstances(

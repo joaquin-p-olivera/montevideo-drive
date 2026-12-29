@@ -56,6 +56,10 @@ export function surfaceSamples(scene, materials, ground) {
     'panel-concrete',
     'balcony-rail',
     'shop-glass',
+    'retail-room',
+    'retail-logo',
+    'lime',
+    'verdi-glass',
   ]) {
     if (!materials.has(kind)) continue;
     const g = {
@@ -123,6 +127,7 @@ export function prepareInstances(scene, draw, warmPlay = false, variants = []) {
         for (let node = mesh.parent; node; node = node.parent) enable(node);
         force(mesh);
       }
+      if (warmPlay && mesh.name === 'npc-glass' && mesh.hasThinInstances) force(mesh);
       if (warmPlay && mesh.name === 'Luminaires') enable(mesh);
       if ((mesh.name === 'verge-grass' || mesh.name === 'npc-lamp') && mesh.hasThinInstances) enable(mesh);
     }

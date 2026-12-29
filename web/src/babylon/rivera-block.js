@@ -1,4 +1,4 @@
-import { installKits, releaseUnusedMaps } from './kit-textures.js';
+import { prefetchKits, installKits, releaseUnusedMaps } from './kit-textures.js';
 import { Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
 import { CanopyWind } from './rivera-models.js';
@@ -158,6 +158,11 @@ function layer(kit, shadow, finishes, sites, lod, trackStatic) {
       }
     },
   };
+}
+
+export function preloadBlock(placements) {
+  const families = new Set(placements.map((site) => site.family + '/' + site.model));
+  return prefetchKits([...families].flatMap((key) => [0, 1, 2].map((lod) => key + '-' + lod + '.glb')));
 }
 
 export async function installBlock(scene, shadow, placements, trackStatic = false, load) {
