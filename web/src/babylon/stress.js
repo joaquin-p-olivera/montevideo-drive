@@ -7,12 +7,26 @@ const forward = new Set(['KeyW']),
   right = new Set(['KeyD']),
   exit = new Set(['KeyD', 'KeyW']);
 
-// Recorded inputs for the Rivera turn. The GT can get back on the gas
-// before straightening. Slower cars arrive at the intersection later.
-export function routeKeys(tick, model = 'gt') {
-  if (model === 'gt') return tick < 118 || tick >= 228 ? forward : tick < 210 ? right : exit;
-  if (model === 'taxi') return tick < 147 || tick >= 258 ? forward : right;
-  return tick < 136 || tick >= 248 ? forward : right;
+// Recorded 60 Hz inputs for the Rivera turn. Pick a line for each surface
+// so the benchmark follows Solano López with the normal tyre physics.
+const gtTurn = [
+  { turn: 118, accelerate: 210, straighten: 228 },
+  { turn: 118, accelerate: 184, straighten: 241 },
+  { turn: 109, accelerate: 127, straighten: 235 },
+];
+const taxiTurn = [
+  { turn: 147, accelerate: 258, straighten: 258 },
+  { turn: 114, accelerate: 114, straighten: 257 },
+  { turn: 126, accelerate: 126, straighten: 273 },
+];
+const standardTurn = { turn: 136, accelerate: 248, straighten: 248 };
+
+export function routeKeys(tick, model = 'gt', wet = 0) {
+  const surface = wet >= 1 ? 2 : wet > 0 ? 1 : 0;
+  const { turn, accelerate, straighten } =
+    model === 'gt' ? gtTurn[surface] : model === 'taxi' ? taxiTurn[surface] : standardTurn;
+  if (tick < turn || tick >= straighten) return forward;
+  return tick < accelerate ? right : exit;
 }
 
 export function route(sim) {
@@ -21,7 +35,7 @@ export function route(sim) {
     const end = Math.min(520, Math.round(seconds * 60));
     if (end < tick) throw Error('Route must advance monotonically');
     while (tick < end) {
-      sim.step(1 / 60, routeKeys(tick, sim.drive.model));
+      sim.step(1 / 60, routeKeys(tick, sim.drive.model, sim.drive.car?.wet));
       tick++;
     }
     sim.engine.setPose(sim.drive.pose());
