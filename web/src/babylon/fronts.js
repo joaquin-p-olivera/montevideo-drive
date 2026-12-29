@@ -159,7 +159,11 @@ export function bedPaving(plane, { nx, ny, cell }, paving) {
   for (const [i, depth] of recess) surface.array[i * 3 + 1] -= depth;
 }
 
-export function retail(parts, add, { riveraTrial: study, frontage, riveraDetail, integral: play, solano } = {}) {
+export function retail(
+  parts,
+  add,
+  { riveraTrial: study, frontage, riveraDetail, integral: play, solano } = {}
+) {
   const openings = parts.find((m) => m.userData.shopOpenings).userData.shopOpenings;
   const anchor = openings[displayBays(openings).indexOf(true)];
   if (!anchor) throw Error('Missing Solano display datum');

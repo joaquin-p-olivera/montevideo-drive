@@ -144,7 +144,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     engine.isWebGPU &&
     CascadedShadowGenerator.IsSupported &&
     fitCascades();
-  const softSun = cascades && pilot.showcase && !settings.fixedPenumbra;
+  const softSun = cascades && pilot.riveraDetail && !settings.fixedPenumbra;
   if (cascades) pilot.shadowResolution = Math.min(softSun ? 2048 : 1536, pilot.shadowResolution);
   const shadow = cascades
     ? new CascadedShadowGenerator(pilot.shadowResolution, light, false, camera)
@@ -357,7 +357,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           mat.roughness = Math.max(mat.roughness, 0.61);
           mat.specularIntensity = 0.44;
         } else cornerFinish(mat, texture);
-      } else if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
+      } else if (pilot.riveraDetail && pilot.film?.materials) cornerFinish(mat, texture);
       if (pilot.volume && g.kind === 'residential-pane')
         mat.emissiveTexture = texture(residenceSheet(true, true));
       await finishGround(
@@ -368,7 +368,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         pilot.districtStudy || pilot.solano,
         pilot.film?.materials,
         pilot.film?.glass,
-        pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
+        pilot.riveraDetail && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
       );
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
       if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
@@ -646,7 +646,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
             bounceMs: pilot.bounceMs,
-            ...(pilot.showcase
+            ...(pilot.riveraDetail
               ? {
                   ...(pilot.store ? { storefront: pilot.store.stats() } : {}),
                   ...(pilot.fitted ? { fitted: pilot.fitted.stats() } : {}),

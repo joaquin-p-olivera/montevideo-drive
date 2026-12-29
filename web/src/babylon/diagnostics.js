@@ -154,8 +154,15 @@ export function snapshot(sim, settings) {
           sectorPending: state.network?.pending,
         }
       : {}),
-    ...(settings.volume
+    ...(settings.volume || settings.detailedPlay
       ? {
+          ...(settings.detailedPlay
+            ? {
+                riveraQuality: state.riveraQuality,
+                architecture: state.architecture,
+                riveraModels: state.riveraModels,
+              }
+            : {}),
           ...(settings.showcase
             ? { rigsLoaded: !!(state.civilian && state.resident), modelsLoaded: !!state.riveraModels }
             : {}),
@@ -176,7 +183,7 @@ export function snapshot(sim, settings) {
           sectorPending: state.network?.pending,
         }
       : {}),
-    ...(settings.districtStudy
+    ...(settings.districtStudy || settings.detailedPlay
       ? {
           districtReady: state.districtReady,
           districtSedans: state.districtSedans,
