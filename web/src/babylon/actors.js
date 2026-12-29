@@ -1,4 +1,5 @@
 import { prepareTraffic } from '../traffic-kernel.mjs';
+import { FleetSurface } from './fleet-surfaces.js';
 import { extent, instanceView } from './instance-view.js';
 import { trafficSteps } from './cadence.js';
 import { startWalking } from '../sidewalk-behavior.mjs';
@@ -326,6 +327,7 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
       mat.clearCoat.intensity = 0.88;
       mat.clearCoat.indexOfRefraction = 1.5;
       mat.clearCoat.roughness = 0.115;
+      new FleetSurface(mat);
     }
   }
   if (integral && name === 'glass') {
@@ -337,7 +339,8 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
       mat.useRadianceOverAlpha = true;
     }
     mat.roughness = close ? 0.115 : 0.175;
-    mat.environmentIntensity = close ? 0.91 : 0.76;
+    mat.environmentIntensity = close ? 1.04 : 0.76;
+    if (close) new FleetSurface(mat, { glass: true });
   }
   mat.unlit = name === 'lamp' || name === 'contact';
   mesh.receiveShadows = !mat.unlit;

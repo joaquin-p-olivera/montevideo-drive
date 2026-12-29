@@ -36,8 +36,9 @@ export function streetLight(scene, pilot) {
   pilot.city.reflectance = null;
   const fleet = scene.meshes.filter((m) => m.metadata?.reflectionBatch);
   const player = scene.getTransformNodeByName('Player');
-  const paint = player.getChildMeshes().find((m) => m.name === 'GT paint' || m.name === 'car-paint')
-    ?.material.albedoColor;
+  const paint = player
+    .getChildMeshes()
+    .find((m) => ['GT paint', 'car-paint', 'C-Elysée Paint'].includes(m.name))?.material.albedoColor;
   let next = -Infinity;
   scene.onBeforeRenderObservable.add(() => {
     const { x, z } = scene.activeCamera.position;
@@ -112,7 +113,9 @@ export function streetLight(scene, pilot) {
       ].includes(name)
     )
       new StreetLight(material, local, 1);
-    if (['GT glass', 'GT roof', 'GT paint', 'npc-glass', 'car-glass', 'car-paint'].includes(name))
+    if (['GT glass', 'GT roof', 'GT paint', 'C-Elysée Glass', 'C-Elysée Paint'].includes(name))
+      new StreetLight(material, local, /paint$/i.test(name) ? 0.55 : 0.94, true);
+    else if (['npc-glass', 'car-glass', 'car-paint'].includes(name))
       new StreetLight(material, local, name.endsWith('paint') ? 0.61 : 0.9);
   }
   return local;
@@ -121,10 +124,11 @@ export function streetLight(scene, pilot) {
 // Trace only the low-frequency part of the environment term. Keep the
 // original PBR highlights, clear coat, sky on misses and interior emission.
 class StreetLight extends CityMaterial {
-  constructor(mat, local, weight) {
+  constructor(mat, local, weight, coach = false) {
     super(mat, 'Street light field', 185, {}, true, true);
     this.local = local;
     this.weight = weight;
+    this.coach = coach;
   }
   getClassName() {
     return 'BuceoStreetLight';
@@ -175,6 +179,19 @@ class StreetLight extends CityMaterial {
 
           let origin: vec4f = uniforms.streetOrigin;
           let grid: vec4f = uniforms.streetGrid;
+          ${
+            this.coach
+              ? `
+          // Keep the sky gradient above the roofline. The lower hemisphere
+          // is occluded by the body and the road rather than another sky.
+          let pane: f32 = smoothstep(.6,.9,origin.w);
+          let skyline: f32 = smoothstep(-.08,.24,dir.y);
+          let horizon: vec3f = mix(vec3f(.046,.041,.037),vec3f(.23,.365,.54),skyline);
+          let fresnelGain: f32 = .065+.23*pane+.35*pow(fresnel,4.);
+          finalRadianceScaled = finalRadianceScaled*(.60+.31*skyline)+horizon*origin.z*fresnelGain;
+          `
+              : ''
+          }
           for (var stepIndex: i32 = 0; stepIndex < 14; stepIndex++) {
             let t: f32 = f32(stepIndex);
             let distanceM: f32 = 2.4 + t * (1.18 + .148 * t);
@@ -213,6 +230,18 @@ class StreetLight extends CityMaterial {
               }
             }
             if (bounce.g > 0.) {
+              ${
+                this.coach
+                  ? `
+              if(h<cell.r && lift>0. && cell.r>cell.g){
+                let floorY: f32 = fract(lift/3.06);
+                let bay: f32 = fract((point.x*.84+point.z*.54)/2.85);
+                let windowMask: f32 = smoothstep(.1,.22,floorY)*(1.-smoothstep(.71,.85,floorY))*smoothstep(.04,.15,bay);
+                bounce = mix(bounce,vec3f(.033,.055,.085),windowMask*.78);
+              }
+              `
+                  : ''
+              }
               let fade: f32 = (1.-smoothstep(24.,52.,streetRange))*(1.-smoothstep(23.,42.,distanceM));
               // Preserve sky and paint at grazing angles. Dark glazing
               // reflects more of the opposite street than painted metal.

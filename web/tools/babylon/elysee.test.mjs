@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { NullEngine, Scene, Mesh } from '@babylonjs/core';
+import { Material, NullEngine, Scene, Mesh } from '@babylonjs/core';
 import { CAR_TYPES, carContact } from '../../src/carmodels.js';
 import { rig } from '../../src/babylon/blocks.js';
 import { installHero } from '../../src/babylon/hero.js';
@@ -45,6 +45,11 @@ test('taxi GLB uses the four sedan pivots, shared atlas and independent stop lam
   for (const old of ['wheel', 'car-plate', 'car-glass', 'cabin'])
     assert.equal(scene.getMeshByName(old), null);
   assert.ok(part('Paint').material.albedoTexture);
+  const glass = part('Glass').material;
+  assert.equal(glass.sideOrientation, Material.CounterClockWiseSideOrientation);
+  assert.ok(glass.backFaceCulling && glass.alpha < 1 && glass.needDepthPrePass);
+  assert.ok(glass.clearCoat.isEnabled);
+  assert.ok(glass.pluginManager.getPlugin('Coach finish'));
   assert.equal(part('Dispatch').material.emissiveTexture, part('Paint').material.albedoTexture);
   const player = {
     x: -116,

@@ -60,12 +60,22 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   // X progressively locks only the rear axle. Space keeps priority and
   // opposite throttle must still stop the vehicle before engaging reverse.
   const wet = profile.breakaway ? Math.max(0, Math.min(1, state.wet ?? 0)) : 0;
+  const { load } = state;
   const traction = 1 - 0.34 * wet;
+  const capacity = load?.capacity ?? 1;
   const pulling = profile.breakaway > 0 && state.handbrake === true && !brake && state.v * throttle >= 0;
   const pressure = state.pressure ?? 0;
   const lock = pressure + (Number(pulling) - pressure) * (1 - Math.exp(-dt * (pulling ? 12 : 8)));
   const force = pulling ? 0 : throttle;
-  let v = nextCarSpeed(state.v, dt, force, brake, profile, grade, traction);
+  let v = nextCarSpeed(
+    state.v,
+    dt,
+    force,
+    brake,
+    profile,
+    grade,
+    traction * (brake ? capacity : 1 - 0.22 * (1 - capacity))
+  );
   const slide = state.slide ?? 0;
   const scrub = Math.abs(Math.sin(slide)) * 4.2;
   const drag = scrub + (brake ? 0 : lock * 4.8 * traction);
@@ -76,7 +86,7 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   // Bicycle geometry at parking speed. Braking consumes some of the same
   // tyre grip as cornering, and yaw takes time to build and unwind.
   const decel = dt > 0 ? Math.max(0, (Math.abs(state.v) - speed) / dt) : 0;
-  const roadGrip = profile.grip * traction;
+  const roadGrip = profile.grip * traction * capacity;
   const grip = roadGrip * Math.sqrt(1 - Math.min(0.85, (decel / roadGrip) ** 2));
   const curvature = Math.tan(wheelAngle) / (2 * half);
   const target = (v * curvature) / Math.hypot(1, (speed * speed * curvature) / grip);
@@ -87,14 +97,25 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const demand = (speed * speed * Math.abs(curvature)) / grip;
   const excess = Math.max(0, Math.min(1, (demand - 1.45) / 1.5));
   const power = force > 0 && !brake ? 1 : 0;
+  // A light rear axle is more likely to step out during trail braking.
+  const unloading = Math.max(0, load?.fore ?? 0);
   const rear =
-    profile.breakaway * pace * (lock + excess * (0.08 + 0.24 * wet + (profile.rearDrive ? power * 0.38 : 0)));
-  const front = !profile.breakaway || profile.rearDrive ? 0 : power * excess * (0.09 + wet * 0.15);
+    profile.breakaway *
+    pace *
+    (1 + 1.4 * unloading) *
+    (lock + excess * (0.08 + 0.24 * wet + (profile.rearDrive ? power * 0.38 : 0)));
+  const front =
+    !profile.breakaway || profile.rearDrive
+      ? 0
+      : power * excess * (0.09 + wet * 0.15 + Math.max(0, -(load?.fore ?? 0)));
   const restoring = Math.sign(slide) * steer < 0;
   const spin = steer * rear * (1.12 + 0.32 * wet);
   const previous = state.yawRate ?? 0;
+  // Weight still on the inside of the new turn delays a direction change.
+  const reversal = Math.max(0, -steer * (load?.side ?? 0));
+  const inertia = profile.yawTime * (1 + 4 * reversal);
   const yawRate = speed
-    ? previous + (target * (1 - front) + spin - previous) * (1 - Math.exp(-dt / profile.yawTime))
+    ? previous + (target * (1 - front) + spin - previous) * (1 - Math.exp(-dt / inertia))
     : 0;
   const yaw = Math.max(-0.23 * speed, Math.min(0.23 * speed, yawRate));
 
