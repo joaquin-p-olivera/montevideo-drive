@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { solar } from '../../src/babylon/solar.js';
+import { eyeResponse } from '../../src/babylon/eye-light.js';
+import { weatherFlags } from '../../src/babylon/session.js';
+import {
+  blendStreet,
+  daylightBalance,
+  gradeStreet,
+  lightStreet,
+  shopLight,
+  streetEnergy,
+} from '../../src/babylon/play-light.js';
+
+function sample(hour, weather = 'clear', bounce = true) {
+  const style = { ...weatherFlags(weather), bounce };
+  const sun = solar(hour, style.storm, style.cloudy);
+  const balance = daylightBalance(sun, style);
+  const image = { colorGradingTexture: {}, colorCurves: {} };
+  const exposure = gradeStreet(image, {}, sun, style);
+  return { balance, exposure, energy: streetEnergy(sun, style) };
+}
+
+test('wet streets reduce ground return and dry cloud retains a legible background', () => {
+  const dry = sample(16);
+  const wet = sample(16, 'wet');
+  const cloudy = sample(16, 'cloudy');
+  const storm = sample(16, 'rain');
+  assert.ok(wet.energy.wall < dry.energy.wall && wet.energy.ground < dry.energy.ground);
+  assert.ok(storm.energy.wall > 0 && storm.energy.wall < cloudy.energy.wall);
+  assert.ok(cloudy.energy.wall < dry.energy.wall);
+  const transmission = ({ balance }) => Math.exp(-((balance.density * 200) ** 2));
+  assert.ok(transmission(dry) > transmission(wet));
+  assert.ok(transmission(wet) > transmission(cloudy));
+  assert.ok(transmission(cloudy) > 0.5 && transmission(storm) < 0.25);
+  assert.equal(sample(12, 'clear', false).energy.ground, 0);
+  assert.equal(sample(22, 'clear', false).energy.wall, sample(22).energy.wall);
+});
+
+test('the same air, sun and penumbra reach the scene with and without PCSS', () => {
+  const color = () => ({
+    set(...values) {
+      this.values = values;
+    },
+    copyFrom(c) {
+      this.values = c.values;
+    },
+  });
+  const scene = { fogColor: color() };
+  const light = { diffuse: color(), specular: color() };
+  const fill = { diffuse: color(), groundColor: color() };
+  const shadow = {
+    setDarkness(v) {
+      this.value = v;
+    },
+  };
+  const noon = sample(12).balance;
+  const evening = sample(18.5).balance;
+  lightStreet(scene, light, fill, shadow, noon);
+  assert.equal(shadow.contactHardeningLightSizeUVRatio, undefined);
+  shadow.useContactHardeningShadow = true;
+  lightStreet(scene, light, fill, shadow, evening);
+  assert.equal(shadow.contactHardeningLightSizeUVRatio, evening.sourceSize);
+  assert.ok(
+    noon.sourceSize < evening.sourceSize && evening.sourceSize < sample(12, 'cloudy').balance.sourceSize
+  );
+  assert.ok(evening.sunColor[0] > evening.sunColor[2] && evening.skyColor[0] < evening.skyColor[2]);
+  assert.deepEqual(light.diffuse.values, light.specular.values);
+  assert.deepEqual(scene.fogColor.values, evening.horizon);
+});
+
+test('switching weather and time leaves no cumulative grade or stale lamp tint', () => {
+  const image = { colorGradingTexture: {}, colorCurves: {} };
+  const post = {};
+  const apply = (hour, name) => {
+    const flags = weatherFlags(name);
+    gradeStreet(image, post, solar(hour, flags.storm, flags.cloudy), flags);
+    return structuredClone({ image, post });
+  };
+  const noon = apply(12, 'clear');
+  apply(22, 'wet');
+  apply(16, 'cloudy');
+  assert.deepEqual(apply(12, 'clear'), noon);
+  const day = Uint8Array.of(100, 80, 60, 180);
+  const night = Uint8Array.of(20, 40, 80, 40);
+  const out = new Uint8Array(4);
+  assert.deepEqual([...blendStreet(out, day, night, { lamps: 0.5, cover: 0 })], [60, 60, 70, 110]);
+  assert.deepEqual([...blendStreet(out, day, night, { lamps: 0, cover: 1 })], [100, 80, 60, 40]);
+  assert.deepEqual(blendStreet(out, day, night, sample(22).energy), night);
+  assert.deepEqual(blendStreet(out, day, night, sample(12).energy), day);
+});
+
+test('no binary dusk cut in street lighting, exposure or fog on any clock minute', () => {
+  for (const weather of ['clear', 'cloudy', 'wet', 'rain']) {
+    let prev = sample(0, weather);
+    for (let i = 1; i <= 1440; i++) {
+      const next = sample(i / 60, weather);
+      assert.ok(Math.abs(next.balance.density - prev.balance.density) < 0.0002);
+      assert.ok(Math.abs(next.exposure - prev.exposure) < 0.02);
+      assert.ok(Math.abs(next.energy.ground - prev.energy.ground) < 0.02);
+      assert.ok(Math.abs(next.energy.wall - prev.energy.wall) < 0.04);
+      assert.ok(next.balance.horizon.every((v) => v > 0 && v < 1));
+      prev = next;
+    }
+    assert.deepEqual(prev, sample(0, weather));
+  }
+});
+
+test('shop lighting precedes the street switch, without lighting every home', () => {
+  const flags = weatherFlags('clear');
+  const evening = solar(18.5);
+  assert.equal(shopLight(solar(12), flags), 0);
+  assert.equal(evening.lamps, 0);
+  assert.ok(shopLight(evening, flags) > 0 && shopLight(evening, flags) < 1);
+  assert.equal(shopLight(solar(22), flags), 1);
+  assert.ok(shopLight(solar(12, false, true), weatherFlags('cloudy')) > 0);
+});
+
+test('a paused weather or time edit re-evaluates exposure without advancing the player', () => {
+  const eye = { x: 0, y: 1, z: 0 };
+  const response = eyeResponse({ roofAt: () => 90 }, 0.16);
+  const day = solar(12);
+  const shaded = response(eye, day, 0, 0);
+  assert.ok(shaded > 1 && shaded <= 1.16);
+  assert.equal(response(eye, day, 0, 1), 1);
+  assert.equal(response(eye, day, 0, 0), shaded);
+  assert.equal(response(eye, solar(22), 0, 0), 1);
+});

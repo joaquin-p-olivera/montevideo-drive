@@ -90,3 +90,11 @@ export function blendStreet(out, day, night, { lamps, cover }) {
   }
   return out;
 }
+
+// Shops come on before the street fixtures. Easing by solar height keeps
+// dawn and dusk symmetric and avoids a row of simultaneous hard switches.
+export function shopLight({ elevation, lamps }, { cloudy, storm }) {
+  const t = Math.min(1, Math.max(0, (0.36 - elevation) / 0.32));
+  const base = storm ? 0.21 : cloudy ? 0.12 : 0;
+  return mix(base, 1, lamps + (1 - lamps) * 0.56 * t * t * (3 - 2 * t));
+}

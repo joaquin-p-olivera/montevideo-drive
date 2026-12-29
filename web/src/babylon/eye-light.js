@@ -17,18 +17,20 @@ export function shade(ground, eye, axis) {
   return total;
 }
 
-export function eyeResponse(ground) {
+export function eyeResponse(ground, lift = 0.245) {
   let gain = 1,
     previous;
   return (eye, sun, clock, cloud) => {
     const cut =
       !previous ||
       clock < previous.time ||
+      // Menu changes can relight a stationary shot while simulation is paused.
+      (clock === previous.time && (cloud !== previous.cloud || sun.hour !== previous.hour)) ||
       Math.hypot(eye.x - previous.x, eye.y - previous.y, eye.z - previous.z) > 6;
     const dt = cut ? 0 : Math.min(0.2, clock - previous.time);
-    previous = { x: eye.x, y: eye.y, z: eye.z, time: clock };
+    previous = { x: eye.x, y: eye.y, z: eye.z, time: clock, hour: sun.hour, cloud };
     const direct = Math.min(1, Math.max(0, (sun.elevation - 0.025) * 5)) * (1 - cloud);
-    const target = 1 + (direct > 0 ? 0.245 * direct * shade(ground, eye, sun.axis) : 0);
+    const target = 1 + (direct > 0 ? lift * direct * shade(ground, eye, sun.axis) : 0);
     // Faster recovery when emerging into sunlight. Never integrate twice
     // while the same frame is submitted for a mirror or screenshot.
     gain = cut ? target : target + (gain - target) * Math.exp(-dt * (target < gain ? 4.2 : 1.9));
