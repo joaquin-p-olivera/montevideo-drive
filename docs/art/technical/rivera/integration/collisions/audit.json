@@ -1,0 +1,1163 @@
+{
+  "anchors": {
+    "kitContainers": {
+      "total": 7,
+      "standable": 7,
+      "examples": [
+        [
+          -15.67,
+          123.19
+        ],
+        [
+          -63.92,
+          143.1
+        ],
+        [
+          -147.1,
+          144.23
+        ]
+      ]
+    },
+    "otherContainers": {
+      "total": 56,
+      "standable": 55,
+      "examples": [
+        [
+          63.22,
+          -19.67
+        ],
+        [
+          -64.31,
+          -17.35
+        ],
+        [
+          61.37,
+          -17.11
+        ]
+      ]
+    },
+    "trees": {
+      "total": 1836,
+      "standable": 1793,
+      "examples": [
+        [
+          -347.62,
+          155.31
+        ],
+        [
+          -342.29,
+          159.25
+        ],
+        [
+          -353.11,
+          164.13
+        ]
+      ]
+    },
+    "palms": {
+      "total": 275,
+      "standable": 274,
+      "examples": [
+        [
+          -331.96,
+          -419.93
+        ],
+        [
+          -504.24,
+          -89.92
+        ],
+        [
+          -526.04,
+          -138.42
+        ]
+      ]
+    },
+    "lamps": {
+      "total": 457,
+      "standable": 431,
+      "examples": [
+        [
+          -329.65,
+          -485.12
+        ],
+        [
+          -301.44,
+          -476.48
+        ],
+        [
+          -305.61,
+          -470.72
+        ]
+      ]
+    },
+    "signals": {
+      "total": 30,
+      "standable": 30,
+      "examples": [
+        [
+          -392.152,
+          9.003
+        ],
+        [
+          -367.349,
+          40.057
+        ],
+        [
+          -398.719,
+          29.351
+        ]
+      ]
+    },
+    "reviewedSigns": {
+      "total": 15,
+      "standable": 15,
+      "examples": [
+        [
+          -205.8,
+          -188
+        ],
+        [
+          125.5,
+          -11.82
+        ],
+        [
+          175.31,
+          18.01
+        ]
+      ]
+    },
+    "furniture/names": {
+      "total": 69,
+      "standable": 68,
+      "examples": [
+        [
+          -526.98,
+          176.64
+        ],
+        [
+          -471.05,
+          387.38
+        ],
+        [
+          20.48,
+          -57.48
+        ]
+      ]
+    },
+    "furniture/stops": {
+      "total": 29,
+      "standable": 29,
+      "examples": [
+        [
+          -533.13,
+          181.44
+        ],
+        [
+          24.81,
+          -45.71
+        ],
+        [
+          -479.5,
+          174.96
+        ]
+      ]
+    },
+    "furniture/benches": {
+      "total": 52,
+      "standable": 52,
+      "examples": [
+        [
+          -302.48,
+          -453.27
+        ],
+        [
+          -299.44,
+          -423.6
+        ],
+        [
+          -300.47,
+          -468.76
+        ]
+      ]
+    },
+    "furniture/bins": {
+      "total": 29,
+      "standable": 29,
+      "examples": [
+        [
+          -302.38,
+          -451.67
+        ],
+        [
+          -300.41,
+          -467.16
+        ],
+        [
+          -287.36,
+          -385.02
+        ]
+      ]
+    },
+    "furniture/racks": {
+      "total": 1,
+      "standable": 1,
+      "examples": [
+        [
+          -464.15,
+          91.36
+        ]
+      ]
+    },
+    "fenceMidpoints": {
+      "total": 1623,
+      "standable": 1507,
+      "examples": [
+        [
+          278.72,
+          246.75
+        ],
+        [
+          281.275,
+          241.875
+        ],
+        [
+          -43.74,
+          223.825
+        ]
+      ]
+    },
+    "gates": {
+      "total": 911,
+      "standable": 839,
+      "examples": [
+        [
+          280.02,
+          244.28
+        ],
+        [
+          -40.99,
+          225.45
+        ],
+        [
+          28.7,
+          171.5
+        ]
+      ]
+    },
+    "garages": {
+      "total": 73,
+      "standable": 26,
+      "examples": [
+        [
+          377.24,
+          489.98
+        ],
+        [
+          387.27,
+          486.78
+        ],
+        [
+          -7.4,
+          476.67
+        ]
+      ]
+    }
+  },
+  "surfaces": [
+    {
+      "path": "apartments/front-brick-0.glb",
+      "anchor": [
+        -172.366,
+        169.801
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "apartments/front-plaster-0.glb",
+      "anchor": [
+        -68.465,
+        139.441
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 187,
+          "standable": 141,
+          "example": [
+            -67.305,
+            138.759
+          ]
+        }
+      ]
+    },
+    {
+      "path": "windows/iron-1-0.glb",
+      "anchor": [
+        -61.148,
+        130.9
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        },
+        {
+          "material": "Pane",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "windows/iron-1-0.glb",
+      "anchor": [
+        -63.534,
+        134.394
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        },
+        {
+          "material": "Pane",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "windows/iron-1-0.glb",
+      "anchor": [
+        -63.534,
+        134.394
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        },
+        {
+          "material": "Pane",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "balconies/iron-0.glb",
+      "anchor": [
+        -61.348,
+        130.53
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "entrances/bronze-0.glb",
+      "anchor": [
+        -43.121,
+        149.734
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 394,
+          "standable": 111,
+          "example": [
+            -42.579,
+            149.015
+          ]
+        },
+        {
+          "material": "Pane",
+          "points": 1,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "windows/aluminium-2-0.glb",
+      "anchor": [
+        -71.801,
+        190.501
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        },
+        {
+          "material": "Pane",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "windows/aluminium-2-0.glb",
+      "anchor": [
+        -73.696,
+        193.795
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        },
+        {
+          "material": "Pane",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "windows/aluminium-2-0.glb",
+      "anchor": [
+        -75.49,
+        196.916
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        },
+        {
+          "material": "Pane",
+          "points": 0,
+          "standable": 0,
+          "example": null
+        }
+      ]
+    },
+    {
+      "path": "bins/clean-0.glb",
+      "anchor": [
+        -15.67,
+        123.19
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 903,
+          "standable": 903,
+          "example": [
+            -15.758,
+            124.241
+          ]
+        }
+      ]
+    },
+    {
+      "path": "bins/marked-0.glb",
+      "anchor": [
+        -63.92,
+        143.1
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 1152,
+          "standable": 1152,
+          "example": [
+            -62.958,
+            143.117
+          ]
+        }
+      ]
+    },
+    {
+      "path": "bins/steel-0.glb",
+      "anchor": [
+        -147.1,
+        144.23
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 1118,
+          "standable": 1118,
+          "example": [
+            -148.06,
+            144.3
+          ]
+        }
+      ]
+    },
+    {
+      "path": "bins/clean-0.glb",
+      "anchor": [
+        -148.22,
+        146.24
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 925,
+          "standable": 925,
+          "example": [
+            -149.274,
+            146.253
+          ]
+        }
+      ]
+    },
+    {
+      "path": "bins/clean-0.glb",
+      "anchor": [
+        -151.09,
+        153.4
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 1023,
+          "standable": 1021,
+          "example": [
+            -150.63,
+            154.349
+          ]
+        }
+      ]
+    },
+    {
+      "path": "bins/steel-0.glb",
+      "anchor": [
+        -172.95,
+        163.96
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 1108,
+          "standable": 1108,
+          "example": [
+            -173.016,
+            163
+          ]
+        }
+      ]
+    },
+    {
+      "path": "bins/marked-0.glb",
+      "anchor": [
+        -115.11,
+        198.73
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 1140,
+          "standable": 1140,
+          "example": [
+            -115.169,
+            197.769
+          ]
+        }
+      ]
+    },
+    {
+      "path": "open-coffee-0.glb",
+      "anchor": [
+        -74.879,
+        191.038
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 208,
+          "standable": 204,
+          "example": [
+            -76.225,
+            193.379
+          ]
+        },
+        {
+          "material": "Pane",
+          "points": 6,
+          "standable": 6,
+          "example": [
+            -75.621,
+            193.392
+          ]
+        }
+      ]
+    },
+    {
+      "path": "interiors/cafe-0.glb",
+      "anchor": [
+        -74.879,
+        191.038
+      ],
+      "results": [
+        {
+          "material": "Shell",
+          "points": 1094,
+          "standable": 747,
+          "example": [
+            -75.136,
+            192.321
+          ]
+        }
+      ]
+    }
+  ],
+  "crossings": [
+    {
+      "model": "clean",
+      "x": -15.67,
+      "y": 123.19,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "marked",
+      "x": -63.92,
+      "y": 143.1,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "steel",
+      "x": -147.1,
+      "y": 144.23,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "clean",
+      "x": -148.22,
+      "y": 146.24,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "clean",
+      "x": -151.09,
+      "y": 153.4,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "steel",
+      "x": -172.95,
+      "y": 163.96,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "marked",
+      "x": -115.11,
+      "y": 198.73,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "cafe-window",
+      "x": -74.877,
+      "y": 191.386,
+      "startClear": true,
+      "end": -0.946,
+      "lateral": 0.094
+    },
+    {
+      "model": "cafe-window",
+      "x": -73.955,
+      "y": 189.782,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "cafe-door",
+      "x": -75.352,
+      "y": 192.924,
+      "startClear": true,
+      "end": -1.1,
+      "lateral": 0
+    },
+    {
+      "model": "bronze",
+      "x": -42.431,
+      "y": 150.254,
+      "startClear": true,
+      "end": 0.249,
+      "lateral": 0.529
+    }
+  ],
+  "stopRuns": [
+    {
+      "engine": "js",
+      "enabled": false,
+      "rows": [
+        {
+          "index": 0,
+          "kind": "metal",
+          "standable": [
+            "sign",
+            "bench",
+            "glass",
+            "post",
+            "post"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 1,
+          "kind": "metal",
+          "standable": [
+            "sign",
+            "bench",
+            "glass",
+            "post",
+            "post"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 2,
+          "kind": "metal",
+          "standable": [
+            "sign",
+            "bench",
+            "glass",
+            "post",
+            "post"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 3,
+          "kind": "pole",
+          "standable": [
+            "sign"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 4,
+          "kind": "metal",
+          "standable": [
+            "sign",
+            "bench",
+            "glass",
+            "post",
+            "post"
+          ],
+          "finalU": -1.14,
+          "clear": true
+        },
+        {
+          "index": 5,
+          "kind": "pole",
+          "standable": [
+            "sign"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 6,
+          "kind": "timber",
+          "standable": [
+            "sign",
+            "bench",
+            "back",
+            "side",
+            "side"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 7,
+          "kind": "pole",
+          "standable": [
+            "sign"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 8,
+          "kind": "pole",
+          "standable": [
+            "sign"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 9,
+          "kind": "asturias",
+          "standable": [
+            "sign",
+            "bench",
+            "post",
+            "post",
+            "post",
+            "post"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 10,
+          "kind": "timber",
+          "standable": [
+            "sign",
+            "bench",
+            "back",
+            "side",
+            "side"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        }
+      ]
+    },
+    {
+      "engine": "js",
+      "enabled": true,
+      "rows": [
+        {
+          "index": 0,
+          "kind": "metal",
+          "standable": [],
+          "finalU": 0.167,
+          "clear": true
+        },
+        {
+          "index": 1,
+          "kind": "metal",
+          "standable": [],
+          "finalU": 0.167,
+          "clear": true
+        },
+        {
+          "index": 2,
+          "kind": "metal",
+          "standable": [],
+          "finalU": 0.167,
+          "clear": true
+        },
+        {
+          "index": 3,
+          "kind": "pole",
+          "standable": [],
+          "finalU": 0.4,
+          "clear": true
+        },
+        {
+          "index": 4,
+          "kind": "metal",
+          "standable": [],
+          "finalU": 0.167,
+          "clear": true
+        },
+        {
+          "index": 5,
+          "kind": "pole",
+          "standable": [],
+          "finalU": 0.4,
+          "clear": true
+        },
+        {
+          "index": 6,
+          "kind": "timber",
+          "standable": [],
+          "finalU": 0.017,
+          "clear": true
+        },
+        {
+          "index": 7,
+          "kind": "pole",
+          "standable": [],
+          "finalU": 0.4,
+          "clear": true
+        },
+        {
+          "index": 8,
+          "kind": "pole",
+          "standable": [],
+          "finalU": 0.4,
+          "clear": true
+        },
+        {
+          "index": 9,
+          "kind": "asturias",
+          "standable": [],
+          "finalU": 0.267,
+          "clear": true
+        },
+        {
+          "index": 10,
+          "kind": "timber",
+          "standable": [],
+          "finalU": 0.017,
+          "clear": true
+        }
+      ]
+    },
+    {
+      "engine": "rapier",
+      "enabled": false,
+      "rows": [
+        {
+          "index": 0,
+          "kind": "metal",
+          "standable": [
+            "sign",
+            "bench",
+            "glass",
+            "post",
+            "post"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 1,
+          "kind": "metal",
+          "standable": [
+            "sign",
+            "bench",
+            "glass",
+            "post",
+            "post"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 2,
+          "kind": "metal",
+          "standable": [
+            "sign",
+            "bench",
+            "glass",
+            "post",
+            "post"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 3,
+          "kind": "pole",
+          "standable": [
+            "sign"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 4,
+          "kind": "metal",
+          "standable": [
+            "sign",
+            "bench",
+            "glass",
+            "post",
+            "post"
+          ],
+          "finalU": -1.14,
+          "clear": true
+        },
+        {
+          "index": 5,
+          "kind": "pole",
+          "standable": [
+            "sign"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 6,
+          "kind": "timber",
+          "standable": [
+            "sign",
+            "bench",
+            "back",
+            "side",
+            "side"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 7,
+          "kind": "pole",
+          "standable": [
+            "sign"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 8,
+          "kind": "pole",
+          "standable": [
+            "sign"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 9,
+          "kind": "asturias",
+          "standable": [
+            "sign",
+            "bench",
+            "post",
+            "post",
+            "post",
+            "post"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        },
+        {
+          "index": 10,
+          "kind": "timber",
+          "standable": [
+            "sign",
+            "bench",
+            "back",
+            "side",
+            "side"
+          ],
+          "finalU": -1.6,
+          "clear": true
+        }
+      ]
+    },
+    {
+      "engine": "rapier",
+      "enabled": true,
+      "rows": [
+        {
+          "index": 0,
+          "kind": "metal",
+          "standable": [],
+          "finalU": 0.164,
+          "clear": true
+        },
+        {
+          "index": 1,
+          "kind": "metal",
+          "standable": [],
+          "finalU": 0.164,
+          "clear": true
+        },
+        {
+          "index": 2,
+          "kind": "metal",
+          "standable": [],
+          "finalU": 0.164,
+          "clear": true
+        },
+        {
+          "index": 3,
+          "kind": "pole",
+          "standable": [],
+          "finalU": 0.394,
+          "clear": true
+        },
+        {
+          "index": 4,
+          "kind": "metal",
+          "standable": [],
+          "finalU": 0.164,
+          "clear": true
+        },
+        {
+          "index": 5,
+          "kind": "pole",
+          "standable": [],
+          "finalU": 0.394,
+          "clear": true
+        },
+        {
+          "index": 6,
+          "kind": "timber",
+          "standable": [],
+          "finalU": 0.014,
+          "clear": true
+        },
+        {
+          "index": 7,
+          "kind": "pole",
+          "standable": [],
+          "finalU": 0.394,
+          "clear": true
+        },
+        {
+          "index": 8,
+          "kind": "pole",
+          "standable": [],
+          "finalU": 0.394,
+          "clear": true
+        },
+        {
+          "index": 9,
+          "kind": "asturias",
+          "standable": [],
+          "finalU": 0.264,
+          "clear": true
+        },
+        {
+          "index": 10,
+          "kind": "timber",
+          "standable": [],
+          "finalU": 0.014,
+          "clear": true
+        }
+      ]
+    }
+  ]
+}
