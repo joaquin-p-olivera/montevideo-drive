@@ -39,6 +39,11 @@ test('Play fetches each surface scan once per scene, decodes on demand and respe
   const fresh = playScans([{ kind: 'promenade' }], create);
   assert.notEqual(await fresh(gravel), source);
   assert.equal(created.length, 6);
+  const pavement = 'concrete_pavement_diff_1k.jpg';
+  const block = playScans([{ kind: 'sidewalk' }], create, true);
+  assert.equal(created.filter((name) => name === pavement).length, 1);
+  await block(pavement);
+  assert.equal(decoded.at(-1), pavement);
 });
 
 test('failed Play scans are reported when actually used', async () => {

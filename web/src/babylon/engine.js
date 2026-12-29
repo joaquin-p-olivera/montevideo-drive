@@ -16,6 +16,7 @@ import { TrimCoverage } from './trim-coverage.js';
 import { historySample, resolveMotion, detailMotion, limitJitter } from './play-history.js';
 import { PaintCoverage, preparePaint } from './paint-coverage.js';
 import { WireCoverage } from './wire-coverage.js';
+import { kitReport } from './kit-textures.js';
 import { installBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
@@ -209,7 +210,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const roads = [],
     tiles = [],
     materials = new Map();
-  const scans = prepareGame && integral && !pilot.film?.materials ? playScans(groups) : undefined;
+  const scans =
+    prepareGame && integral && !pilot.film?.materials
+      ? playScans(groups, undefined, pilot.riveraBlock || pilot.solano)
+      : undefined;
   const times = pilot?.loadTimes;
   const actorsStart = times && performance.now();
   if (pilot) {
@@ -430,13 +434,23 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       return null;
     });
   }
+  const storeStart = times && performance.now();
+  if (times) times.surfaceMs = storeStart - materialsStart;
   if (pilot?.storefront?.anchor) {
     pilot.store = await installStore(scene, shadow, pilot);
   }
+  const blockStart = times && performance.now();
+  if (times) times.storeMs = blockStart - storeStart;
   if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
+  const heroStart = times && performance.now();
+  if (times) times.blockMs = heroStart - blockStart;
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
-  if (times) times.materialsMs = performance.now() - materialsStart;
+  if (times) {
+    times.kits = kitReport(scene);
+    times.heroMs = performance.now() - heroStart;
+    times.materialsMs = performance.now() - materialsStart;
+  }
   if (pilot?.film?.detail || pilot?.stablePlay) {
     // High frequency normal detail and polished trim alias before FXAA.
     // Limit specular variance on the affected PBR surfaces only.
@@ -767,8 +781,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           warming = true;
           const sceneReadyMs = performance.now() - start;
           const before = WebGPUCacheRenderPipeline.NumCacheMiss;
+          const variants = prepareGame ? (pilot.fitted?.samples() ?? []) : [];
           const prime = () =>
-            prepareInstances(scene, paneStats ? () => paneStats.prime(draw, samples) : draw, prepareGame);
+            prepareInstances(
+              scene,
+              paneStats ? () => paneStats.prime(draw, samples) : draw,
+              prepareGame,
+              variants
+            );
           // Motion vectors require a second pass with previous matrices.
           const passes = motionAA ? 2 : 1;
           if (!prepareGame) {
@@ -781,6 +801,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           preparation = {
             ...times,
             sceneReadyMs,
+            surfaceSamples: samples.length,
+            blockSamples: variants.length,
             parallel,
             pipelines: WebGPUCacheRenderPipeline.NumCacheMiss - before,
             ms: performance.now() - start,

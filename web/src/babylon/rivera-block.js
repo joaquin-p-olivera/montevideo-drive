@@ -1,4 +1,4 @@
-import { loadSolano, releaseUnusedMaps } from './kit-textures.js';
+import { installKits, releaseUnusedMaps } from './kit-textures.js';
 import { Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
 import { CanopyWind } from './rivera-models.js';
@@ -108,10 +108,8 @@ function finish(material) {
   return material;
 }
 
-async function layer(scene, shadow, finishes, sites, lod) {
+function layer(kit, shadow, finishes, sites, lod) {
   const { family, model } = sites[0];
-  const url = family + '/' + model + '-' + lod + '.glb';
-  const kit = await loadSolano(url, scene);
   const parts = kit.meshes.filter((mesh) => mesh.getTotalVertices());
   const matrices = new Float32Array(sites.length * 16);
   let triangles = 0;
@@ -136,6 +134,7 @@ async function layer(scene, shadow, finishes, sites, lod) {
   releaseUnusedMaps(kit);
   return {
     triangles,
+    meshes: parts,
     parts: parts.length,
     count: 0,
     update() {
@@ -165,13 +164,20 @@ export async function installBlock(scene, shadow, placements) {
     groups.get(key).sites.push({ ...site, matrix: blockTransform(site), lod: 3 });
   }
   let residentTriangles = 0;
-  for (const { sites, layers } of groups.values()) {
-    for (let i = 0; i < 3; i++) {
-      const batch = await layer(scene, shadow, finishes, sites, i);
-      residentTriangles += batch.triangles;
-      layers.push(batch);
-    }
+  const jobs = [];
+  for (const [key, group] of groups) {
+    for (let lod = 0; lod < 3; lod++) jobs.push({ group, lod, file: key + '-' + lod + '.glb' });
   }
+  await installKits(
+    scene,
+    jobs.map((job) => job.file),
+    (kit, index) => {
+      const { group, lod } = jobs[index];
+      const batch = layer(kit, shadow, finishes, group.sites, lod);
+      residentTriangles += batch.triangles;
+      group.layers.push(batch);
+    }
+  );
   const leaves = finishes.get('trees/Sprays');
   if (leaves) {
     leaves.twoSidedLighting = true;
@@ -179,6 +185,20 @@ export async function installBlock(scene, shadow, placements) {
   }
   const breeze = leaves && new CanopyWind(leaves, 7.4);
   return {
+    // One real thin-instance draw per material and vertex layout. Use the
+    // lightest existing tier without touching the distances or GPU buffers.
+    samples() {
+      const variants = new Map();
+      for (const { layers } of groups.values()) {
+        for (const { meshes } of layers)
+          for (const mesh of meshes) {
+            const key = mesh.material.uniqueId + '/' + mesh.geometry.getVerticesDataKinds().join(',');
+            const other = variants.get(key);
+            if (!other || mesh.getTotalIndices() < other.getTotalIndices()) variants.set(key, mesh);
+          }
+      }
+      return [...variants.values()];
+    },
     walls: [...finishes].filter(([name]) => name.endsWith('/Shell')).map(([, mat]) => mat),
     sway(clock) {
       if (breeze) breeze.time = clock;

@@ -1,4 +1,4 @@
-import { loadSolano, releaseUnusedMaps } from './kit-textures.js';
+import { installKits, releaseUnusedMaps } from './kit-textures.js';
 import { CityMaterial } from './city-material.js';
 import { VertexBuffer } from '@babylonjs/core';
 import { bay } from '../rivera-lab/solano-bay.js';
@@ -44,8 +44,15 @@ export async function installStore(scene, shadow, pilot) {
   const tiers = [];
   let shell, glass, interior;
   const front = room ? 'open-coffee' : tenant;
+  const files = [];
   for (let lod = 0; lod < 3; lod++) {
-    const kit = await loadSolano(front + '-' + lod + '.glb', scene);
+    files.push(front + '-' + lod + '.glb');
+    if (room) files.push('interiors/' + room + '-' + lod + '.glb');
+  }
+  const kits = [];
+  await installKits(scene, files, (kit) => kits.push(kit));
+  for (let lod = 0; lod < 3; lod++) {
+    const kit = kits.shift();
     const root = kit.meshes[0];
     root.position.set(anchor.x + 116, floor - 15, 188 - anchor.y);
     root.rotationQuaternion = null;
@@ -73,7 +80,7 @@ export async function installStore(scene, shadow, pilot) {
     shadow.addShadowCaster(opaque, false);
     let indices = opaque.getTotalIndices() + pane.getTotalIndices();
     if (room) {
-      const furnishings = await loadSolano('interiors/' + room + '-' + lod + '.glb', scene);
+      const furnishings = kits.shift();
       const space = furnishings.meshes[0];
       furnishings.addAllToScene();
       space.parent = root;

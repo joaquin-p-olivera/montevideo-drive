@@ -11,6 +11,7 @@ export function freePlayWatch() {
   // boundary, so separate one missed refresh from two or more.
   const cadence = {};
   const gaps = [];
+  const bursts = [];
   const droneReturns = [];
   const lightChanges = [];
   let lastReturn, lightChange;
@@ -43,6 +44,7 @@ export function freePlayWatch() {
         pipelineDetail: work.pipelineDetail,
         bindingCreations: delta('bindGroupCreationsSinceReset'),
         queuedUploads: work.queuedUploads,
+        queuedReleases: work.queuedReleases,
         uploads: delta('uploadedTiles'),
         evictions: delta('evictedTiles'),
         streamMs: delta('streamMs'),
@@ -53,9 +55,27 @@ export function freePlayWatch() {
         bindGroupRotations: work.bindGroupRotations,
       };
       if (previous) {
+        const intervalMs = now - previous.now;
+        // Input handlers can force an extra presentation between samples.
+        // Keep both sides, even if the RAF gap itself stays below 100 ms.
+        if (current.uploads >= 32 || current.evictions >= 32 || current.streamMs >= 8) {
+          bursts.push({
+            frame: current.frame,
+            mode: current.mode,
+            previousMode: previous.mode,
+            distance: Math.round(Math.hypot(current.x - previous.x, current.y - previous.y)),
+            intervalMs,
+            uploads: current.uploads,
+            evictions: current.evictions,
+            streamMs: current.streamMs,
+            uploadMs: current.uploadMs,
+            queuedReleases: current.queuedReleases,
+          });
+          bursts.sort((a, b) => b.streamMs - a.streamMs);
+          if (bursts.length > 12) bursts.length = 12;
+        }
         // The interval follows the previous submission. Keep the following
         // callback too: a blocked main thread can start it late.
-        const intervalMs = now - previous.now;
         // Keep the transition plus the next eight intervals. A delayed
         // stall may arrive several callbacks after the first night draw.
         // Never remove these intervals from the overall FPS or gap totals.
@@ -186,6 +206,7 @@ export function freePlayWatch() {
         memory,
         worst,
         gaps,
+        bursts,
         droneReturns,
         lightChanges,
         cadence,

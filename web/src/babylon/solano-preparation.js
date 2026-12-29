@@ -45,7 +45,18 @@ export function animatedUVs(materials, solano) {
 // or prepass state), but covers no pixels and needs no extra sector fetch.
 export function surfaceSamples(scene, materials, ground) {
   const samples = [];
-  for (const kind of ['sea', 'sand', 'promenade', 'beach-path', 'garage', 'gate-bars']) {
+  for (const kind of [
+    'sea',
+    'sand',
+    'promenade',
+    'beach-path',
+    'garage',
+    'gate-bars',
+    'columns',
+    'panel-concrete',
+    'balcony-rail',
+    'shop-glass',
+  ]) {
     if (!materials.has(kind)) continue;
     const g = {
       kind,
@@ -63,7 +74,7 @@ export function surfaceSamples(scene, materials, ground) {
   return samples;
 }
 
-export function prepareInstances(scene, draw, warmLights = false) {
+export function prepareInstances(scene, draw, warmLights = false, variants = []) {
   // Empty batches retain one zero matrix. Use their real vertex layouts
   // after actor culling and restore the culling decision before returning.
   const hidden = [];
@@ -75,6 +86,15 @@ export function prepareInstances(scene, draw, warmLights = false) {
     }
   }
   const observer = scene.onBeforeRenderObservable.add(() => {
+    // An inactive tier remains resident even when there are no nearby
+    // instances. Its real layout must reach the prepass and colour pass.
+    for (const mesh of variants) {
+      enable(mesh);
+      if (!mesh.alwaysSelectAsActiveMesh) {
+        forced.push(mesh);
+        mesh.alwaysSelectAsActiveMesh = true;
+      }
+    }
     // The avatar's contact shadow and the different bus LODs may all
     // start outside the frustum. Warm their actual layouts behind loading.
     for (const name of ['rambla-runner', 'CUTCSA diesel', 'CUTCSA electric']) {

@@ -31,15 +31,18 @@ const coastalScan = 'gravel_concrete_diff_1k.jpg';
 // Normal Play uses the district scans. Let the browser transfer the exact
 // files present in this view during actor assembly. Decode only on demand,
 // sharing the gravel scan between both paths without retaining a global cache.
-export function playScans(groups, create = photo) {
+export function playScans(groups, create = photo, block = false) {
   const kinds = new Set(groups.map((g) => g.kind));
   const images = new Map();
   function queue(name) {
-    images.set(name, create(name));
+    if (!images.has(name)) images.set(name, create(name));
   }
   if (kinds.has('promenade') || kinds.has('beach-path')) queue(coastalScan);
   if (kinds.has('road') || kinds.has('mark') || kinds.has('road_concrete')) asphaltScans.forEach(queue);
-  if (kinds.has('sidewalk')) sidewalkScans.forEach(queue);
+  if (kinds.has('sidewalk')) {
+    sidewalkScans.forEach(queue);
+    if (block) queue('concrete_pavement_diff_1k.jpg');
+  }
   return async (name) => {
     const image = images.get(name);
     if (!image) return scan(name);
@@ -305,7 +308,7 @@ export async function finishGround(
       texture,
       tiles,
       rough,
-      block && (await scan(high ? 'film/concrete_pavement_diff_2k.jpg' : 'concrete_pavement_diff_1k.jpg')),
+      block && (await read(high ? 'film/concrete_pavement_diff_2k.jpg' : 'concrete_pavement_diff_1k.jpg')),
       district
     );
     mat.albedoTexture = maps.color;

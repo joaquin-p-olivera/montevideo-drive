@@ -172,6 +172,7 @@ export function streaming(
   const landing = new Set();
   let landingBytes = 0,
     returning = false,
+    dispersing = false,
     reused = 0;
   function release(tile) {
     if (landing.delete(tile)) landingBytes -= tile.bytes;
@@ -219,6 +220,8 @@ export function streaming(
         return batch;
       },
       (batch) => {
+        // An eviction alone can invalidate both queues, even if nothing arrives.
+        if (focus && batch.length) dirty = true;
         for (const tile of batch) {
           release(tile);
           tiles.splice(tiles.indexOf(tile), 1);
@@ -246,7 +249,21 @@ export function streaming(
     const span = sunlightRange(level, altitude);
     const light = shadow.getLight?.();
     if (light && light.shadowFrustumSize !== span.width) light.shadowFrustumSize = span.width;
-    focus = { center: { x: center.x, z: center.z }, level, span, flying };
+    const dx = focus ? center.x - focus.center.x : 0;
+    const dz = focus ? center.z - focus.center.z : 0;
+    const distance = Math.hypot(dx, dz);
+    // A reset or a jump can replace hundreds of meshes at once. Apply the
+    // same bounded retirement as on drone return, without pinning a view.
+    if (smoothUploads && !flying && residentTiles > 64 && distance > 48) dispersing = true;
+    const lead = smoothUploads && !flying && distance > 0 && distance < 24 ? 12 / distance : 0;
+    focus = {
+      center: { x: center.x, z: center.z },
+      level,
+      span,
+      flying,
+      lookX: center.x + dx * lead,
+      lookZ: center.z + dz * lead,
+    };
     remote?.select(center, detailRadius(level), flying);
     render(center, level);
     if (!flying && landing.size) {
@@ -275,12 +292,15 @@ export function streaming(
     // disposing a whole block on the same simulation step. Give both
     // queues a chance even if a single mesh exceeds the time budget.
     const start = performance.now();
+    const refreshing = dirty;
     flush();
-    for (let i = 0; i < (returning ? 12 : 4) && retiring.length; i++) {
+    for (let i = 0; i < (returning || dispersing ? 12 : 4) && retiring.length; i++) {
       release(retiring.pop());
       if (performance.now() - start >= 0.6) break;
     }
-    if (!retiring.length) returning = false;
+    if (!retiring.length) returning = dispersing = false;
+    // Skip speculative work if late sector arrivals already used the budget.
+    if (refreshing && performance.now() - start >= 1) return;
     for (let i = 0; i < 4 && pending.length; i++) {
       const tile = pending.pop();
       mount(tile);
@@ -296,6 +316,7 @@ export function streaming(
     // Rebuild against current bounds, dropping detached or stale sectors.
     pending.length = retiring.length = 0;
     let retained = 0;
+    const batchRelease = returning || dispersing;
     const { x, z } = center;
     const mirrorRange = reflectionReach[level];
     const reflect = dynamicReflection.slice(),
@@ -311,7 +332,13 @@ export function streaming(
       if (!tile.mesh) {
         if (d2 > (range + 22) ** 2) continue;
         if (smoothUploads && d2 > range ** 2) {
-          tile.margin = Math.sqrt(d2) - range;
+          // Prioritize the next 12 m along the direction of travel. Keep
+          // the real ring unchanged and keep close side streets in play.
+          const ahead = Math.hypot(
+            Math.max(0, tile.left - focus.lookX, focus.lookX - tile.right),
+            Math.max(0, tile.top - focus.lookZ, focus.lookZ - tile.bottom)
+          );
+          tile.margin = (Math.sqrt(d2) + ahead) * 0.5 - range;
           pending.push(tile);
           continue;
         }
@@ -326,9 +353,9 @@ export function streaming(
         }
         if (
           smoothUploads &&
-          (returning || d2 < (range + 85) ** 2) &&
-          retiring.length < (returning ? 512 : 64) &&
-          retained + tile.bytes <= (returning ? 32 : 8) * 1024 * 1024
+          (batchRelease || d2 < (range + 85) ** 2) &&
+          retiring.length < (batchRelease ? 512 : 64) &&
+          retained + tile.bytes <= (batchRelease ? 32 : 8) * 1024 * 1024
         ) {
           if (tile.enabled) tile.mesh.setEnabled(false);
           tile.enabled = false;
@@ -359,6 +386,7 @@ export function streaming(
         casters.push(tile.mesh);
       if (d2 < mirrorRange ** 2 && !skipReflection.has(g.kind)) reflect.push(tile.mesh);
     }
+    if (!retiring.length) dispersing = false;
     if (pending.length) pending.sort((a, b) => b.margin - a.margin);
     activeWalls.length = 0;
     for (const tile of walls) if (tile.enabled) activeWalls.push(tile);
@@ -381,6 +409,7 @@ export function streaming(
       uploadedTiles,
       evictedTiles,
       queuedUploads: pending.length,
+      queuedReleases: retiring.length,
       refreshes,
       streamMs,
       uploadMs,

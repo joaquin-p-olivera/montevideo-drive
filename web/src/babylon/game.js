@@ -111,6 +111,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   if (!test) session.population.hour = settings.hour;
   const begin = performance.now();
   await prepareTraffic();
+  const trafficReadyMs = performance.now() - begin;
   const sim = await buceo(world, settings);
   const setupMs = performance.now() - begin;
   let readyMs;
@@ -200,8 +201,9 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
-        build: 'ge-v7.3',
+        build: 'ge-v7.4',
         trafficSim: document.documentElement.dataset.trafficSim,
+        trafficReadyMs,
         trafficSteps: sim.traffic.kernel.steps,
         displayEdges: !!engine.displaySize() && settings.displayEdges,
         stableCoverage: settings.stableCoverage && engine.motionAA,

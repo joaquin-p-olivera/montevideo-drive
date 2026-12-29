@@ -131,42 +131,48 @@ test('prefetch is bounded, prioritises nearby meshes and drops stale work after 
   assert.equal(view.stats().residentTiles, 0);
 });
 
-test('driving hides a block immediately, spreads releases and cancels stale releases on reversal', (t) => {
-  const engine = new NullEngine(),
-    scene = new Scene(engine);
-  t.after(() => engine.dispose());
-  const sources = Array.from({ length: 12 }, () => ({
-    materials: new Map(),
-    g: {
-      kind: 'wall',
-      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
-      indices: Uint16Array.of(0, 1, 2),
-      normals: new Float32Array(9),
-      uv: new Float32Array(6),
-      colors: new Float32Array(12),
-    },
-  }));
-  const shadow = { renderList: [] },
-    mirror = { renderList: [] };
-  const view = streaming(scene, sources, { getShadowMap: () => shadow }, mirror, { smoothUploads: true });
-  view.select(Vector3.Zero(), 0);
-  const far = new Vector3(165, 0, 0);
-  view.select(far, 0);
-  assert.equal(view.stats().queuedReleases, 12);
-  assert.ok(scene.meshes.every((m) => !m.isEnabled()));
-  assert.equal(mirror.renderList.length + shadow.renderList.length, 0);
-  view.prefetch();
-  const released = view.stats().evictedTiles;
-  assert.ok(released > 0 && released <= 4);
-  view.select(Vector3.Zero(), 0);
-  view.prefetch();
-  assert.equal(view.stats().evictedTiles, released);
-  assert.equal(view.stats().activeTiles, 12);
-  assert.equal(view.stats().queuedReleases, 0);
-  view.select(far, 0);
-  for (let i = 0; i < 12; i++) view.prefetch();
-  assert.equal(view.stats().residentBytes, 0);
-});
+for (const [count, distance, limit] of [
+  [12, 165, 4],
+  [90, 500, 12],
+]) {
+  test(`driving hides a block of ${count} immediately, spreads releases and cancels stale releases on reversal`, (t) => {
+    const engine = new NullEngine(),
+      scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const sources = Array.from({ length: count }, () => ({
+      materials: new Map(),
+      g: {
+        kind: 'wall',
+        positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+        indices: Uint16Array.of(0, 1, 2),
+        normals: new Float32Array(9),
+        uv: new Float32Array(6),
+        colors: new Float32Array(12),
+      },
+    }));
+    const shadow = { renderList: [] },
+      mirror = { renderList: [] };
+    const view = streaming(scene, sources, { getShadowMap: () => shadow }, mirror, { smoothUploads: true });
+    view.select(Vector3.Zero(), 0);
+    const far = new Vector3(distance, 0, 0);
+    view.select(far, 0);
+    assert.equal(view.stats().queuedReleases, count);
+    assert.ok(scene.meshes.every((m) => !m.isEnabled()));
+    assert.equal(mirror.renderList.length + shadow.renderList.length, 0);
+    view.prefetch();
+    const released = view.stats().evictedTiles;
+    assert.ok(released > 0 && released <= limit);
+    view.select(Vector3.Zero(), 0);
+    view.prefetch();
+    assert.equal(view.stats().evictedTiles, released);
+    assert.equal(view.stats().uploadedTiles, count + released);
+    assert.equal(view.stats().activeTiles, count);
+    assert.equal(view.stats().queuedReleases, 0);
+    view.select(far, 0);
+    for (let i = 0; i < count; i++) view.prefetch();
+    assert.equal(view.stats().residentBytes, 0);
+  });
+}
 
 test('dense metal retains one resident mesh with two independently bounded draws', (t) => {
   const engine = new NullEngine(),

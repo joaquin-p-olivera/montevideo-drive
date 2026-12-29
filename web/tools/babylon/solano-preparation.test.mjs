@@ -77,9 +77,11 @@ test('coastal probes use streamed vertex layouts and cover no pixels', (t) => {
   const engine = new NullEngine();
   t.after(() => engine.dispose());
   const scene = new Scene(engine);
-  const materials = new Map(['promenade', 'sand', 'sea'].map((k) => [k, new PBRMaterial(k, scene)]));
+  const materials = new Map(
+    ['promenade', 'sand', 'sea', 'columns'].map((k) => [k, new PBRMaterial(k, scene)])
+  );
   const samples = surfaceSamples(scene, materials, { w: 100, h: 100 });
-  assert.equal(samples.length, 3);
+  assert.equal(samples.length, 4);
   for (const mesh of samples) {
     assert.ok(mesh.getVerticesData('position').every((n) => n === 0));
     assert.equal(mesh.isVerticesDataPresent('uv2'), mesh.name === 'promenade');
@@ -117,16 +119,28 @@ test('instance preparation restores visibility even after a failed submission', 
     })),
   };
   const enabled = () => scene.meshes.map((m) => m.enabled);
+  const variants = scene.meshes.slice(2);
+  variants[0].alwaysSelectAsActiveMesh = true;
   assert.throws(
     () =>
-      prepareInstances(scene, () => {
-        callback();
-        assert.deepEqual(enabled(), [true, true, true, false]);
-        throw Error('submission');
-      }),
+      prepareInstances(
+        scene,
+        () => {
+          callback();
+          assert.deepEqual(enabled(), [true, true, true, true]);
+          assert.ok(variants.every((m) => m.alwaysSelectAsActiveMesh));
+          throw Error('submission');
+        },
+        true,
+        variants
+      ),
     /submission/
   );
   assert.deepEqual(enabled(), [false, false, true, false]);
+  assert.deepEqual(
+    variants.map((m) => m.alwaysSelectAsActiveMesh),
+    [true, false]
+  );
   assert.equal(callback, null);
 });
 test('the first submission and its entire stall stay in pipeline diagnostics', () => {
@@ -416,4 +430,28 @@ test('drone return diagnostics keep both frame intervals and ignore menu pauses'
     streamMs: 3,
     uploadMs: null,
   });
+});
+
+test('large streaming changes keep the twelve costliest samples, excluding pauses', () => {
+  const watch = freePlayWatch();
+  const sample = (i) =>
+    watch.sample(
+      i * 33,
+      1,
+      2,
+      { streamMs: i * i, uploadedTiles: 40 * i, queuedReleases: i },
+      { x: i * 20, y: 0, mode: 'drive' }
+    );
+  for (let i = 0; i <= 14; i++) sample(i);
+  watch.reset();
+  sample(100);
+  const { bursts } = watch.report();
+  assert.equal(bursts.length, 12);
+  assert.deepEqual(
+    bursts.map((b) => b.frame),
+    Array.from({ length: 12 }, (_, i) => 14 - i)
+  );
+  assert.equal(bursts[0].intervalMs, 33);
+  assert.equal(bursts[0].distance, 20);
+  assert.equal(bursts[0].queuedReleases, 14);
 });
