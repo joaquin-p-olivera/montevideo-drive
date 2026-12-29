@@ -1,6 +1,7 @@
 import { instanceView } from './instance-view.js';
 import { createDisplay } from './presentation.js';
 import { initialSectors } from './streaming.js';
+import { carPanorama } from './car-panorama.js';
 import { firstView } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
 import {
@@ -266,6 +267,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       settings.spatial
     );
     pilot.drive.setVehicles(pilot.actors.vehicles);
+    if (pilot.drive.car.impact) pilot.actors.traffic.player.controller = pilot.drive.car;
     for (const mesh of scene.meshes) {
       if (
         !['verge-grass', 'hedge-sprays', 'More Buceo panels', 'npc-contact', 'npc-lamp'].includes(mesh.name)
@@ -419,7 +421,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (pilot?.stablePlay && engine.isWebGPU && pilot.city.tiles && g.kind === 'mark') {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      new PaintCoverage(mat);
+      new PaintCoverage(mat, settings.detailedPlay);
     }
     if (pilot?.coveredWires && g.kind === 'wire') {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
@@ -664,8 +666,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // present real frames, after Babylon has submitted its own commands.
   let warming = false;
   let latePipelines;
+  const reflectCar =
+    pilot?.integral && pilot.drive.car.automatic ? carPanorama(scene, pilot, settings) : null;
   function draw() {
     latePipelines?.begin();
+    reflectCar?.();
     if (pose) {
       history = historySample(history, pose.eye, pose.aim, pose.fov, engine.getRenderHeight(true));
       if (history.cut) camera.resetViewHistory();
@@ -691,6 +696,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       if (fixed) engine.setSize(w, h);
       else engine.resize();
       display?.resize();
+    },
+    carDetail(value) {
+      settings.carDetail = value;
     },
     style(options) {
       if (!reflection) return;
@@ -781,7 +789,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     },
     wet(on) {
       wet = on;
-      if (integral) dampPaving(materials, on);
+      if (integral) dampPaving(materials, on, settings.detailedPlay);
       if (rain) return rain(on, planar);
       for (const { mat, s } of roads) {
         mat.roughness = on ? s.roughness : 0.89;

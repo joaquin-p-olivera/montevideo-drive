@@ -238,7 +238,12 @@ export function shell(shop, type, t) {
       shop.oval(van ? 'body' : 'paint', van ? 0x363a3f : paint, p, 0.084, 0.014, 0.019, -0.04, hero ? 16 : 6);
     }
   }
-  shop.patch('body', dark, 2, 2, [0, -1, 0], (u, v) => vec(end * (2 * u - 1), low, w * (2 * v - 1) * 0.87));
+  // Tuck the GT floor inside the rear valance. A full-width horizontal
+  // sheet below the exhaust exposes its lit back face through the diffuser.
+  shop.patch('body', dark, 2, 2, [0, -1, 0], (u, v) => {
+    const rear = hero && sedan ? Math.max(0, 1 - 2 * u) : 0;
+    return vec(end * (2 * u - 1) + 0.15 * rear, low + 0.11 * rear, w * (2 * v - 1) * (0.87 - 0.22 * rear));
+  });
   // Each edge is shared by the roof, side daylight opening and windshield.
   const edge = (k, v) =>
     mix(foot[k], crown[k], v) + (k ? 1 : -1) * (!k && (pickup || van) ? 0.013 : 0.06) * sin(PI * v);

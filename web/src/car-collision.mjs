@@ -86,7 +86,7 @@ function tangent(ground, hit, dx, dy) {
 
 // Accept a proposed pose from either integrator. Keep signed speed, discard
 // inward motion and stop at a second obstruction instead of ricocheting.
-export function resolveCarMove(ground, pos, heading, nx, ny, newHeading, speed, vehicles, shape) {
+export function resolveCarMove(ground, pos, heading, nx, ny, newHeading, speed, vehicles, shape, response) {
   const dx = nx - pos.x,
     dy = ny - pos.y;
   const turn = Math.atan2(Math.sin(newHeading - heading), Math.cos(newHeading - heading));
@@ -102,18 +102,21 @@ export function resolveCarMove(ground, pos, heading, nx, ny, newHeading, speed, 
   const slide = sweep(ground, x, y, angle, tx * (1 - t), ty * (1 - t), 0, nearby, shape);
   const fraction = (1 - t) * slide.t;
   const along = Math.hypot(tx, ty);
+  const strike = (collision, v) =>
+    response ? response.strike(collision, x, y, angle, v) : impactSpeed(collision, angle, v);
   const after = hit.other
-    ? impactSpeed(hit, angle, speed)
+    ? strike(hit, speed)
     : !length || along < 1e-9
       ? 0
       : speed * Math.min(1, along / length);
-  if (slide.hit?.other) impactSpeed(slide.hit, angle, after);
+  if (slide.hit?.other) strike(slide.hit, after);
   return {
     x: x + tx * fraction,
     y: y + ty * fraction,
     heading: angle,
     speed: slide.hit ? 0 : after,
     distance: length * t + along * fraction,
+    ...(response ? { vehicle: !!hit.other } : {}),
     collided: true,
   };
 }

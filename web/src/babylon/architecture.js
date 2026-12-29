@@ -181,6 +181,7 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
     }
     const setupMs = performance.now() - start;
     const room = [...materials].find((m) => m.name === 'Rivera room');
+    const slab = [...materials].find((m) => m.name === 'Rivera stone');
     return {
       // Preserve the real UV/instance layouts when priming a hidden facade.
       samples() {
@@ -192,8 +193,12 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
         }
         return [...unique.values()];
       },
-      illuminate(lamps) {
-        room?.emissiveColor.set(1.48 * lamps, 0.91 * lamps, 0.45 * lamps);
+      illuminate(lamps, play = false) {
+        // Retain the baked occlusion beneath each slab. Neutral cement keeps
+        // the illuminated outer band distinct from the recessed glazing.
+        if (play) slab?.albedoColor.set(3.35, 3.56, 3.92);
+        const gain = lamps * (play ? 1.68 : 1);
+        room?.emissiveColor.set(1.48 * gain, 0.91 * gain, 0.45 * gain);
       },
       select(x, y) {
         for (const layer of layers) {

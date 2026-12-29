@@ -17,12 +17,15 @@ export class AtmosphericSky extends CityMaterial {
     return {
       ubo: [
         { name: 'solarAxis', size: 4, type: 'vec4' },
+        { name: 'coastHorizon', size: 4, type: 'vec4' },
         { name: 'skyState', size: 4, type: 'vec4' },
       ],
     };
   }
   bindForSubMesh(buffer) {
     const { axis, day, dusk, elevation } = this.sun;
+    if (this.horizon) buffer.updateFloat4('coastHorizon', ...this.horizon, 1);
+    else buffer.updateFloat4('coastHorizon', 0, 0, 0, 0);
     buffer.updateFloat4('solarAxis', ...axis, elevation);
     buffer.updateFloat4('skyState', day, dusk, +this.storm, this.sun.oblique);
   }
@@ -94,6 +97,23 @@ export class AtmosphericSky extends CityMaterial {
         let shadeCloud: f32 = day*cloudCover*field.g*(1.-overcast);
         surfaceAlbedo*=vec3f(1.)-shadeCloud*vec3f(.24,.18,.11);
         surfaceAlbedo+=airGlow*opticalPath*sunSide*(.18+.82*lowSun)+sunlight*.46*edgeLight;
+        // Match distant masonry and the sky on the horizon, leaving the
+        // solar disc and cloud lighting above the humid layer.
+        let coast: vec4f = uniforms.coastHorizon;
+        // Separate the warm horizon from the cool upper vault. The
+        // photographic channels control both cloud shadow and sunlit edges.
+        let belt: f32 = exp(-54.*(altitude-.094)*(altitude-.094));
+        let clearDay: f32 = coast.a*day*(1.-overcast);
+        let vault: vec3f = mix(vec3f(.082,.31,.81),vec3f(.046,.108,.34),high);
+        let evening: vec3f = mix(vec3f(.155,.255,.54),vec3f(1.07,.43,.31),belt);
+        let highAir: vec3f = mix(vault,evening,state.w)+sunlight*(disc+haze+forward*.36);
+        let cotton: vec3f = mix(vec3f(1.86,1.98,2.25),vec3f(.31,.47,.76),field.g);
+        let ember: vec3f = mix(vec3f(.24,.22,.39),vec3f(1.45,.55,.265),clamp(.23+.91*field.b+.46*belt-.51*field.g,0.,1.));
+        let cloudLight: vec3f = mix(cotton,ember,state.w)+silver;
+        let broken: f32 = smoothstep(.12,.87,cloudCover);
+        surfaceAlbedo=mix(surfaceAlbedo,mix(highAir,cloudLight,broken),clearDay*.91);
+        let layer: f32 = coast.a*(1.-smoothstep(.0,.19,altitude));
+        surfaceAlbedo=mix(surfaceAlbedo,coast.rgb+sunlight*(disc+haze*.55),layer);
         `
             : ''
         }

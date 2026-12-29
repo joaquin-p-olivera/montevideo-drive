@@ -5,6 +5,9 @@ import { resolveSigns } from '../road-signs.js';
 // reviewed sign candidates so moving a trunk cannot resurrect a hidden tree.
 const key = (kind, x, y) => kind + '/' + x + '/' + y;
 const bySource = new Map(moves.map(([kind, x, y, ...to]) => [key(kind, x, y), to]));
+// Ta-Ta: after setback grading the footway is at 14.952 m. Seat the
+// flange 1 cm into its slope without moving the column towards the ramp.
+bySource.set(key('lamp', -108.63, 187.68), [-108.63, 187.68, 14.94]);
 
 export function fitSupports(kind, rows) {
   return rows.map((row) => {

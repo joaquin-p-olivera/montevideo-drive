@@ -70,7 +70,10 @@ export function gameSession(params, storage = () => localStorage) {
         cap: this.cap,
       });
       try {
-        storage().setItem(optionsKey, JSON.stringify({ vehicle: settings.vehicle, rain: settings.storm }));
+        storage().setItem(
+          optionsKey,
+          JSON.stringify({ vehicle: settings.vehicle, rain: settings.storm, carDetail: settings.carDetail })
+        );
       } catch {
         /* Continue with in-memory settings if storage is unavailable. */
       }
@@ -78,6 +81,7 @@ export function gameSession(params, storage = () => localStorage) {
   };
   const settings = {
     integral: true,
+    carDetail: [0, 1, 2].includes(options?.carDetail) ? options.carDetail : 1,
     session,
     vehicle: selectedVehicle(params.get('vehicle') ?? options?.vehicle ?? save.saved?.vehicle),
     hour: Number.isFinite(hour) && hour >= 0 && hour < 24 ? hour : 12,

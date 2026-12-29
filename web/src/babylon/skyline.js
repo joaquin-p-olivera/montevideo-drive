@@ -2,6 +2,7 @@ import { geometrySamples } from './presentation.js';
 import { traceEdges, temporalEdges, crispEdges, coverageEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
+import { lampHalo } from './lamp-halo.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
 import { eyeResponse } from './eye-light.js';
 import { AtmosphericSky } from './atmospheric-sky.js';
@@ -21,6 +22,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import { indirect } from './bounce.js';
+import { daylightBalance, gradeStreet, lightStreet, shopLight, streetEnergy } from './play-light.js';
 import { solar } from './solar.js';
 import { filmCube, centerSun, estuaryHaze } from './film.js';
 import { grade } from './daylight.js';
@@ -28,11 +30,9 @@ import { grade } from './daylight.js';
 export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
   const study = pilot.riveraTrial;
   const { heads, set } = indirect(scene, pilot, materials);
+  const roads = ['road', 'road_concrete'].map((kind) => materials.get(kind)).filter(Boolean);
   const glints = { lights: [], level: 0 };
-  for (const kind of ['road', 'road_concrete']) {
-    const mat = materials.get(kind);
-    if (mat) new LampReflections(mat, glints);
-  }
+  for (const mat of roads) new LampReflections(mat, glints);
   const sky = materials.get('sky'),
     sea = materials.get('sea');
   const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume, pilot.riveraDetail);
@@ -86,6 +86,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       .copyToArray(lights, 16 * i);
   });
   fixtures.thinInstanceSetBuffer('matrix', lights, 16, true);
+  const halo = settings.detailedPlay ? lampHalo(scene, lights) : null;
   const lamp = (fixtures.material = new StandardMaterial('Warm LED', scene));
   lamp.disableLighting = true;
   lamp.emissiveColor.set(3.3, 2.65, 1.84);
@@ -128,7 +129,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     previousZ = z;
     glints.lights = nearestLights(heads, x, z);
   });
-  const response = eyeResponse(pilot.ground);
+  const response = eyeResponse(pilot.ground, settings.detailedPlay ? 0.16 : 0.245);
   let currentSun, baseExposure;
   scene.onBeforeRenderObservable.add(() => {
     if (style?.graded && currentSun)
@@ -226,6 +227,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       windows.push([
         mat,
         mat.emissiveColor.clone(),
+        kind === 'residential-pane' || kind === 'tower',
         kind === 'tower'
           ? 0.55
           : kind === 'residential-pane'
@@ -244,9 +246,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   function hour(h) {
     const cloudy = !!style.cloudy && !storm;
     const sun = (currentSun = solar(h, storm, cloudy));
-    const { day, lamps, dusk, oblique } = sun;
-    pilot.architecture?.illuminate(lamps);
-    pilot.store?.illuminate(lamps);
+    const { day, lamps } = sun;
+    pilot.architecture?.illuminate(lamps, settings.detailedPlay);
+    const shops = settings.detailedPlay ? shopLight(sun, style) : lamps;
+    pilot.store?.illuminate(settings.detailedPlay ? shops * 2.5 : shops);
     if (film?.trees) pilot.riveraModels?.illuminate(sun);
     if (film?.trees) pilot.fitted?.illuminate(sun);
     const night = lamps > 0.5;
@@ -261,6 +264,59 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     nightLevel = lamps;
     glints.level = style.wet && style.planar ? lamps : 0;
     if (pilot.actors?.finish) pilot.actors.finish.lights = lamps;
+    atmosphereMap.sun = sun;
+    atmosphereMap.storm = storm ? 1 : cloudy ? 0.93 : 0;
+    light.direction.set(...sun.direction);
+    centerSun(light, pilot.rig.shadowFocus, pilot.shadowResolution);
+    halo?.(style.bloom ? lamps : 0);
+    const led = lamps * (settings.detailedPlay ? 4.1 : 1);
+    lamp.emissiveColor.set(3.3 * led, 2.65 * led, 1.84 * led);
+    if (settings.detailedPlay) {
+      const balance = daylightBalance(sun, style);
+      lightStreet(scene, light, fill, shadow, balance);
+      for (const road of roads) road.directIntensity = balance.roadDirect;
+      atmosphereMap.horizon = balance.horizon;
+      if (style.graded) baseExposure = gradeStreet(scene.imageProcessingConfiguration, post, sun, style);
+    } else {
+      studyLighting(sun, cloudy);
+    }
+    if (old !== dark || !style.initialized) {
+      fixtures.setEnabled(dark);
+      if (!fixedLights) local.setEnabled(dark);
+      style.initialized = true;
+    }
+    pilot.hero.night(night);
+    // Preserve the source occupancy mask. Glass railings never emit light.
+    materials.get('warm-room')?.emissiveColor.set(0.24 * lamps, 0.14 * lamps, 0.067 * lamps);
+    materials.get('cool-room')?.emissiveColor.set(0.32 * lamps, 0.35 * lamps, 0.39 * lamps);
+    if (settings.detailedPlay) {
+      // These shelves use vertex radiance. Lift only the occupied interior,
+      // leaving the mullions and the sidewalk under the normal street lights.
+      materials
+        .get('retail-room')
+        ?.albedoColor.set(1.15 + 3.4 * shops, 1.19 + 3.9 * shops, 1.25 + 4.3 * shops);
+      materials.get('strip')?.emissiveColor.set(1.2 + 4.1 * shops, 1.15 + 3.94 * shops, 1.02 + 3.7 * shops);
+      materials.get('retail-logo')?.emissiveColor.setAll(0.36 + 0.82 * shops);
+    }
+    for (const [mat, base, residential, k] of windows) {
+      // Fluorescent display cases stay neutral against tungsten room light.
+      const retail = settings.detailedPlay && (mat.name === 'display' || mat.name === 'shop-recess');
+      const glow = residential ? lamps : shops;
+      const emission = glow * k * (retail ? 3.95 : 1);
+      mat.emissiveColor.set(
+        base.r * (1 - glow) + emission,
+        base.g * (1 - glow) + emission * (retail ? 1.08 : 0.88),
+        base.b * (1 - glow) + emission * (retail ? 1.18 : 0.74)
+      );
+    }
+    if (settings.detailedPlay) set(night, style.bounce, sun.hour, streetEnergy(sun, style));
+    else set(night, style.bounce && !storm && !cloudy, sun.hour);
+    update(pilot.drive.state(), time);
+    return night;
+  }
+  // Keep the original isolated rendering studies and WebGL comparison intact.
+  function studyLighting(sun, cloudy) {
+    const { day, lamps, dusk, oblique } = sun;
     const image = scene.imageProcessingConfiguration;
     if (style.graded) {
       image.contrast = 1.022 + day * 0.119;
@@ -281,8 +337,6 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       image.exposure = baseExposure *= 1 + 0.085 * day;
     }
     scene.environmentIntensity = sun.sky * (study ? 1 - 0.18 * day : 1);
-    atmosphereMap.sun = sun;
-    atmosphereMap.storm = storm ? 1 : cloudy ? 0.93 : 0;
     scene.fogColor.set(
       0.026 + day * (storm || cloudy ? 0.368 : 0.505) + oblique * 0.114 + dusk * 0.16,
       0.041 + day * (storm || cloudy ? 0.408 : 0.576) + oblique * 0.043 + dusk * 0.06,
@@ -340,8 +394,6 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       image.exposure = baseExposure *= 1 - 0.067 * lamps;
       post.bloomWeight *= 1 - 0.23 * lamps;
     }
-    light.direction.set(...sun.direction);
-    centerSun(light, pilot.rig.shadowFocus, pilot.shadowResolution);
     light.intensity = sun.sun * (1 + 0.085 * day);
     shadow.setDarkness(0.065 + 0.09 * (1 - day) + (storm ? 0.16 : cloudy ? 0.53 : 0));
     light.diffuse.set(
@@ -353,7 +405,6 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     fill.intensity = 0.3 + (cloudy ? 1.05 : storm ? 0.53 : 0.32) * day;
     fill.diffuse.set(0.64 + 0.12 * day, 0.76 + 0.13 * day, 1);
     fill.groundColor.set(0.18 + 0.43 * day, 0.23 + 0.25 * day, 0.34 + 0.04 * day);
-    lamp.emissiveColor.set(3.3 * lamps, 2.65 * lamps, 1.84 * lamps);
     if (pilot.streetStudy && !cloudy && !storm) {
       light.intensity *= 1 + 0.085 * day;
       fill.intensity *= 1 - 0.1 * day;
@@ -399,25 +450,6 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       image.exposure = baseExposure *= 1 - 0.045 * clear - 0.055 * low;
       post.bloomWeight += 0.033 * low;
     }
-    if (old !== dark || !style.initialized) {
-      fixtures.setEnabled(dark);
-      if (!fixedLights) local.setEnabled(dark);
-      style.initialized = true;
-    }
-    pilot.hero.night(night);
-    // Preserve the source occupancy mask. Glass railings never emit light.
-    materials.get('warm-room')?.emissiveColor.set(0.24 * lamps, 0.14 * lamps, 0.067 * lamps);
-    materials.get('cool-room')?.emissiveColor.set(0.32 * lamps, 0.35 * lamps, 0.39 * lamps);
-    for (const [mat, base, k] of windows) {
-      mat.emissiveColor.set(
-        base.r * (1 - lamps) + lamps * k,
-        base.g * (1 - lamps) + lamps * k * 0.88,
-        base.b * (1 - lamps) + lamps * k * 0.74
-      );
-    }
-    set(night, style.bounce && !storm && !cloudy, sun.hour);
-    update(pilot.drive.state(), time);
-    return night;
   }
   function apply(s) {
     style = { ...s };
@@ -452,7 +484,16 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       ao.radius = 0.62;
       ao.totalStrength = 2.18;
     }
-    if (pilot.riveraDetail && film?.bounce) {
+    if (settings.detailedPlay) {
+      // Resolve shoes, tyres and kerb joins without broad halos on the
+      // person or on the underside of the balcony slab.
+      ao.radius = 0.49;
+      ao.base = 0.017;
+      ao.minZAspect = 0.057;
+      ao.totalStrength = 2.66;
+      ao.bilateralSamples = 12;
+      ao.samples = 24;
+    } else if (pilot.riveraDetail && film?.bounce) {
       ao.radius = 0.74;
       ao.totalStrength = 2.45;
       ao.bilateralSamples = 12;

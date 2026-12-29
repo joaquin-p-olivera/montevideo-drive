@@ -26,7 +26,7 @@ export class ChassisMotion {
     const { frequency, damping, roll, pitch } = this.tune;
     // Only a change of plane or an unexpected step excites the springs.
     // Constant grades don't keep compressing the suspension.
-    if (road) {
+    if (road && !road.corners) {
       if (this.roadZ !== undefined) {
         const bump = road.z - this.roadZ - travel * Math.tan(this.roadPitch);
         this.lift -= Math.max(-0.04, Math.min(0.04, bump));
@@ -57,7 +57,7 @@ export class ChassisMotion {
       Math.abs(this.roll) * (this.halfTrack + 0.12) +
       Math.abs(this.pitch) * this.halfLength +
       Math.abs(this.lift);
-    const remaining = 0.04 - Math.abs(road?.load?.twist ?? 0);
+    const remaining = (road?.corners ? 0.052 : 0.04) - Math.abs(road?.load?.twist ?? 0);
     if (excursion > remaining) {
       const scale = remaining / excursion;
       this.roll *= scale;

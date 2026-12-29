@@ -62,3 +62,23 @@ test('HiDPI experiment is opt-in, bounded and respects the quality box', () => {
   assert.deepEqual(driveSize(1920, 1080, 1080, 2), [1920, 1080]);
   assert.deepEqual(driveSize(1200, 800, 1080, 0.9), [1200, 800]);
 });
+
+test('car detail persists independently of overall quality and falls back to medium', async () => {
+  const { gameSession } = await import('../../src/babylon/session.js');
+  const store = new Map();
+  const storage = () => ({
+    getItem: (key) => store.get(key),
+    setItem: (key, value) => store.set(key, value),
+  });
+  const load = () => gameSession(new URLSearchParams(), storage);
+  const { session, settings } = load();
+  assert.equal(settings.carDetail, 1);
+  for (const value of [2, 0, 3]) {
+    settings.carDetail = value;
+    session.remember();
+    const next = load();
+    assert.equal(next.settings.carDetail, value === 3 ? 1 : value);
+    assert.equal(next.session.level, session.level);
+  }
+  assert.equal(gameSession(new URLSearchParams('test'), storage).settings.carDetail, 1);
+});

@@ -4,6 +4,7 @@ import { cullVehicleBatch } from './cull.js';
 import { exitZone, nextBusLeg, queueSnapshot } from './queue-control.mjs';
 import { trafficKernel } from './traffic-kernel.mjs';
 import { vehicleBody, impactSpeed, trafficContact } from './vehicle-contact.mjs';
+import { deflect } from './impact-response.mjs';
 import { wheelPose } from './wheel-contact.js';
 import { stepDoors } from './bus-doors.js';
 import { urbanBus } from './urban-bus.js';
@@ -521,7 +522,7 @@ function lanePose(car, dt) {
     const u = Geo.scalar.clamp((Math.abs(car.s - car.boarding) - 1) / 12, 0, 1);
     want += Math.atan((2.06 * 6 * u * (1 - u)) / 12) * Math.sign(car.s - car.boarding);
   }
-  const previous = car.heading ?? want;
+  const previous = (car.heading ?? want) - (car.deflection?.yaw ?? 0);
   let d = want - previous;
   d = Math.atan2(Math.sin(d), Math.cos(d));
   return { x: p.x + ox, y: p.y + oy, heading: previous + d * Math.min(1, dt * 6), d };
@@ -681,7 +682,9 @@ export class Traffic {
           route = { edge: e, forward: car.forward, boarding: car.boarding, served: car.served };
         this.nextEdge(car, eye, fits);
       }
+      if (route && car.heading === null) car.deflection = null;
       const next = lanePose(car, dt);
+      deflect(car, next, dt, this.ground);
       if (player || coaches.length) {
         const respawn = Boolean(route && car.heading === null);
         const hit = player && trafficContact(car.body, next, player, respawn);
@@ -691,7 +694,11 @@ export class Traffic {
           (walker && trafficContact(car.body, next, walker, respawn))
         ) {
           if (hit && !respawn && !player.parked) {
-            player.v = impactSpeed(hit, player.heading, player.v);
+            const active = player.controller;
+            if (active?.impact) {
+              active.v = active.impact.strike(hit, player.pos.x, player.pos.y, player.heading, active.v);
+              player.v = active.v;
+            } else player.v = impactSpeed(hit, player.heading, player.v);
             player.drive?.reset();
           }
           // Keep both logical and rendered positions on the last safe

@@ -12,11 +12,11 @@ const forward = new Set(['KeyW']),
 const gtTurn = [
   { turn: 113, accelerate: 207, straighten: 224 },
   { turn: 112, accelerate: 181, straighten: 234 },
-  { turn: 103, accelerate: 119, straighten: 233 },
+  { turn: 108, accelerate: 130, straighten: 236 },
 ];
 const taxiTurn = [
   { turn: 153, accelerate: 234, straighten: 273 },
-  { turn: 111, accelerate: 117, straighten: 262 },
+  { turn: 106, accelerate: 109, straighten: 258 },
   { turn: 124, accelerate: 144, straighten: 273 },
 ];
 const standardTurn = { turn: 136, accelerate: 248, straighten: 248 };

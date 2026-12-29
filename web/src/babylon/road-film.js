@@ -16,7 +16,9 @@ export function weatherCar(scene, clock, wet) {
 // A drop field in metres, pinned to the glass or paint. Pre-filter when
 // subpixel so the highlights don't shimmer with the wheel/camera motion.
 export const droplets = `
-  let filmUV: vec2f = vec2f(coachP.x+coachP.z*.68,coachP.y+.38*coachP.z-.34*coachP.x)*54.;
+  var filmUV: vec2f = vec2f(coachP.x+coachP.z*.68,coachP.y+.38*coachP.z-.34*coachP.x)*54.;
+  let drip: f32 = fract(.5+sin(floor(filmUV.x)*75.74)*123.25);
+  filmUV.y+=fract(uniforms.carFilm.x*(.18+.38*drip))*uniforms.carFilm.z*step(.73,drip);
   let filmFilter: f32 = 1.-smoothstep(.42,1.52,length(fwidth(filmUV)));
   let cellRain: vec2f = floor(filmUV);
   let scatterRain: vec3f = fract(vec3f(cellRain.xyx)*vec3f(.1031,.1030,.0973));

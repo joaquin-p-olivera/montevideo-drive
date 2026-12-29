@@ -42,7 +42,7 @@ function finish(scene, key, concept) {
   // The detailed Play GLB has a much lower, more steeply raked windscreen.
   coachFinish(
     mat,
-    { tyre: 'wheel', front: 'lens', rear: 'lens' }[key] ?? key,
+    { body: 'cabin', tyre: 'wheel', front: 'lens', rear: 'lens' }[key] ?? key,
     concept ? [0.681, 0.932] : undefined
   );
   return mat;
@@ -199,7 +199,11 @@ export function assembleHero(model, scene, pilot, shadow) {
   );
   for (const mesh of parent.getChildMeshes()) {
     // Maintain clearance between the rear-view mirror and the lower windscreen.
-    if (mesh.name === 'cabin') mesh.scaling.y = 0.96;
+    if (mesh.name === 'cabin') {
+      mesh.scaling.y = 0.96;
+      if (mesh.material && !mesh.material.pluginManager?.getPlugin('Coach finish'))
+        coachFinish(mesh.material, 'cabin');
+    }
     if (keep.has(mesh.name) || mesh.isAnInstance) continue;
     shadow.removeShadowCaster(mesh);
     mesh.dispose();
@@ -245,6 +249,10 @@ export function assembleHero(model, scene, pilot, shadow) {
         rgba[4 * i + 1] *= 1 + 0.44 * dust;
         rgba[4 * i + 2] *= 1 + 0.27 * dust;
       }
+    }
+    // Limit direct glints from the body without changing its finish.
+    if (pilot.stablePlay && pilot.riveraDetail && (name === 'roof' || name === 'paint')) {
+      mesh.material.specularIntensity = 0.58;
     }
     data.applyToMesh(mesh);
     // The detailed GT uses a different GLB with both face orientations.
