@@ -33,15 +33,15 @@ export function expression(assets, entry) {
   const turn = (name, axis, angle) =>
     joint(name).rotationQuaternion.multiplyInPlace(Q.RotationAxis(axis, angle));
 
-  function look(t, attention = 0, alarm = 0) {
+  function look(t, attention = 0, alarm = 0, focusTarget) {
     const time = t + seed * 0.93;
     const beat = time % (3.3 + seed * 0.85);
     const blink = windowAt(beat, 1.24, 1.317, 1.353, 1.49);
     const drift = time % 7.7;
     const scan = windowAt(drift, 0.78, 1.32, 2.21, 2.9) - 0.63 * windowAt(drift, 4.85, 5.44, 6.02, 6.7);
     const focus = windowAt(drift, 0.62, 0.76, 2, 2.18) - 0.63 * windowAt(drift, 4.67, 4.8, 5.92, 6.1);
-    const gaze = sign * (0.17 * focus - 0.092 * scan) * (1 - 0.78 * attention);
-    const angle = sign * 0.205 * scan * (1 - 0.72 * attention);
+    const gaze = focusTarget?.gaze ?? sign * (0.17 * focus - 0.092 * scan) * (1 - 0.78 * attention);
+    const angle = focusTarget?.yaw ?? sign * 0.205 * scan * (1 - 0.72 * attention);
     const breath = Math.sin(t * 1.72 + seed * 6.28);
     turn('Head', xAxis, angle * 0.67);
     turn('Neck', xAxis, angle * 0.33);

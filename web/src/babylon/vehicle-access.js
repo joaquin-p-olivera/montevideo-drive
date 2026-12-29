@@ -1,5 +1,6 @@
 import { Vector3 } from '@babylonjs/core';
 import { FootCamera } from '../foot-camera.mjs';
+import { driverMotion } from './driver-motion.js';
 import { accessPose } from './access-pose.js';
 
 export const accessSeconds = 2.38;
@@ -15,16 +16,23 @@ export function vehicleAccess(player, hero, foot, camera) {
   // the taxi itself. Sweep against buildings and ground during the orbit,
   // then resume the normal pedestrian sweep including the parked car.
   const orbit = new FootCamera(view.ground, null);
-  let transit;
+  let transit, driver;
+  function drive(dt, state, signal) {
+    pose.drive(driver.advance(dt, state, signal));
+  }
   function seat() {
     transit = null;
     for (const d of hero.doors) d.rotation.y = 0;
-    pose(0);
+    driver = driverMotion();
+    pose.access(driver.pose);
   }
   function detach() {
     player.mesh.parent = null;
   }
   function start(entering) {
+    if (entering) {
+      driver = driverMotion(driver.pose.wheel);
+    }
     const p = foot.walker.pos;
     const stand = Vector3.TransformCoordinates(
       new Vector3(p.x + 116, p.z - 15, 188 - p.y),
@@ -43,7 +51,7 @@ export function vehicleAccess(player, hero, foot, camera) {
     const a = transit;
     a.time += dt;
     const t = Math.min(1, a.time / accessSeconds);
-    pose(a.entering ? 1 - t : t, a.side, a.stand, a.heading);
+    pose.access(driver.pose, a.entering ? 1 - t : t, a.side, a.stand, a.heading);
     // Orbit on the chosen door side using the existing collision sweep.
     orbit.place(camera, a.x, a.y, car.z + 0.95, 3.12, car.heading - a.side * 0.97, 0.86, 0.269, dt);
     if (t < 1) return;
@@ -61,6 +69,7 @@ export function vehicleAccess(player, hero, foot, camera) {
   seat();
   return {
     start,
+    drive,
     step,
     seat,
     detach,

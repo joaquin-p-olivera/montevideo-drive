@@ -38,10 +38,26 @@ async function version(dir) {
   const player = await urban.loadPlayer();
   globalThis.fetch = original;
   const game = createExplore({ scene, drive, ground, city, hero, player, canvas: new EventTarget() });
-  const samples = { exit: [], walk: [], enter: [], drive: [] };
-  const keys = new Set();
+  const maneuvers = process.argv.includes('--drive')
+    ? {
+        accelerate: ['KeyW'],
+        left: ['KeyW', 'KeyA'],
+        right: ['KeyW', 'KeyD'],
+        brake: ['Space'],
+        recover: [],
+      }
+    : null;
+  const samples = maneuvers
+    ? Object.fromEntries(Object.keys(maneuvers).map((k) => [k, []]))
+    : { exit: [], walk: [], enter: [], drive: [] };
   function sequence(record) {
+    if (maneuvers) {
+      drive.reset();
+      game.reset();
+    }
     for (const action of Object.keys(samples)) {
+      const keys = new Set(maneuvers?.[action]);
+      if (action === 'left') drive.lights.press('KeyQ');
       const change = action === 'exit' || action === 'enter';
       const n = change ? 180 : 60;
       for (let i = 0; i < n; i++) {
