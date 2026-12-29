@@ -1,3 +1,4 @@
+import { loadWalkKit, replaceWalk, walkSites } from '../rivera-lab/walk-kit.js';
 import { pavementShade } from './solano-skin.js';
 import { postWidth } from './trim-coverage.js';
 import { wireRibbon } from './wire-coverage.js';
@@ -221,7 +222,7 @@ function districtPlane(city, ground) {
   );
 }
 
-function cityLayers(city, ground, add, enhanced, pilot) {
+function cityLayers(city, ground, add, enhanced, pilot, walkKit) {
   const a = city.corridor
     ? { ...city.arrays, ...city.corridor.roads }
     : pilot?.integral && !city.tiles
@@ -298,6 +299,14 @@ function cityLayers(city, ground, add, enhanced, pilot) {
             if (paving) bedPaving(city.plane, city.grid, paving);
           }
           pereyraTiles(part, add);
+          if (walkKit && !city.corridor)
+            for (const site of walkSites) {
+              const cut = replaceWalk(part, walkKit, site);
+              if (!cut) continue;
+              bedPaving(city.plane, city.grid, cut.insert);
+              add('sidewalk', cut.border, id, white, null, 0, 1.85);
+              add('walk-insert', cut.insert, id, white, walkKit.map);
+            }
         }
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
       }
@@ -524,10 +533,11 @@ export async function district(enhanced = false, pilot = null) {
   };
   const legacy = () =>
     Promise.all([read('city.json'), read('city.b64.txt', false)]).then(([m, r]) => decodeCity(m, r));
-  const [city, props, tree] = await Promise.all([
+  const [city, props, tree, walkKit] = await Promise.all([
     pilot?.integral && typeof DecompressionStream !== 'undefined' ? loadCore() : legacy(),
     read('props.json'),
     treeTextures(),
+    pilot?.stablePlay && pilot.riveraBlock ? loadWalkKit() : null,
   ]);
   props.containers = containerSites(props.containers);
   fitStreetProps(props);
@@ -598,7 +608,8 @@ export async function district(enhanced = false, pilot = null) {
     ground,
     add,
     enhanced,
-    pilot
+    pilot,
+    walkKit
   );
   if (integral) {
     parkPaving(ground, add);

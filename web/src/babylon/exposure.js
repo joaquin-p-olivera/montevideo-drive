@@ -63,7 +63,11 @@ export function exposure(scene, materials, pilot) {
   for (const [kind, mat] of materials) {
     const wall = wallKinds.has(kind) || kind.startsWith('panel-');
     const traffic = kind === 'road' || kind === 'road_concrete';
-    if (wall || traffic || ['promenade', 'beach-path', 'sidewalk', 'curb', 'ground', 'mark'].includes(kind))
+    if (
+      wall ||
+      traffic ||
+      ['promenade', 'beach-path', 'sidewalk', 'walk-insert', 'curb', 'ground', 'mark'].includes(kind)
+    )
       new Exposure(mat, {
         w,
         h,

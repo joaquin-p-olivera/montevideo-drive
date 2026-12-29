@@ -197,14 +197,14 @@ export function dampPaving(materials, wet, play = false) {
     const finish = materials.get(kind)?.pluginManager?.getPlugin('Dry ground');
     if (finish) finish.dry = !wet;
   }
-  for (const kind of ['sidewalk', 'promenade', 'beach-path', 'curb']) {
+  for (const kind of ['sidewalk', 'walk-insert', 'promenade', 'beach-path', 'curb']) {
     const mat = materials.get(kind);
     if (!mat) continue;
     const path = kind === 'beach-path';
     mat.albedoColor.set(...(wet ? [0.46, 0.57, 0.72] : [0.82, 0.89, 0.98]));
     // The sidewalk uses the existing tile roughness map. Broaden the sky
     // reflection across worn faces while keeping grout and kerbs matte.
-    const tile = play && kind === 'sidewalk';
+    const tile = play && (kind === 'sidewalk' || kind === 'walk-insert');
     mat.roughness = wet ? (tile ? 0.43 : path ? 0.56 : 0.73) : 0.94;
     if (tile) mat.environmentIntensity = wet ? 1.56 : 1;
     mat.metallic = 0;

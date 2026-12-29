@@ -1,0 +1,126 @@
+"""Fixed Play WebGPU comparison and consecutive GT frames for F0-128."""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+from .dry_ground import d, r, serve, sync_playwright
+
+cameras = {
+    "front": r(-4.3, 3.54, 16.55) + r(-4.3, 6.54, 15.13),
+    "angle": r(-6.42, 4.42, 16.6) + r(-4.3, 6.54, 15.13),
+    "slab": r(-10.6, 3.54, 16.82) + r(-10.6, 6.54, 15.34),
+    "street": r(-17, -1.4, 17.14) + r(-4.3, 6.54, 15.4),
+    "control": r(-0.2, 3.14, 16.45) + r(-0.2, 6.14, 15.65),
+    "don": d(46.3, 0.96, 23.02) + d(46.3, 3.96, 21.65),
+    "don45": d(48.42, 1.84, 23.1) + d(46.3, 3.96, 21.65),
+    "don15": d(31.8, 0.12, 22.46) + d(46.3, 3.96, 21.65),
+}
+
+
+def capture(root, out):
+    out.mkdir(exist_ok=True, parents=True)
+    with serve(root / "public") as host, sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"),
+            args=[
+                "--enable-unsafe-webgpu",
+                "--use-angle=swiftshader",
+                "--enable-unsafe-swiftshader",
+                "--enable-features=Vulkan",
+                "--use-vulkan=swiftshader",
+            ],
+        )
+        p = browser.new_page(viewport={"width": 480, "height": 270})
+        p.set_default_timeout(600000)
+        p.on(
+            "console",
+            lambda m: (
+                print(m.text[:460])
+                if m.type in ["warning", "error"]
+                and "walk" in m.text.lower()
+                or m.type == "error"
+                else None
+            ),
+        )
+        p.on("pageerror", lambda e: print(e))
+        p.on(
+            "response",
+            lambda a: print(a.status, a.url) if "walk-kit" in a.url else None,
+        )
+        p.add_init_script(
+            """{ const submit=GPUQueue.prototype.submit; GPUQueue.prototype.submit=function(buffers){window.lastQueue=this;return submit.call(this,buffers);} }"""
+        )
+        p.goto(
+            host
+            + "play.html?test=1&renderer=webgpu&quality=high&vehicle=gt&hour=12&weather=clear&exposure=fixed&fps=30",
+            wait_until="commit",
+        )
+        p.wait_for_function("window.ready||window.failed")
+        assert not p.evaluate("!!window.failed")
+        p.locator("#start").click()
+
+        def resize(w):
+            p.set_viewport_size({"width": w, "height": w * 9 // 16})
+            p.evaluate("window.dispatchEvent(new Event('resize'))")
+
+        def drive(s):
+            start = dict(zip(("x", "y", "heading"), r(s, 1.45, 0.559)))
+            return p.evaluate("a=>study.frame(-1,0,1,a)", start)
+
+        def snap(k, state):
+            print(k, state["width"])
+            assert state["webgpu"]
+            p.screenshot(path=out / (k + ".jpg"), quality=95)
+            (out / (k + ".json")).write_text(
+                json.dumps([state, p.evaluate("study.work()")])
+            )
+
+        if os.getenv("DRIVE"):
+            resize(640)
+            drive(-26)
+            p.keyboard.down("w")
+            p.evaluate("()=>{for(let i=0;i<129;i++)study.tick(1/60)}")
+            frames = []
+            for i in range(40):
+                result = p.evaluate(
+                    """async()=>{await lastQueue.onSubmittedWorkDone();const t=performance.now();study.tick(1/60);study.tick(1/60);const {player}=await study.keyframe(1/60);await lastQueue.onSubmittedWorkDone();return {ms:performance.now()-t,player,...study.work()}}"""
+                )
+                print(i, result["player"]["distance"], result["ms"])
+                frames.append(result)
+                p.screenshot(path=out / f"{i:02}.jpg", quality=93)
+            (out / "frames.json").write_text(json.dumps(frames))
+            p.keyboard.up("w")
+            resize(1280)
+            p.add_style_tag(content="body>*:not(#world){display:none!important}")
+            for k, v in [
+                ("crack", r(-14.5, 3.54, 17.0) + r(-14.5, 6.54, 15.6)),
+                ("close", r(-5.15, 5.38, 16.48) + r(-4.3, 6.54, 15.13)),
+            ]:
+                snap(k, p.evaluate("v=>study.view(v)", v))
+        else:
+            resize(1280)
+            p.add_style_tag(content="body.hide>*:not(#world){display:none!important}")
+            p.evaluate("document.body.classList.add('hide')")
+            for k, v in cameras.items():
+                snap(k, p.evaluate("v=>study.view(v)", v))
+            p.evaluate("document.body.classList.remove('hide')")
+            snap("gt40", drive(-39))
+            for k, w in [
+                ("dry", "clear"),
+                ("wet", "wet"),
+                ("return", "clear"),
+                ("night", "clear"),
+            ]:
+                p.locator("#weather").select_option(w, force=True)
+                if k == "night":
+                    p.evaluate(
+                        "()=>{const h=document.querySelector('#hour');h.value=22;h.dispatchEvent(new Event('input'))}"
+                    )
+                snap(k, drive(-12))
+        browser.close()
+
+
+if __name__ == "__main__":
+    capture(*map(Path, sys.argv[1:]))
