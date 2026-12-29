@@ -27,7 +27,8 @@ def luma(image, x0, y0, x1, y1):
     # F0-119 uses half-open 1280 x 720 boxes. Round scaled edges to
     # the closest native pixel without resampling the 1080p capture.
     region = image.crop(tuple(round(v * 1.5) for v in (x0, y0, x1, y1)))
-    return statistics.median(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in region.getdata())
+    pixels = region.get_flattened_data() if hasattr(region, "get_flattened_data") else region.getdata()
+    return statistics.median(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in pixels)
 
 
 def sample(folder, name, width):
@@ -77,6 +78,16 @@ def film(before, after, route, target):
     ], check=True)
 
 
+def preview(video):
+    # Embed the split replay in the PR for clients that cannot play a linked MP4.
+    start = 2 * SAMPLES * 2 / 15
+    subprocess.run([
+        'ffmpeg', '-y', '-loglevel', 'error', '-threads', '2', '-ss', str(start), '-i', str(video),
+        '-vf', 'fps=15/4,scale=768:432:flags=lanczos', '-an', '-c:v', 'libwebp_anim',
+        '-quality', '78', '-loop', '0', str(video.with_suffix('.webp'))
+    ], check=True)
+
+
 def compare(before, after, target):
     report = {}
     names = [*STILLS, *(f'{route}{i:03}' for route in ROUTES for i in range(SAMPLES))]
@@ -102,7 +113,9 @@ def compare(before, after, target):
         for name in STILLS:
             shutil.copyfile(folder / (name + '.jpg'), out / (name + '.jpg'))
     for route in ROUTES:
-        film(before, after, route, target / (route + '.mp4'))
+        video = target / (route + '.mp4')
+        film(before, after, route, video)
+        preview(video)
     (target / 'capture.json').write_text(json.dumps(report, indent=2) + '\n')
 
 
