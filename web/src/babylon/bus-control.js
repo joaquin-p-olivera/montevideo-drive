@@ -1,3 +1,4 @@
+import { VehicleLights } from '../vehicle-controls.mjs';
 import { toggleDoor } from '../bus-doors.js';
 import { driveTorino, transmission, services, approach, positionService } from '../torino-drive.mjs';
 
@@ -6,8 +7,10 @@ export function busControl(traffic, world) {
   function step(dt, keys) {
     if (current()?.transmission) {
       driveTorino(bus, world, dt, keys);
+      bus.doors.lighting.advance(dt, { v: bus.v, heading: bus.heading, steer: bus.transmission.steer });
       bus.transmission.speed = bus.v;
       bus.transmission.cabin = angle === 1;
+      bus.doors.lighting.cabin = angle === 1;
       if (Math.abs(bus.v) > 0.05) notice = '';
     }
   }
@@ -23,6 +26,7 @@ export function busControl(traffic, world) {
       }
       bus.doors.manual = false;
       bus.doors.lamps = null;
+      bus.doors.lighting = undefined;
       bus = null;
     }
   }
@@ -43,6 +47,7 @@ export function busControl(traffic, world) {
         if (bus.model === 'diesel') {
           bus.transmission ??= transmission();
           bus.service ??= 1;
+          bus.doors.lighting = new VehicleLights();
         }
       }
       return true;
@@ -54,7 +59,12 @@ export function busControl(traffic, world) {
         notice = '';
         return true;
       }
-      if (code === 'KeyB') {
+      const lights = bus.doors.lighting;
+      if (lights.press(code)) {
+        bus.doors.lamps = lights.mode === 'auto' ? null : Number(lights.mode !== 'apagada');
+        return true;
+      }
+      if (code === 'KeyZ') {
         bus.service = (bus.service + 1) % services.length;
         notice = '';
         return true;
@@ -109,7 +119,7 @@ export function busControl(traffic, world) {
     if (bus.transmission) {
       const i = bus.service;
       return (
-        'B ' +
+        'Z ' +
         services[i].join(' ') +
         ' · Y Invertir · G ' +
         (notice || approach(i)) +

@@ -109,7 +109,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     local.range = 17;
   }
   const front = Vector3.Zero();
-  const spill = pilot.vehicle === 'taxi' ? taxiLight(pilot.hero.shell, materials) : null;
+  const spill =
+    pilot.vehicle === 'taxi' || pilot.integral
+      ? taxiLight(pilot.vehicle === 'taxi' ? pilot.hero.shell : null, materials)
+      : null;
   const rain = drizzle(scene);
   let dark = false,
     storm = false,
@@ -136,20 +139,40 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   const dome = scene.getMeshByName('sky');
   if (dome) scene.onBeforeRenderObservable.add(() => dome.position.copyFrom(camera.position));
   const surf = sea && new Estuary(sea);
-  function update(p, clock) {
+  function update(p, clock, bus) {
     time = clock;
     rain(storm, pilot.rig.focus, clock);
     sky.albedoTexture.uOffset = (clock * (storm ? 0.00063 : 0.00021)) % 1;
     surf?.update(clock, storm);
+    const coach = bus?.doors.lighting;
+    if (coach) {
+      const { x, y, heading } = bus.body;
+      p = {
+        x,
+        y,
+        heading,
+        pitch: bus.mesh.rotation.z,
+        lights: coach.mode,
+        flashing: coach.flashing,
+        filament: coach.filament,
+        braking: bus.braking,
+      };
+    }
     const high = p.lights === 'alta';
     const power = high || p.lights === 'baja' ? 1 : p.lights === 'apagada' ? 0 : nightLevel;
-    spill?.(p, power, nightLevel);
+    spill?.(p, power, nightLevel, coach ? bus.mesh.position : null);
     if (!fixedLights) beam.setEnabled(power > 0.001);
     else if (power <= 0.001) beam.intensity = 0;
     if (power > 0.001) {
       beam.range = high ? 65 : 33;
       beam.angle = high ? 0.62 : pilot.volume ? 0.94 : 1.05;
       beam.intensity = power * (high ? 104 : pilot.volume ? 52 : 56);
+      if (coach) {
+        beam.range = high ? 76 : 36;
+        beam.intensity = power * (high ? 188 : 89);
+        beam.angle = high ? 0.61 : 1.03;
+        beam.innerAngle = high ? 0.31 : 0.39;
+      } else beam.innerAngle = pilot.volume ? 0.35 : 0;
       if (pilot.volume) beam.intensity *= headlightGain(pilot.ground, p.x, p.y, p.heading);
       beam.direction
         .set(
@@ -158,9 +181,18 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
           -Math.sin(p.heading)
         )
         .normalize();
-      beam.direction.scaleToRef(2.22, front);
-      beam.position.copyFrom(pilot.rig.center).addInPlace(front);
-      beam.position.y += 0.86;
+      if (coach) {
+        const pos = bus.mesh.position;
+        beam.position.set(
+          pos.x + 116 + 5.94 * Math.cos(p.heading),
+          pos.y - 15 + 0.97 + 5.94 * p.pitch,
+          pos.z + 188 - 5.94 * Math.sin(p.heading)
+        );
+      } else {
+        beam.direction.scaleToRef(2.22, front);
+        beam.position.copyFrom(pilot.rig.center).addInPlace(front);
+        beam.position.y += 0.86;
+      }
     }
     if (!dark) {
       if (fixedLights) local.intensity = 0;

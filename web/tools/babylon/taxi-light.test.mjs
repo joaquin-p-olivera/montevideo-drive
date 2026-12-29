@@ -43,3 +43,27 @@ test('taxi emitters follow body pose and keep brake, tail and indicator outputs 
   }
   assert.ok(!materials.get('sky').pluginManager?.getPlugin('Taxi lamps'));
 });
+
+test('Torino projects onto its own four corners even when the parked player has no taxi rig', () => {
+  const update = taxiLight(null, new Map());
+  const coach = { x: -116, y: 15, z: -188 };
+  const driver = { heading: Math.PI / 2, pitch: 0, flashing: 1, filament: 1, braking: true };
+  const state = update(driver, 0, 0, coach);
+  const [fl, fr, rl, rr] = state.points;
+  assert.ok(fl.world.z < -5.8 && rl.world.z > 5.8);
+  assert.ok(fl.world.x < 0 && fr.world.x > 0);
+  assert.ok(fl.amber && rl.amber && !fr.amber && !rr.amber);
+  assert.ok(state.red > 0);
+  assert.equal(state.beam, 0);
+  update({ ...driver, lights: 'baja' }, 1, 1, coach);
+  assert.equal(state.beam, 1);
+  assert.equal(state.high, 0);
+  update({ ...driver, flashing: 2, lights: 'alta' }, 1, 1, coach);
+  assert.equal(state.high, 1);
+  assert.ok(state.points.every((p) => p.amber > 0));
+  update({}, 0, 0);
+  assert.equal(state.beam, 0);
+  assert.equal(state.high, 0);
+  assert.equal(state.red, 0);
+  assert.ok(state.points.every((p) => p.amber === 0));
+});

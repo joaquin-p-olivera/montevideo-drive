@@ -75,8 +75,7 @@ function lettering(scene, texture, variant) {
       if (i < n) data.indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
   }
-  const brand = [0, 192, 704, 160],
-    id = [704, 192, 320, 160],
+  const id = [704, 192, 320, 160],
     route = [0, 352, 512, 160];
   const access = [1024, 0, 192, 192];
   const front = (tile, x, y, w, h, d, n = 6) =>
@@ -97,15 +96,14 @@ function lettering(scene, texture, variant) {
   const rear = (z, y) => [-5.929 + 0.064 * z * z, y, z];
   decal(route, (u, v) => rear(-0.38 + 0.76 * u, 2.227 + 0.22 * v), 8);
   decal([1024, 256, 512, 236], (u, v) => rear(-0.636 + 1.272 * u, 0.808 + 0.552 * v), 6);
-  if (electric) decal(brand, (u, v) => rear(-0.36 + 0.72 * u, 1.367 + 0.12 * v), 6);
   decal(id, (u, v) => rear(-0.94 + 0.21 * u, 1.703 + 0.103 * v), 2);
   for (const side of [-1, 1]) {
     const sticker = (tile, x, y, w, h, d = 0.023) =>
       decal(tile, (u, v) => [x + side * (u - 0.5) * w, y + h * v, side * (flank(y + h * v) + d)]);
-    sticker(brand, electric ? (side > 0 ? 1.666 : 2.091) : 1.97, electric ? 1.065 : 1.256, 0.67, 0.162);
     sticker(id, -2.05, electric ? 0.982 : 1.06, 0.326, 0.168);
     if (side === 1) {
-      sticker([0, 0, 1024, 192], 3.24, 2.23, 1.33, 0.254, 0.042);
+      if (electric) sticker([0, 0, 1024, 192], 3.24, 2.23, 1.33, 0.254, 0.042);
+      else sticker([0, 0, 1024, 192], 3.487, 2.29, 1.2, 0.226, 0.042);
       sticker(access, 1.194, 0.863, 0.224, 0.224);
     }
     if (electric) {

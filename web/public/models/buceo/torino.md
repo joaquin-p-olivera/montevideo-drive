@@ -1,8 +1,8 @@
-# Marcopolo Torino · CUTCSA 027
+# Marcopolo Torino · 027
 
 [Marcopolo Torino VW17-230](https://sketchfab.com/3d-models/marcopolo-torino-vw17-230-dbb5b344102a493185d748f1e9be9bf8) de [FrankFkN](https://sketchfab.com/frankfkn), distribuido bajo [Creative Commons Atribución 4.0](https://creativecommons.org/licenses/by/4.0/deed.es).
 
-Montevideo Drive adaptó la malla y las texturas, ajustó los ejes, simplificó la geometría, cerró el acceso central, separó las cuatro hojas, los ejes y las luces y agregó la pintura de CUTCSA y el cartel 105. Se mantiene la base Volksbus 17-230 de la versión 2011 del Torino 2007. La unidad es una interpretación para el juego.
+Montevideo Drive adaptó la malla y las texturas, ajustó los ejes, simplificó la geometría, cerró el acceso central, separó las cuatro hojas, los ejes y las luces y agregó la pintura blanca, roja y azul sin logotipo ni nombre de empresa y el cartel programable. La adaptación reemplaza los dos emblemas del volante en el atlas por un pulsador neutro y anima los dos accesos con giro y recogida interior. El lateral derecho incorpora cinco ventanillas de igual ancho entre las puertas, una franja continua y un cartel sobre el travesaño del vidrio delantero lateral. Se mantiene la base Volksbus 17-230 de la versión 2011 del Torino 2007. La unidad es una interpretación para el juego.
 
 Conservá esta atribución y los enlaces al redistribuir el modelo. La licencia del código del repositorio no sustituye la licencia de la obra original. La adaptación no implica aval del autor ni de la empresa.
 
