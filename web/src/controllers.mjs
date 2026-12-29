@@ -1,6 +1,5 @@
-import { steering } from './vehicle-controls.mjs';
 import { loadPhysicsModule } from './physics-mode.mjs';
-import { nextCarSpeed } from './car-speed.mjs';
+import { carProfile, advanceCar } from './car-speed.mjs';
 import { wheelPose } from './wheel-contact.js';
 import { carBlocked, resolveCarMove } from './car-collision.mjs';
 
@@ -148,7 +147,9 @@ export class Drone {
 // The solver publishes a wheel pose. A renderer can consume it without
 // allocating a shadow scene, headlamps, body materials or a second car.
 export class DrivingState {
-  constructor(ground, vehicle, axles) {
+  constructor(ground, vehicle, axles, model = vehicle) {
+    this.profile = carProfile(model);
+    this.yawRate = this.wheelAngle = 0;
     this.ground = ground;
     this.vehicle = vehicle;
     this.axles = axles;
@@ -178,6 +179,7 @@ export class DrivingState {
     this.pos.set(x, y);
     this.heading = heading;
     this.drive?.reset();
+    this.yawRate = this.wheelAngle = 0;
     this.steer = 0;
     this.v = 0;
     this.camInit = false;
@@ -191,63 +193,52 @@ export class DrivingState {
   update(dt, input) {
     input.consumeLook();
     const previousSpeed = this.v;
-    const throttle = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
-    const steerIn = input.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
-    const brake = input.down('Space');
-    const boost = input.down('ShiftLeft', 'ShiftRight');
-    let nx, ny, newHeading, wheelAngle;
-    if (this.drive) {
-      const move = this.drive.advance(dt, {
-        x: this.pos.x,
-        y: this.pos.y,
-        heading: this.heading,
-        v: this.v,
-        steer: this.steer,
-        throttle,
-        steerIn,
-        brake,
-        boost,
-        handbrake: input.down('KeyX'),
-        wet: this.wet,
-      });
-      nx = move.x;
-      ny = move.y;
-      newHeading = move.heading;
-      this.v = move.v;
-      this.steer = move.steer;
-      wheelAngle = move.wheelAngle;
-    } else {
-      this.v = nextCarSpeed(this.v, dt, throttle, brake, boost);
-      this.steer = steering(this.steer, steerIn, this.v, dt);
-      const turnRate =
-        this.steer * Math.min(1, Math.abs(this.v) / 4) * (1.25 - Math.min(Math.abs(this.v) / 50, 0.6));
-      newHeading = this.heading + turnRate * dt * Math.sign(this.v || 1);
-      nx = this.pos.x + Math.cos(newHeading) * this.v * dt;
-      ny = this.pos.y + Math.sin(newHeading) * this.v * dt;
-    }
+    const controls = {
+      x: this.pos.x,
+      y: this.pos.y,
+      heading: this.heading,
+      v: this.v,
+      steer: this.steer,
+      yawRate: this.yawRate,
+      pitch: this.pitch,
+      throttle: input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']),
+      steerIn: input.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']),
+      brake: input.down('Space'),
+      handbrake: input.down('KeyX'),
+      wet: this.wet,
+    };
+    const next = this.drive
+      ? this.drive.advance(dt, controls)
+      : advanceCar(dt, controls, this.profile, this.axles?.[0]);
+    this.steer = next.steer;
+    this.wheelAngle = next.wheelAngle;
+    this.yawRate = next.yawRate ?? 0;
     const prevHeading = this.heading;
     const move = resolveCarMove(
       this.ground,
       this.pos,
       prevHeading,
-      nx,
-      ny,
-      newHeading,
-      this.v,
+      next.x,
+      next.y,
+      next.heading,
+      next.v,
       this.vehicles,
       this.vehicleShape
     );
-    const travel = Math.sign(this.v) * move.distance;
+    const travel = Math.sign(next.v) * move.distance;
     this.pos.set(move.x, move.y);
     this.heading = move.heading;
     this.v = move.speed;
-    if (move.collided) this.drive?.reset();
+    if (move.collided) {
+      this.yawRate = 0;
+      this.drive?.reset();
+    }
 
     const pose = wheelPose(this.ground, this.pos.x, this.pos.y, this.heading, this.axles);
     this.z = pose.z;
     this.roll = pose.roll;
     this.pitch = pose.pitch;
-    this.syncBody?.(travel, wheelAngle, dt, previousSpeed, prevHeading);
+    this.syncBody?.(travel, this.wheelAngle, dt, previousSpeed, prevHeading);
     return move.collided;
   }
   get parked() {

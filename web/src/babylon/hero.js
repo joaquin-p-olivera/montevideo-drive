@@ -60,6 +60,7 @@ function mount(pilot, root, triangles, front, rear) {
   }
   shell.parent = root;
   function suspend(player) {
+    shell.position.y = player.bodyLift ?? 0;
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
     lighting(player);
   }

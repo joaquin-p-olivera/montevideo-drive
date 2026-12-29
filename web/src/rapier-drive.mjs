@@ -1,5 +1,5 @@
 import { steering } from './vehicle-controls.mjs';
-import { nextCarSpeed } from './car-speed.mjs';
+import { carProfile, nextCarSpeed } from './car-speed.mjs';
 
 const STEP = 1 / 120;
 const G = 9.81;
@@ -17,6 +17,7 @@ const profiles = {
 // East, north, up. The road triangles are already indexed by the game:
 // sample them directly instead of duplicating the city in the WASM heap.
 export function createDrive(RAPIER, ground, axles = [1.3, 0.72], vehicle = 'sedan') {
+  const powertrain = carProfile(vehicle);
   const profile = Object.prototype.hasOwnProperty.call(profiles, vehicle)
     ? profiles[vehicle]
     : profiles.sedan;
@@ -67,7 +68,7 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72], vehicle = 'seda
     state = { x, y, heading, v, steer, contacts: 0, suspensionZ: z, wheelAngle: angle(steer, v) };
   }
 
-  function step({ throttle, steerIn, brake, boost, handbrake = false, wet = 0 }) {
+  function step({ throttle, steerIn, brake, handbrake = false, wet = 0 }) {
     const { x, y, z } = body.translation();
     const q = body.rotation(),
       vel = body.linvel(),
@@ -105,10 +106,10 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72], vehicle = 'seda
     // This opposes excess yaw without forcing heading or lateral velocity.
     const rearSlip = Math.abs(vel.y * c - vel.x * s - omega.z * a);
     const recovery = (1 - pressure) * Math.min(1, Math.max(0, rearSlip - 0.7) / 2);
-    const target = nextCarSpeed(state.v, STEP, handbrake ? 0 : throttle, brake, boost);
-    let accel = (target - state.v) / STEP;
+    const target = nextCarSpeed(state.v, STEP, handbrake ? 0 : throttle, brake, powertrain);
+    let accel = ((target - state.v) / STEP) * (brake ? grip : 1);
     if (Math.abs(state.v) > 0.05 && !brake) {
-      const limit = boost ? 33 : Math.max(19, state.v - 2.5 * STEP);
+      const limit = powertrain.limit;
       const downhill = target - grade * G * STEP;
       accel = (Math.max(-7, Math.min(limit, downhill)) - state.v) / STEP;
     }
@@ -124,7 +125,7 @@ export function createDrive(RAPIER, ground, axles = [1.3, 0.72], vehicle = 'seda
       // A locked rear axle sheds cornering force. Let the service brake
       // take precedence and never brake through zero into reverse.
       const rear = p.u < 0 ? pressure : 0;
-      const drag = brake ? 0 : Math.sign(target) * Math.min(Math.abs(target) / STEP, 1.65 * G * rear);
+      const drag = brake ? 0 : Math.sign(target) * Math.min(Math.abs(target) / STEP, 0.88 * G * rear);
       const drive = ((accel - drag) * MASS) / totalLoad;
       // Combined tyre budget with progressive breakaway beyond peak grip.
       const slide = Math.max(0, Math.abs(slip) - 0.55 * grip);

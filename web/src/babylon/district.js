@@ -484,7 +484,15 @@ async function car(add, ground, enhanced, pilot, bytes) {
   if (pilot) {
     if (pilot.integral) pilot.detailBody = model;
     add('wheel', model.running.wheel, m);
-    pilot.start = { shape, x, y, heading: 0.559, axles: model.axles, radius: model.running.radius };
+    pilot.start = {
+      shape,
+      model: pilot.vehicle,
+      x,
+      y,
+      heading: 0.559,
+      axles: model.axles,
+      radius: model.running.radius,
+    };
   }
   for (const key of ['paint', 'body', 'front', 'rear', 'glass']) add('car-' + key, model[key], m);
   for (const wheel of model.fixedWheels ?? []) add('car-body', wheel, m);
