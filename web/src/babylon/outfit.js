@@ -345,6 +345,9 @@ export function outfit(scene, person, entry) {
     );
   }
   if (has('pack') || has('roll')) {
+    // F08 wears a fitted shirt. Pull the front of each strap against the
+    // chest without changing the pack anchors or the bulkier coats.
+    const inset = entry.key === 'f08' ? 0.065 : 0;
     const cloth = has('roll') ? '594836' : '26456a';
     for (const d of [-1, 1])
       cord(
@@ -353,10 +356,10 @@ export function outfit(scene, person, entry) {
         [-0.18, top - 0.1, d * 0.1],
         [-0.07, top, d * 0.11],
         [0.012, top + 0.024, d * 0.118],
-        [0.112, top - 0.035, d * 0.122],
-        [0.159, top - 0.17, d * 0.123],
-        [0.151, top - 0.3, d * 0.143],
-        [0.06, top - 0.386, d * 0.19],
+        [0.112 - inset * 0.7, top - 0.035, d * 0.122],
+        [0.159 - inset, top - 0.17, d * 0.123],
+        [0.151 - inset, top - 0.3, d * 0.143],
+        [0.06 - inset * 0.5, top - 0.386, d * 0.19],
         [-0.168, top - 0.39, d * 0.135]
       );
     pouchMesh(cloth, '372e28', -0.195, top - 0.218, 0, -0.204, 0.448, 0.337);

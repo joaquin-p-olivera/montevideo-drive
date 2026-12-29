@@ -99,6 +99,36 @@ export function syncAvatar(scene, source, shadow, skin) {
   return sync;
 }
 
+// OnFoot owns visibility, physics and the camera. Give the civilian mixer a
+// separate odometer so collisions, save restores and car trips never add steps.
+export function playerAvatar(actor, shadow) {
+  const root = actor.mesh;
+  const motion = { travel: 0, phase: 0, walkSpeed: 0, run: 0, flight: 0 };
+  let time = 0;
+  actor.detail(0, 0);
+  shadow?.addShadowCaster(root, true);
+  const mesh = { visible: false };
+  const sync = () => root.setEnabled(mesh.visible);
+  sync();
+  function update(walker, dt) {
+    const { pos, speed, heading, grounded } = walker;
+    const x = pos.x + 116,
+      z = 188 - pos.y;
+    if (!dt) motion.travel = 0;
+    else if (grounded) motion.travel += Math.hypot(x - root.position.x, z - root.position.z);
+    motion.walkSpeed = speed;
+    motion.run = Math.max(0, Math.min(1, (speed - 1.65) / 1.6));
+    const clearance = grounded ? 0 : pos.z - (walker.floorZ ?? walker.physics.floorAt(pos.x, pos.y));
+    motion.flight = Math.max(0, Math.min(0.8, clearance * 2));
+    root.position.set(x, pos.z - 15, z);
+    root.rotation.y = heading;
+    time += dt;
+    const floor = (u, v) => walker.physics.floorAt(u - 116, 188 - v) - 15;
+    actor.move(time, speed < 0.05, !dt, motion, null, grounded ? floor : undefined);
+  }
+  return { mesh, update, sync };
+}
+
 function cameraInput(canvas, active) {
   // GE's input math without attaching a second keyboard handler to window.
   const input = Object.assign(Object.create(Input.prototype), {
@@ -139,12 +169,12 @@ function cameraInput(canvas, active) {
   return input;
 }
 
-export function createExplore({ scene, drive, ground, city, canvas, shadow, skin }) {
+export function createExplore({ scene, drive, ground, city, canvas, shadow, skin, player }) {
   const car = drive.car;
   const foot = new OnFoot(car, city.arrays);
-  foot.avatar = createAvatar();
+  foot.avatar = player ? playerAvatar(player, shadow) : createAvatar();
   foot.avatar.mesh.visible = false;
-  const render = syncAvatar(scene, foot.avatar.mesh, shadow, skin);
+  const render = player ? foot.avatar.sync : syncAvatar(scene, foot.avatar.mesh, shadow, skin);
   const drone = new Drone(ground);
   // The controller works in survey metres. The actual render camera stays
   // in the rebased Babylon scene and never receives the intermediate pose.
