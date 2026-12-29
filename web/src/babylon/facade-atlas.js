@@ -117,13 +117,18 @@ function shelf({ box, fade, random }, top, bottom, pharmacy) {
   for (let i = 0; i < 8; i++) box('#efe6c0', (512 / 8) * i + 7, bottom, 13, 4);
 }
 
-// The two strips and four exposed shelf levels follow the normalised
-// heights measured from Mapillary 1632134304603562 (March 2026).
-export async function installDisplay(groups, study = false, volume = false) {
-  const atlas = groups.find((g) => g.kind === 'shop-recess')?.map;
-  if (!atlas) return;
+export function displayImage() {
   const image = new Image();
   image.src = './textures/rivera/display.png';
+  return image;
+}
+
+// The two strips and four exposed shelf levels follow the normalised
+// heights measured from Mapillary 1632134304603562 (March 2026).
+export async function installDisplay(groups, study = false, volume = false, image) {
+  const atlas = groups.find((g) => g.kind === 'shop-recess')?.map;
+  if (!atlas) return;
+  image ??= displayImage();
   // Keep the original shelf drawing on older cached deployments.
   try {
     await image.decode();

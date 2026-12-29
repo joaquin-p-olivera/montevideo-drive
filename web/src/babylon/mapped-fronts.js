@@ -116,13 +116,24 @@ export function panelStreams(model, city, records) {
   return { streams, walls, doors: new Set([...doors].map((i) => records.doors[i])), count: panels.length };
 }
 
-export async function mappedFronts(city, ground, details, props, add) {
-  let baked;
+export async function loadPanels(read = assetBytes) {
   try {
-    const model = await panelModel(await assetBytes('./assets/panels.bin', true));
-    baked = panelStreams(model, city, props.bdetails);
+    return await panelModel(await read('./assets/panels.bin', true));
   } catch (error) {
-    console.warn('Keeping municipal walls after panel validation failure', error);
+    console.warn('Keeping municipal walls after panel load failure', error);
+    return null;
+  }
+}
+
+export async function mappedFronts(city, ground, details, props, add, panels = loadPanels()) {
+  const model = await panels;
+  let baked;
+  if (model) {
+    try {
+      baked = panelStreams(model, city, props.bdetails);
+    } catch (error) {
+      console.warn('Keeping municipal walls after panel validation failure', error);
+    }
   }
   if (baked) for (const stream of baked.streams) add(...stream);
   city.panelCuts = baked?.walls;

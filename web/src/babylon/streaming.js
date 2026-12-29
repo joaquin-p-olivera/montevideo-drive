@@ -6,6 +6,13 @@ import { splitDense } from './spatial.js';
 import { Mesh, SubMesh, VertexData } from '@babylonjs/core';
 
 const reach = [105, 157, 218, 260, 157];
+
+export function initialSectors(index, player, level) {
+  const queue = sectorCache(index);
+  queue.select({ x: player.x + 116, z: 188 - player.y }, reach[level]);
+  return queue;
+}
+
 // Keep thin trim close to the observer. Only large occluders enter the outer ring.
 const massing = new Set([
   'wall',
@@ -179,14 +186,15 @@ export function streaming(
   function flush() {
     if (dirty && !scene.isDisposed) render(focus.center, focus.level);
   }
-  function connect(index, source) {
-    remote = sectorCache(
-      index,
+  function connect(index, source, early) {
+    remote?.close();
+    remote = early ?? sectorCache(index);
+    remote.connect(
       (groups) => {
         const batch = groups.map((g) => describe(source(g)));
         tiles.push(...batch);
         dirty = true;
-        if (!spatial || !smoothUploads) queueMicrotask(flush);
+        if (focus && (!spatial || !smoothUploads)) queueMicrotask(flush);
         return batch;
       },
       (batch) => {
@@ -196,6 +204,7 @@ export function streaming(
         }
       }
     );
+    if (!early) scene.onDisposeObservable.addOnce(remote.close);
   }
   function select(center, level, altitude = 0) {
     const span = sunlightRange(level, altitude);
