@@ -113,31 +113,31 @@ export function busAtlas(ctx, e) {
     ctx.stroke();
   }
   const number = e ? '711' : '027';
-  if (e)
+  if (e) {
     matrix(ctx, 0, 0, 1024, 192, 116, 22, [
       ['141', 3, 4, 2, 2],
       ['ADUANA', 43, 4, 2, 2],
     ]);
-  else destination(ctx, 1);
-  // Paint the two arcs of the Cutcsa roundel separately.
-  ctx.save();
-  ctx.translate(90, 271);
-  ctx.rotate(-0.25);
-  ctx.beginPath();
-  ctx.arc(0, 0, 72, Math.PI, 2 * Math.PI);
-  ctx.fillStyle = '#4ab5e4';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(0, 9, 69, 0.03, Math.PI);
-  ctx.fillStyle = ink;
-  ctx.fill();
-  stroke('#e74729', 9, [
-    [-69, 15],
-    [-20, 4],
-    [70, 4],
-  ]);
-  ctx.restore();
-  label(173, 195, 510, 144, red, 'bold 126px sans-serif', 'CUTCSA');
+    // Paint the two arcs of the Cutcsa roundel separately.
+    ctx.save();
+    ctx.translate(90, 271);
+    ctx.rotate(-0.25);
+    ctx.beginPath();
+    ctx.arc(0, 0, 72, Math.PI, 2 * Math.PI);
+    ctx.fillStyle = '#4ab5e4';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 9, 69, 0.03, Math.PI);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    stroke('#e74729', 9, [
+      [-69, 15],
+      [-20, 4],
+      [70, 4],
+    ]);
+    ctx.restore();
+    label(173, 195, 510, 144, red, 'bold 126px sans-serif', 'CUTCSA');
+  } else destination(ctx, 1);
   label(704, 192, 320, 160, ink, 'bold 132px sans-serif', number);
   matrix(ctx, 0, 352, 512, 160, 44, 18, [[e ? '141' : '60', 5, 2, 2, 2]]);
   label(

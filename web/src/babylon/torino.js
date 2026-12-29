@@ -196,11 +196,6 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
     return [local(9.9175) + 1.2 * (u - 0.5), y, 1.238 - 0.065 * (y - 1.84)];
   });
   for (const side of [-1, 1]) {
-    decal(0, 192, 704, 160, (u, v) => [
-      local(8.94 + side * (u - 0.5) * 0.86),
-      1.406 + 0.195 * v,
-      1.251 * side,
-    ]);
     decal(704, 192, 320, 160, (u, v) => [
       local(4.14 + side * (u - 0.5) * 0.34),
       1.485 + 0.16 * v,

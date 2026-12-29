@@ -102,7 +102,7 @@ function lettering(scene, texture, variant) {
   for (const side of [-1, 1]) {
     const sticker = (tile, x, y, w, h, d = 0.023) =>
       decal(tile, (u, v) => [x + side * (u - 0.5) * w, y + h * v, side * (flank(y + h * v) + d)]);
-    sticker(brand, electric ? (side > 0 ? 1.666 : 2.091) : 1.97, electric ? 1.065 : 1.256, 0.67, 0.162);
+    if (electric) sticker(brand, side > 0 ? 1.666 : 2.091, 1.065, 0.67, 0.162);
     sticker(id, -2.05, electric ? 0.982 : 1.06, 0.326, 0.168);
     if (side === 1) {
       if (electric) sticker([0, 0, 1024, 192], 3.24, 2.23, 1.33, 0.254, 0.042);

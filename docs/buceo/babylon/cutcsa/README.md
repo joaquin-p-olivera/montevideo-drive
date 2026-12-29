@@ -1,4 +1,4 @@
-# Ómnibus de CUTCSA en Buceo
+# Ómnibus en Buceo
 
 Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el inicio avanzá por Rivera, cruzá Solano López y mirá el carril contrario. Al iniciar la simulación, el diésel está detenido unos 310 m al este del punto de partida y el eléctrico viene detrás. La posición al cruzarte con ellos depende de los semáforos y de las colas.
 
@@ -26,9 +26,11 @@ El modelo de conducción usa 11.500 kg, 5,69 m entre ejes, dirección progresiva
 
 El motor se sintetiza en Web Audio con seis pulsos por dos vueltas de cigüeñal, ruido de inyección, turbo, rodadura y descarga de aire al soltar el freno. La vista interior atenúa los agudos. Para el video se reprodujo la telemetría a 30 Hz en el mismo sintetizador, aislado del ambiente. Las capturas de Chromium WebGL 2 usan entre 6 y 7,5 imágenes por segundo de simulación. La banda inferior se agregó al montar el video con las lecturas reales de cada toma.
 
-### Lateral derecho del 027
+### Carrocería del 027
 
-[Perfil completo](torino-perfil.jpg) · [Vista desde la vereda](torino-derecha.jpg) · [142 PTA GORDA con la puerta abierta](torino-led-lateral.jpg)
+El Torino conserva su número y los colores de la flota. Ambos laterales están libres de logotipos y nombres de empresa, también en el modelo de distancia media. Las capturas históricas conservan la rotulación anterior.
+
+[Lateral derecho](torino-perfil.jpg) · [Lateral izquierdo](torino-izquierda.jpg) · [Vista desde la vereda](torino-derecha.jpg) · [142 PTA GORDA](torino-led-lateral.jpg)
 
 | Antes | Después |
 | --- | --- |
@@ -56,7 +58,7 @@ Los testigos y los intermitentes individuales usan el modelo GLB cercano. El mod
 
 ## Torino 027 · modelo de FrankFkN
 
-[Video de las dos puertas y los faros](torino-027.mp4) · [Día](diesel.jpg) · [Noche](torino-noche.jpg) · [Licencia y conversión](../../../../web/public/models/buceo/torino.md)
+[Video anterior de las dos puertas y los faros](torino-027.mp4) · [Día](diesel.jpg) · [Noche](torino-noche.jpg) · [Licencia y conversión](../../../../web/public/models/buceo/torino.md)
 
 El modelo cercano usa [Marcopolo Torino VW17-230](https://sketchfab.com/3d-models/marcopolo-torino-vw17-230-dbb5b344102a493185d748f1e9be9bf8) de FrankFkN, adaptado bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La base es la versión 2011 del Torino 2007 sobre chasis Volksbus, con su interior y sus ruedas. Se cerró el acceso central, se reconstruyó la chapa siguiendo el perfil del zócalo y se modelaron los marcos y vidrios del lateral derecho. Los cuatro mecanismos usan las hojas del archivo fuente.
 
