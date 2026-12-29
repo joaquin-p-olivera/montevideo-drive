@@ -26,7 +26,7 @@ def threshold():
     return [x, y, tx, ty, 1.20]
 
 
-def capture(path, variant, mode, sequence=None, query="", weather="clear"):
+def capture(path, variant, mode, sequence=None, query="", weather="clear", on_request=None):
     path.mkdir(parents=True, exist_ok=True)
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -47,6 +47,8 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear"):
             print(text[:500], flush=True)
             errors.append(text[:500])
 
+        if on_request:
+            page.on('request', on_request)
         page.on('pageerror', lambda e: error(str(e)))
         page.on('response', lambda r: error(r.url) if r.status >= 400 else None)
         page.on(

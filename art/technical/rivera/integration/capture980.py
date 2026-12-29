@@ -27,12 +27,19 @@ HD_POSES = {
 }
 
 
-def run(folder, hd=False, play=False):
+def run(folder, hd=False, play=False, control=False):
     poses = HD_POSES if hd else POSES
     if play:
-        poses = {"play": POSES["street"]}
+        poses = {"control" if control else "play": POSES["street"]}
     width = 1920 if hd or play else 1600
     key = "front980" if play else "fitted"
+
+    requests = set()
+
+    def record(request):
+        prefix = "/models/buceo/solano/"
+        if prefix in request.url:
+            requests.add(request.url.split(prefix)[1])
 
     def views(page, resize, snap, set_hour):
         resize(width)
@@ -41,29 +48,42 @@ def run(folder, hd=False, play=False):
             state = page.evaluate("a=>study.view(a)", pose)
             if (
                 not state["webgpu"]
-                or not state.get(key)
+                or (not control and not state.get(key))
                 or (state["width"], state["height"]) != (width, width * 9 // 16)
                 or state["network"]["errors"]
                 or state["network"]["pending"]
             ):
                 raise RuntimeError(state)
-            if play and (
-                state.get("showcase")
-                or state[key] != {
-                    "sites": 1,
-                    "materials": 1,
-                    "residentTriangles": 2842,
-                    "tiers": [1, 0, 0],
-                    "triangles": 1584,
-                    "batches": 1,
+            if play:
+                expected = set() if control else {
+                    "apartments/front-plaster-0.glb",
+                    "apartments/front-plaster-1.glb",
+                    "apartments/front-plaster-2.glb",
+                    "apartments/normal.png",
+                    "apartments/paint.png",
+                    "apartments/surface.png",
                 }
-            ):
+                if requests != expected or state.get("showcase"):
+                    raise RuntimeError(("Unexpected Play resources", requests))
+                print(name, sorted(requests), flush=True)
+            if play and control and key in state:
+                raise RuntimeError("Default Play opted in unexpectedly")
+            if play and not control and state[key] != {
+                "sites": 1,
+                "materials": 1,
+                "residentTriangles": 2842,
+                "tiers": [1, 0, 0],
+                "triangles": 1584,
+                "batches": 1,
+            }:
                 raise RuntimeError(("Unexpected Play frontage", state[key]))
             page.screenshot(path=folder / f"{name}.jpg", quality=95)
             results[name] = {
                 "pose": pose,
-                **{k: state[k] for k in ("width", "height", "webgpu", key)},
+                **{k: state[k] for k in ("width", "height", "webgpu", key) if k in state},
             }
+            if play:
+                results[name]["solanoRequests"] = sorted(requests)
             if hd or play:
                 results[name]["network"] = state["network"]
                 if "textures" in state:
@@ -72,7 +92,8 @@ def run(folder, hd=False, play=False):
         (folder / "views.json").write_text(json.dumps(results, indent=2) + "\n")
 
     if play:
-        solano_capture.capture(folder, None, "block", views, "&front980=1")
+        query = "" if control else "&front980=1"
+        solano_capture.capture(folder, None, "block", views, query, on_request=record)
     else:
         solano_capture.capture(folder, "coffee", "block", views, "&block=1")
 
@@ -124,4 +145,8 @@ if __name__ == "__main__":
     else:
         if args.web:
             solano_capture.WEB = args.web.resolve()
-        run(args.folder, args.hd, args.play)
+        if args.play:
+            run(args.folder / "after", play=True)
+            run(args.folder / "before", play=True, control=True)
+        else:
+            run(args.folder, args.hd)
