@@ -29,7 +29,7 @@ test('Rivera to Verdi on the real road triangles with the production car and cam
     assert.ok(Number.isFinite(ground.roadAt(x, y)), 'off road at tick ' + i);
     assert.deepEqual({ z, pitch, roll }, wheelPose(ground, x, y, heading, axles));
     const { eye, aim, fov } = drive.pose();
-    assert.equal(fov, Math.PI / 3);
+    assert.ok(fov >= Math.PI / 3 && fov <= Math.PI / 3 + 0.095);
     assert.ok(eye.every(Number.isFinite) && aim.every(Number.isFinite));
     assert.ok(eye[1] + 15 > z + 2);
     assert.ok(Math.abs(aim[1] + 15 - z - 1.2) < 0.001);

@@ -1,3 +1,4 @@
+import { brakes } from './brakes.js';
 import { coachFinish } from './coach-finish.js';
 import { elyseeParts } from './elysee.js';
 import { indicators } from './indicators.js';
@@ -21,7 +22,7 @@ const finishes = {
   rear: [0xffffff, 0.24, 0.16, 0.078],
 };
 
-function finish(scene, key) {
+function finish(scene, key, concept) {
   const [color, metallic, roughness, coat] = finishes[key];
   const mat = new PBRMaterial('GT ' + key, scene);
   mat.albedoColor = Color3.FromInts(color >> 16, (color >> 8) & 255, color & 255).toLinearSpace();
@@ -38,7 +39,12 @@ function finish(scene, key) {
     glazing(mat);
   }
   if (key === 'alloy') mat.environmentIntensity = 1.42;
-  coachFinish(mat, { tyre: 'wheel', front: 'lens', rear: 'lens' }[key] ?? key);
+  // The detailed Play GLB has a much lower, more steeply raked windscreen.
+  coachFinish(
+    mat,
+    { tyre: 'wheel', front: 'lens', rear: 'lens' }[key] ?? key,
+    concept ? [0.681, 0.932] : undefined
+  );
   return mat;
 }
 
@@ -63,6 +69,10 @@ function mount(pilot, root, triangles, front, rear) {
     if (part.name !== 'contact') part.parent = shell;
   }
   shell.parent = root;
+  const calipers =
+    pilot.integral && (pilot.vehicle === 'gt' || pilot.vehicle === 'taxi')
+      ? brakes(root, pilot.vehicle === 'taxi')
+      : null;
   function suspend(player) {
     shell.position.y = player.bodyLift ?? 0;
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
@@ -93,7 +103,7 @@ function mount(pilot, root, triangles, front, rear) {
     update();
   }
   update();
-  pilot.hero = { night, lighting, suspend, triangles, shell };
+  pilot.hero = { night, lighting, suspend, triangles, shell, calipers };
   return pilot.hero;
 }
 
@@ -151,6 +161,26 @@ export async function installHero(scene, pilot, shadow) {
   return assembleHero(parts, scene, pilot, shadow);
 }
 
+// In hero-sedan.glb two disconnected rubber strips are baked into 'body'.
+// Remove only whole faces in the measured strip bounds. The glass shader
+// draws both the parked and sweeping blades, including on the return stroke.
+function withoutStaticBlades(positions, indices) {
+  const blade = (i) => {
+    const x = positions[3 * i],
+      y = positions[3 * i + 1],
+      z = positions[3 * i + 2];
+    return x >= 1.086 && x < 1.23 && y > 0.965 && y < 1.037 && Math.abs(z) < 0.709;
+  };
+  const kept = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2];
+    if (!blade(a) || !blade(b) || !blade(c)) kept.push(a, b, c);
+  }
+  return kept;
+}
+
 export function assembleHero(model, scene, pilot, shadow) {
   const parent = scene.getTransformNodeByName('Player');
   const axles = parent.getChildren((n) => n.name === 'Axle');
@@ -176,7 +206,10 @@ export function assembleHero(model, scene, pilot, shadow) {
     const data = new VertexData();
     data.positions = position.array;
     data.normals = normal.array;
-    data.indices = geometry.index.array;
+    data.indices =
+      name === 'body' && !pilot.riveraTrial
+        ? withoutStaticBlades(position.array, geometry.index.array)
+        : geometry.index.array;
     const rgba = (data.colors = new Float32Array(position.count * 4));
     for (let i = 0; i < position.count; i++) {
       rgba[4 * i] = color.getX(i);
@@ -184,7 +217,7 @@ export function assembleHero(model, scene, pilot, shadow) {
       rgba[4 * i + 2] = color.getZ(i);
       rgba[4 * i + 3] = 1;
     }
-    mesh.material = finish(scene, name);
+    mesh.material = finish(scene, name, pilot.riveraTrial);
     if (pilot.riveraTrial && name === 'paint') {
       mesh.material.albedoColor = Color3.FromHexString('#8395a3').toLinearSpace();
       mesh.material.roughness = 0.22;

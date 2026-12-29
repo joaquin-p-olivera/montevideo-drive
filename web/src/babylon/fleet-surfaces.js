@@ -1,3 +1,4 @@
+import { roadFilm } from './road-film.js';
 import { Material } from '@babylonjs/core';
 import { CityMaterial } from './city-material.js';
 
@@ -17,12 +18,12 @@ export class FleetSurface extends CityMaterial {
   }
 
   getUniforms() {
-    return { ubo: [{ name: 'fleetSky', size: 2, type: 'vec2' }] };
+    return { ubo: [{ name: 'fleetSky', size: 3, type: 'vec3' }] };
   }
 
   bindForSubMesh(buffer, scene) {
     // The interior view lowers the pane alpha. Keep the driver's view clear.
-    buffer.updateFloat2('fleetSky', scene.environmentIntensity, this._material.alpha);
+    buffer.updateFloat3('fleetSky', scene.environmentIntensity, this._material.alpha, roadFilm(scene).water);
   }
 
   chunks(stage) {
@@ -68,6 +69,7 @@ export class FleetSurface extends CityMaterial {
         let skinMask: f32 = ${exterior};
         ${film}
         ${belt}
+        surfaceAlbedo*=1.-.15*skinMask*uniforms.fleetSky.z;
       `,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
         #ifdef REFLECTION
@@ -78,7 +80,7 @@ export class FleetSurface extends CityMaterial {
         let horizonTint: vec3f = mix(vec3f(.048,.043,.038),vec3f(.26,.39,.56),skyward);
         let coatGain: f32 = ${this.glass ? '.30+.42*pow(edgeLight,4.)' : '.058+.21*pow(edgeLight,4.)'};
         finalRadianceScaled = finalRadianceScaled*(1.-outside*.33*(1.-skyward))+
-          outside*coatGain*horizonTint*uniforms.fleetSky.x;
+          outside*(coatGain+.16*uniforms.fleetSky.z)*horizonTint*uniforms.fleetSky.x;
         #endif
       `,
     };

@@ -69,7 +69,8 @@ export function elyseeParts(scene, root, shadow, bytes, articulate = false) {
       mat.roughness = 0.31;
     }
     if (name.endsWith('Left') || name.endsWith('Right')) coachFinish(mat, 'wheel');
-    else coachFinish(mat, { Lights: 'lens', Tail: 'lens', Glass: 'glass', Paint: 'paint' }[name]);
+    else
+      coachFinish(mat, { Lights: 'lens', Tail: 'lens', Glass: 'glass', Paint: 'paint' }[name], [0.988, 1.39]);
     mesh.receiveShadows = true;
     if (name !== 'Glass') shadow.addShadowCaster(mesh);
     if (name === 'Lights') lamps.front = mat;
