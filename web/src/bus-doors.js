@@ -68,12 +68,15 @@ export function doorPose(model, index, side, travel) {
   const angle = (1.537 * sweep) / (1 - ramp);
   const lift = ease(travel / release);
   if (!electric) {
-    // +Z is the curb. Unseat first, then swing both meeting edges
-    // outward. The offset arm clears the recessed handles at the jamb.
+    // The two central edges unseat towards the curb while the jamb ends
+    // rotate into the stairwell. Guide the free edges back inside on approach
+    // to the stops. Reverse the same path if the driver interrupts the stroke.
     const reach = Math.sin(angle);
+    const halfLeaf = (b - a) / 2;
+    const tip = 0.035 * lift + 0.09 * reach - 0.175 * reach * reach;
     return {
-      x: (side === 1 ? a : b) - side * 0.097 * reach,
-      z: 1.244 + 0.065 * lift + 0.061 * reach,
+      x: (side === 1 ? a : b) - side * 0.025 * reach,
+      z: 1.244 + tip - halfLeaf * reach,
       yaw: -side * angle,
     };
   }

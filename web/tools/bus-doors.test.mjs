@@ -130,7 +130,8 @@ test('The seals release before rotation and seat only after the panels align', (
         peak = Math.max(peak, delta);
         if (!p.yaw && direction * (p.z - closed.z) > 0.02) sliding = true;
         assert.ok(p.yaw * direction <= 0);
-        if (p.yaw) assert.ok(direction * (p.z - closed.z) >= 0.04);
+        if (p.yaw && model === 'electric') assert.ok(p.z <= closed.z - 0.04);
+        if (model === 'diesel' && Math.abs(p.yaw) > 1.5) assert.ok(p.z < closed.z - 0.6);
         if (Math.abs(p.yaw) < 0.008 || Math.abs(p.yaw) > 1.529) assert.ok(delta < 0.008);
         previous = p;
       }

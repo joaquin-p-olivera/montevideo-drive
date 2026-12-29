@@ -1,11 +1,11 @@
 import { services } from '../torino-drive.mjs';
 
-// Fixed-pitch modules. Reserve the taller left field for the route and
+// Fixed-pitch modules. Reserve the left field for the route and
 // condense long names without changing the physical size of the diodes.
 export function destination(ctx, index) {
   const [line, name] = services[index];
   const columns = 164;
-  const left = line.length === 2 ? 40 : 56;
+  const left = line.length === 2 ? 32 : 44;
   const width = Math.min(12, (columns - left - 4) / name.length);
   const start = left + (columns - left - width * name.length) / 2;
   const legend = Array.from(name, (letter, i) => [
@@ -16,7 +16,7 @@ export function destination(ctx, index) {
     2,
     Math.min(10, Math.floor(width) - 1),
   ]);
-  matrix(ctx, 0, 0, 1024, 192, columns, 26, [[line, 4, 2, 3, 3], ...legend], true);
+  matrix(ctx, 0, 0, 1024, 192, columns, 26, [[line, 4, 6, 2, 2], ...legend], true);
 }
 const glyphs = {
   ' ': [0, 0, 0, 0, 0, 0, 0],

@@ -117,7 +117,7 @@ test('Torino GLB has independent turn lenses on all four corners, repeaters and 
     for (const part of ['front', 'side', 'rear', 'main']) assert.ok(active.has(side + ' ' + part));
 });
 
-test('Both Torino entrances guide the leaves outward and leave the middle of the step clear', async () => {
+test('Both Torino entrances swing the leaves into the stairwell and leave the middle of the step clear', async () => {
   const { doorPose } = await import('../../src/bus-doors.js');
   const bytes = gunzipSync(readFileSync(new URL('../../public/models/buceo/torino.glb.gz', import.meta.url)));
   const { parts } = assetStreams(Uint8Array.from(bytes).buffer);
@@ -146,14 +146,16 @@ test('Both Torino entrances guide the leaves outward and leave the middle of the
             const edgeX = pivot + pose.x - rest.x + x * c + z * s;
             gap = Math.min(gap, sign * (center - edgeX));
             const worldZ = 1.148 + pose.z - rest.z - x * s + z * c;
-            assert.ok(worldZ >= p[j + 2] - 0.001);
+
             inner = Math.min(inner, worldZ);
             outer = Math.max(outer, worldZ);
           }
         }
         assert.ok(gap >= -0.002, 'leaves overlap ' + gap);
-        assert.ok(outer < 1.86);
-        if (i === 100) assert.ok(gap > 0.418 && inner > 1.26 && outer > 1.8);
+        assert.ok(outer < 1.23);
+        if (i === 10) assert.ok(outer > 1.17);
+        if (i === 50) assert.ok(inner < 0.88 && outer > 1.11);
+        if (i === 100) assert.ok(gap > 0.39 && inner > 0.46 && outer < 1.12, [gap, inner, outer].join(','));
       }
     }
   }
@@ -185,11 +187,19 @@ test('Eight Torino services use one LED grid and keep the narrowest letters legi
     count = 0;
     destination(ctx, i);
     assert.equal(count, 164 * 26);
+    for (const isNumber of [true, false]) {
+      const rows = [...lit]
+        .map((cell) => cell.split(',').map(Number))
+        .filter(([x]) => x < 40 === isNumber)
+        .map(([, y]) => y);
+      assert.equal(Math.min(...rows), 6);
+      assert.equal(Math.max(...rows), 19);
+    }
     boards.add([...lit].join('|'));
     // The centre stroke of I disappeared when 142 used four-column glyphs.
     if (number === '142' && name.startsWith('PZA')) {
-      const width = (164 - 56 - 4) / name.length;
-      const x = Math.round(58 + name.indexOf('I') * width) + 2;
+      const width = (164 - 44 - 4) / name.length;
+      const x = Math.round(46 + name.indexOf('I') * width) + 2;
       for (let y = 6; y < 20; y++) assert.ok(lit.has(x + ',' + y));
     }
   }
