@@ -17,12 +17,15 @@ export class AtmosphericSky extends CityMaterial {
     return {
       ubo: [
         { name: 'solarAxis', size: 4, type: 'vec4' },
+        { name: 'coastHorizon', size: 4, type: 'vec4' },
         { name: 'skyState', size: 4, type: 'vec4' },
       ],
     };
   }
   bindForSubMesh(buffer) {
     const { axis, day, dusk, elevation } = this.sun;
+    if (this.horizon) buffer.updateFloat4('coastHorizon', ...this.horizon, 1);
+    else buffer.updateFloat4('coastHorizon', 0, 0, 0, 0);
     buffer.updateFloat4('solarAxis', ...axis, elevation);
     buffer.updateFloat4('skyState', day, dusk, +this.storm, this.sun.oblique);
   }
@@ -94,6 +97,11 @@ export class AtmosphericSky extends CityMaterial {
         let shadeCloud: f32 = day*cloudCover*field.g*(1.-overcast);
         surfaceAlbedo*=vec3f(1.)-shadeCloud*vec3f(.24,.18,.11);
         surfaceAlbedo+=airGlow*opticalPath*sunSide*(.18+.82*lowSun)+sunlight*.46*edgeLight;
+        // Match distant masonry and the sky on the horizon, leaving the
+        // solar disc and cloud lighting above the humid layer.
+        let coast: vec4f = uniforms.coastHorizon;
+        let layer: f32 = coast.a*(1.-smoothstep(.0,.135,altitude));
+        surfaceAlbedo=mix(surfaceAlbedo,coast.rgb+sunlight*(disc+haze*.55),layer);
         `
             : ''
         }
