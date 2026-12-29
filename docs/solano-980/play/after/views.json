@@ -1,0 +1,44 @@
+{
+  "play": {
+    "pose": [
+      -54.9,
+      146.9,
+      18.3,
+      -68.46,
+      139.44,
+      22.0
+    ],
+    "width": 1920,
+    "height": 1080,
+    "webgpu": true,
+    "front980": {
+      "sites": 1,
+      "materials": 1,
+      "residentTriangles": 2842,
+      "tiers": [
+        1,
+        0,
+        0
+      ],
+      "triangles": 1584,
+      "batches": 1
+    },
+    "solanoRequests": [
+      "apartments/front-plaster-0.glb",
+      "apartments/front-plaster-1.glb",
+      "apartments/front-plaster-2.glb",
+      "apartments/normal.png",
+      "apartments/paint.png",
+      "apartments/surface.png"
+    ],
+    "network": {
+      "sectors": 57,
+      "downloads": 24,
+      "released": 1,
+      "errors": 0,
+      "loaded": 23,
+      "pending": 0
+    },
+    "textures": 152
+  }
+}
