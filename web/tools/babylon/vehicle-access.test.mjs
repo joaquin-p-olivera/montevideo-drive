@@ -112,7 +112,8 @@ test('C-Elysée keeps the F08 skeleton in the sprung cabin and hands control bac
   assert.ok(Vector3.Distance(loc('Head'), head) < 0.001);
   step(60, walk);
   assert.ok(drive.state().x > parked);
-  assert.ok(Vector3.Distance(loc('Head'), head) < 0.001);
+  const loaded = head.x - loc('Head').x;
+  assert.ok(loaded > 0.005 && loaded < 0.04, 'head settles back under acceleration');
   assert.ok(!open());
   assert.ok(player.mesh.isEnabled());
   assert.equal(scene.skeletons.length, 1);
@@ -139,4 +140,76 @@ test('blocked doors, passenger exit, reset mid-swing and restoring on foot', asy
   step(duration + 1);
   assert.equal(game.state().mode, 'drive');
   assert.equal(player.mesh.parent, hero.shell);
+});
+
+test('both wrists track the inclined rim through lock, countersteer, braking and parking', async (t) => {
+  const { hero, drive, game, joint, step, scene } = await setup(t);
+  const wheel = hero.steering;
+  assert.equal(wheel.parent, hero.shell);
+  assert.equal(wheel.material, scene.getMeshByName('C-Elysée Cabin').material);
+  assert.equal(wheel.getTotalIndices(), 156 * 3);
+  const local = (n, parent = hero.shell) =>
+    Vector3.TransformCoordinates(joint(n), parent.computeWorldMatrix(true).clone().invert());
+  const left = local('L Hand', wheel),
+    right = local('R Hand', wheel);
+  const head = local('Head'),
+    foot = local('L Foot'),
+    brow = local('LInnerEyebrow');
+  let error = 0;
+  function track(n, ...buttons) {
+    const keys = new Set(buttons);
+    for (let i = 0; i < n; i++) {
+      step(1, keys);
+      error = Math.max(
+        error,
+        Vector3.Distance(local('L Hand', wheel), left),
+        Vector3.Distance(local('R Hand', wheel), right)
+      );
+      assert.ok(Vector3.Distance(local('L Foot'), foot) < 0.001);
+      assert.ok(
+        Vector3.Distance(local('LInnerEyebrow'), local('Head')) < Vector3.Distance(brow, head) + 0.01
+      );
+    }
+  }
+  track(50, 'KeyW', 'KeyA');
+  assert.ok(local('L Hand').y < left.y - 0.1);
+  assert.ok(local('R Hand').y > right.y + 0.05);
+  assert.ok(local('Head').z > head.z);
+  track(52, 'KeyW', 'KeyD');
+  assert.ok(local('L Hand').y > left.y + 0.05);
+  assert.ok(local('R Hand').y < right.y - 0.1);
+  track(14, 'Space', 'KeyD');
+  assert.ok(local('Head').x > head.x + 0.012);
+  track(90, 'Space', 'KeyD');
+  assert.ok(error < 0.003, 'maximum grip error ' + error);
+  assert.ok(Math.abs(drive.state().speed) < 0.1);
+  const hand = local('L Hand');
+  assert.ok(game.toggle('KeyF'));
+  assert.ok(Vector3.Distance(local('L Hand'), hand) < 0.001);
+  step(duration);
+  assert.ok(game.toggle('KeyF'));
+  step(duration);
+  assert.ok(Vector3.Distance(local('L Hand'), hand) < 0.001);
+  game.reset();
+  assert.ok(Vector3.Distance(local('L Hand'), left) < 0.001);
+});
+
+test('a collision from the vehicle solver loads the upper back then settles', async (t) => {
+  const { drive, hero, joint, step, obstacles } = await setup(t);
+  const local = (n) =>
+    Vector3.TransformCoordinates(joint(n), hero.shell.computeWorldMatrix(true).clone().invert());
+  const head = local('Head'),
+    ankle = local('R Foot');
+  obstacles.push(vehicleBody(-102, 188, 0));
+  const keys = new Set(['KeyW']);
+  for (let i = 0; i < 240 && !drive.state().collided; i++) step(1, keys);
+  assert.ok(drive.state().collided);
+  let peak = 0;
+  for (let i = 0; i < 120; i++) {
+    step(1, new Set(['Space']));
+    peak = Math.max(peak, local('Head').x - head.x);
+    assert.ok(Vector3.Distance(ankle, local('R Foot')) < 0.001);
+  }
+  assert.ok(peak > 0.015 && peak < 0.07, 'head excursion in metres ' + peak);
+  assert.ok(Vector3.Distance(head, local('Head')) < 0.004);
 });

@@ -301,6 +301,7 @@ export function createExplore({ scene, drive, ground, city, props, canvas, shado
     }
     if (mode === 'drive') {
       drive.step(dt, keys);
+      access?.drive(dt, drive.state(), drive.lights.signal);
       if (blending) {
         setCamera();
         foot.camera.blendCar(camera, car, dt);

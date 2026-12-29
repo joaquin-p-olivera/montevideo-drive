@@ -136,3 +136,27 @@ test('two shadow cascades remove four matching WGSL slots without altering other
     assert.match(small, /vPositionFromLight\{X\}_1/);
   }
 });
+
+test('two splits derive shadow depth from position and leave both motion slots free', () => {
+  const original = ShaderStore.IncludesShadersStoreWGSL;
+  const store = { ...original };
+  const changed = { ...store, shadowsVertex: 'unknown layout' };
+  assert.equal(fitCascades(changed), false);
+  assert.equal(changed.lightFragment, original.lightFragment);
+  assert.equal(fitCascades(store), true);
+  const active = (name) =>
+    store[name].replace(/#if SHADOWCSMNUM_CASCADES\{X\}!=2\n[^\n]+\n(?:#else|#endif)/g, '');
+  for (const name of ['lightVxUboDeclaration', 'lightUboDeclaration', 'shadowsVertex', 'lightFragment']) {
+    assert.doesNotMatch(active(name), /vDepthMetric\{X\}_[01]/);
+    assert.match(active(name), /vPositionFromLight\{X\}_1/);
+  }
+  for (const i of [0, 1]) {
+    for (const sign of ['', '-']) {
+      assert.ok(
+        active('lightFragment').includes(
+          `vDepthMetric{X}[${i}]=(${sign}vPositionFromLight{X}[${i}].z+light{X}.depthValues.x)/light{X}.depthValues.y;`
+        )
+      );
+    }
+  }
+});

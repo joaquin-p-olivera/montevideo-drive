@@ -54,3 +54,31 @@ test('failed Play scans are reported when actually used', async () => {
   }));
   await assert.rejects(read('concrete_tiles_diff_1k.jpg'), /missing photo/);
 });
+
+test('detailed Play preloads only the selected asphalt and pavement resolutions', async () => {
+  for (const peak of [false, true]) {
+    const created = [];
+    const read = playScans(
+      [{ kind: 'road' }, { kind: 'mark' }, { kind: 'sidewalk' }],
+      (name) => {
+        created.push(name);
+        return { name, decode() {} };
+      },
+      true,
+      true,
+      peak
+    );
+    const prefix = peak ? 'peak/' : 'film/';
+    const size = peak ? '4k.jpg' : '2k.jpg';
+    for (const name of [
+      prefix + 'asphalt_02_diff_' + size,
+      prefix + 'asphalt_02_nor_gl_' + size,
+      'film/concrete_pavement_diff_2k.jpg',
+    ]) {
+      assert.equal(created.filter((file) => file === name).length, 1);
+      assert.equal((await read(name)).name, name);
+    }
+    assert.equal(created.length, 7);
+    assert.ok(!created.includes('asphalt_02_diff_1k.jpg'));
+  }
+});

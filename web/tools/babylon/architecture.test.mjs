@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { frontageRange } from '../../src/babylon/architecture.js';
+import { floorTransforms, frontageRange } from '../../src/babylon/architecture.js';
 import { furnishedLobby } from '../../src/babylon/rivera-probes.js';
 import { glslChunk } from '../../src/babylon/city-material.js';
 import { roomDepth, retailRoom } from '../../src/babylon/retail-room.js';
@@ -10,7 +10,9 @@ const load = (file) => readFileSync(new URL('../../public/models/buceo/rivera/' 
 const pack = load('frontages.glb');
 const gltf = JSON.parse(pack.subarray(20, 20 + pack.readUInt32LE(12)));
 
-test('both Blender elevations carry metric UVs, a second bake channel and surface color', () => {
+const towers = ['diamantis725', 'diamantis606', 'diamantis568'];
+
+test('all Blender elevations carry metric UVs, a second bake channel and surface color', () => {
   assert.equal(pack.toString('ascii', 0, 4), 'glTF');
   assert.equal(pack.readUInt32LE(8), pack.length);
   const png = load('frontages-light.png');
@@ -18,7 +20,8 @@ test('both Blender elevations carry metric UVs, a second bake channel and surfac
   assert.equal(gltf.images, undefined);
   let triangles = 0;
   const tiers = new Set();
-  for (const mesh of gltf.meshes) {
+  for (const node of gltf.nodes) {
+    const mesh = gltf.meshes[node.mesh];
     const [site, tier] = mesh.name.split('-');
     tiers.add(site + '-' + tier);
     for (const primitive of mesh.primitives) {
@@ -36,19 +39,93 @@ test('both Blender elevations carry metric UVs, a second bake channel and surfac
           const v = pack.readFloatLE(offset + i * (view.byteStride ?? 8) + k * 4);
           assert.ok(v > 0 && v < 1);
         }
-      triangles += (gltf.accessors[primitive.indices].count / 3) * (site === 'diamantis' ? 4 : 1);
+      triangles += (gltf.accessors[primitive.indices].count / 3) * (node.extras?.floors ?? 1);
     }
   }
-  assert.deepEqual(tiers, new Set(['diamantis-shell', 'diamantis-fine', 'mural-shell', 'mural-fine']));
-  assert.ok(triangles > 10000 && triangles < 22000);
+  const expected = new Set(['mural-shell', 'mural-fine']);
+  for (const tower of towers)
+    for (const part of ['0-shell', '0-fine', '1-shell', '2-shell', 'cap-shell'])
+      expected.add(tower + '_' + part);
+  assert.deepEqual(tiers, expected);
+  assert.ok(triangles > 0 && triangles < 120000);
+  assert.ok(pack.length < 1700000);
 });
 
-test('detail drops before the envelope and both tiers resist boundary oscillation', () => {
-  assert.equal(frontageRange('diamantis', true, false, -96, 179), true);
-  assert.equal(frontageRange('diamantis', true, false, -96, 174), false);
-  assert.equal(frontageRange('diamantis', true, true, -96, 174), true);
-  assert.equal(frontageRange('diamantis', false, false, -96, 125), true);
-  assert.equal(frontageRange('diamantis', false, true, -96, 92), false);
+function values(index) {
+  const accessor = gltf.accessors[index];
+  const view = gltf.bufferViews[accessor.bufferView];
+  const offset = 28 + pack.readUInt32LE(12) + (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+  const scalar = accessor.type === 'SCALAR';
+  const stride = view.byteStride ?? (scalar ? 2 : 12);
+  assert.equal(accessor.componentType, scalar ? 5123 : 5126);
+  return Array.from({ length: accessor.count }, (_, i) => {
+    const pos = offset + i * stride;
+    return scalar ? pack.readUInt16LE(pos) : [0, 4, 8].map((k) => pack.readFloatLE(pos + k));
+  });
+}
+
+test('glass guards form one closed perimeter per setback from podium to roof on every tower', () => {
+  for (const [index, tower] of towers.entries()) {
+    let floor = 20.3 - 15;
+    for (const tier of [0, 1, 2]) {
+      const section = tower + '_' + tier;
+      const nodes = gltf.nodes.filter((n) => n.name.startsWith(section + '-'));
+      const rail = nodes.find((n) => n.name.endsWith('-rail'));
+      for (const node of nodes) assert.deepEqual(node.extras, rail.extras);
+      const { start, pitch, floors } = rail.extras;
+      assert.equal(floors, tier === 0 ? 17 : 2);
+      const matrices = floorTransforms(rail.extras);
+      for (let i = 0; i < floors; i++) {
+        const base = matrices[16 * i + 5] * start + matrices[16 * i + 13];
+        assert.ok(Math.abs(base - floor) < 1e-4);
+        floor += pitch;
+      }
+      const primitive = gltf.meshes[rail.mesh].primitives[0];
+      const points = values(primitive.attributes.POSITION);
+      const indices = values(primitive.indices);
+      const links = new Map();
+      let length = 0;
+      for (let i = 0; i < indices.length; i += 3) {
+        const top = indices
+          .slice(i, i + 3)
+          .map((k) => points[k])
+          .filter((p) => p[1] > start + 1);
+        if (top.length !== 2) continue;
+        const [a, b] = top;
+        length += Math.hypot(a[0] - b[0], a[2] - b[2]);
+        for (const [from, to] of [
+          [a, b],
+          [b, a],
+        ]) {
+          const key = (p) => [p[0].toFixed(3), p[2].toFixed(3)].join(',');
+          const vertex = key(from);
+          if (!links.has(vertex)) links.set(vertex, new Set());
+          links.get(vertex).add(key(to));
+        }
+      }
+      assert.ok(length > 85 && length < 155, section);
+      const pending = [links.keys().next().value];
+      while (pending.length) {
+        const key = pending.pop();
+        if (!links.has(key)) continue;
+        const edges = links.get(key);
+        assert.equal(edges.size, 2, section + ' at ' + key);
+        pending.push(...edges);
+        links.delete(key);
+      }
+      assert.equal(links.size, 0);
+    }
+    assert.ok(Math.abs(floor + 15 - [82.4, 82.2, 80][index]) < 0.01);
+  }
+});
+
+test('detail drops before each independent envelope and both tiers resist boundary oscillation', () => {
+  assert.equal(frontageRange('diamantis725', true, false, -98, 175), true);
+  assert.equal(frontageRange('diamantis725', true, false, -98, 170), false);
+  assert.equal(frontageRange('diamantis725', true, true, -98, 170), true);
+  for (const tower of towers) assert.equal(frontageRange(tower, false, false, -99, 190), true);
+  assert.equal(frontageRange('diamantis568', false, false, -29, 130), true);
+  assert.equal(frontageRange('diamantis568', false, true, -29, 115), false);
   assert.equal(frontageRange('mural', false, false, -117, 85), false);
   assert.equal(frontageRange('mural', false, true, -117, 85), true);
 });

@@ -68,7 +68,7 @@ export function indirect(scene, pilot, materials) {
   const { ground, props, crowns, city } = pilot;
   const { nx, ny } = ground;
   const wide = pilot.volume && pilot.film?.bounce;
-  const courtyard = wide && pilot.showcase;
+  const courtyard = wide && pilot.riveraDetail;
   const bounce = irradianceField(ground, crowns, city, wide, courtyard);
   const secondary = wide && !pilot.singleBounce ? interreflection(ground) : null;
   const spread = pilot.film?.bounce ? spreadLight(ground) : null;

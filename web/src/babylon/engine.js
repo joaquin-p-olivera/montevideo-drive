@@ -149,7 +149,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     engine.isWebGPU &&
     CascadedShadowGenerator.IsSupported &&
     fitCascades();
-  const softSun = cascades && pilot.showcase && !settings.fixedPenumbra;
+  const softSun = cascades && pilot.riveraDetail && !settings.fixedPenumbra;
   if (cascades) pilot.shadowResolution = Math.min(softSun ? 2048 : 1536, pilot.shadowResolution);
   const shadow = cascades
     ? new CascadedShadowGenerator(pilot.shadowResolution, light, false, camera)
@@ -210,16 +210,18 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const roads = [],
     tiles = [],
     materials = new Map();
+  const peakScans = pilot?.riveraDetail && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans;
   const scans =
-    prepareGame && integral && !pilot.film?.materials
-      ? playScans(groups, undefined, pilot.riveraBlock || pilot.solano)
+    prepareGame && integral
+      ? playScans(groups, undefined, pilot.riveraBlock || pilot.solano, pilot.film?.materials, peakScans)
       : undefined;
   const times = pilot?.loadTimes;
   const actorsStart = times && performance.now();
   if (pilot) {
-    if (pilot.showcase && settings.loadCivilian) {
+    if (pilot.riveraDetail && (settings.loadCivilian || settings.urban)) {
       pilot.riveraModels = await installRivera(scene, pilot).catch((error) => {
         console.warn('Rivera models unavailable, keeping the district trees', error);
+        if (pilot.blockSites) pilot.blockSites = pilot.blockSites.filter((site) => site.family !== 'trees');
         return null;
       });
     }
@@ -230,7 +232,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       engine.getCaps().texelFetch
     );
     pilot.rig = pilot.createRig(scene, pilot, texture);
-    if (pilot.volume)
+    if (settings.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
         console.warn('Buceo skins unavailable, retaining articulated actors', error);
         return null;
@@ -377,7 +379,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           mat.roughness = Math.max(mat.roughness, 0.61);
           mat.specularIntensity = 0.44;
         } else cornerFinish(mat, texture);
-      } else if (pilot.showcase && pilot.film?.materials) cornerFinish(mat, texture);
+      } else if (pilot.riveraDetail && pilot.film?.materials) cornerFinish(mat, texture);
       if (pilot.volume && g.kind === 'residential-pane')
         mat.emissiveTexture = texture(residenceSheet(true, true));
       await finishGround(
@@ -388,7 +390,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         pilot.districtStudy || pilot.solano,
         pilot.film?.materials,
         pilot.film?.glass,
-        pilot.showcase && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans,
+        peakScans,
         scans
       );
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
@@ -428,7 +430,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     mesh.receiveShadows = true;
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
-  if (pilot?.showcase && settings.architecture && settings.loadCivilian) {
+  if (pilot?.riveraDetail && pilot.deepFronts && (settings.loadCivilian || settings.urban)) {
     pilot.architecture = await installArchitecture(scene, shadow, materials).catch((error) => {
       console.warn('Keeping the original Rivera elevations', error);
       return null;
@@ -473,8 +475,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
   const paneStats = integral ? shopMirror(scene, pilot, materials.get('shop-glass'), () => planar) : null;
   // Babylon requires TAA to precede every other camera pass. Evaluate
-  // this separately from the always-available spatial AA toggle. Avoid
-  // motion-vector varyings on the two-cascade WebGPU path.
+  // this separately from the always-available spatial AA toggle. The
+  // cascade budget leaves two slots for motion vectors in Play.
   if (pilot?.trackStatic) {
     PostProcess.RegisterShaderCodeProcessing('TAA', {
       processCodeAfterIncludes: settings.detailMotion
@@ -717,7 +719,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             localLightUpdates: local.updates,
             mirrorMeshes: wet && planar ? { ...pilot.mirrorStats } : null,
             bounceMs: pilot.bounceMs,
-            ...(pilot.showcase
+            ...(pilot.riveraDetail
               ? {
                   ...(pilot.store ? { storefront: pilot.store.stats() } : {}),
                   ...(pilot.fitted ? { fitted: pilot.fitted.stats() } : {}),

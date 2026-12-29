@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { channel } from '../../src/babylon/surface-data.js';
-import { installBodies, decodeCycle } from '../../src/babylon/district-cast.js';
+import { districtCast, installBodies, decodeCycle } from '../../src/babylon/district-cast.js';
 function load(name) {
   return Uint8Array.from(
     gunzipSync(readFileSync(new URL('../../public/models/buceo/' + name + '.gz', import.meta.url)))
@@ -44,4 +44,20 @@ test('Baked skin has a complete finite motion cycle and all five outfit channels
     assert.ok(Math.max(...f.positions) > 1.57 && Math.max(...f.positions) < 1.85);
   }
   assert.notDeepEqual(c.frames[0].positions, c.frames[9].positions);
+});
+
+test('Play loads both district bodies and keeps the urban crowd without a second walk cycle', async () => {
+  const urban = { replaced: new Set() };
+  const plate = { attributes: { position: channel(new Float32Array([-2, 0.4, 0]), 3) } };
+  const fleet = { sedan: { plate }, van: { plate, running: {} } };
+  const requests = [];
+  const cast = await districtCast(null, fleet, null, urban, (path, packed) => {
+    requests.push([path, packed]);
+    return load('district.glb');
+  });
+  assert.deepEqual(requests, [['./models/buceo/district.glb.gz', true]]);
+  assert.equal(cast, urban);
+  assert.equal(fleet.sedan.districtLod, true);
+  assert.equal(fleet.van.running.chassis, fleet.van.body);
+  assert.ok(fleet.van.body);
 });

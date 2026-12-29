@@ -130,11 +130,18 @@ export async function installHero(scene, pilot, shadow) {
   delete pilot.heroBody;
   if (vehicle === 'taxi') {
     const root = scene.getTransformNodeByName('Player');
-    const { triangles, front, rear, doors } = elyseeParts(scene, root, shadow, bytes, !!pilot.urban);
+    const { triangles, front, rear, doors, steering } = elyseeParts(
+      scene,
+      root,
+      shadow,
+      bytes,
+      !!pilot.urban
+    );
     const hero = mount(pilot, root, triangles, front, rear);
     if (doors) {
       for (const door of doors) door.parent = hero.shell;
       hero.doors = doors;
+      hero.steering = steering;
     }
     return hero;
   }
@@ -182,7 +189,7 @@ export function assembleHero(model, scene, pilot, shadow) {
       mesh.material.roughness = 0.22;
       mesh.material.metallic = 0.64;
     }
-    if (pilot.showcase && name === 'paint') {
+    if (pilot.riveraDetail && name === 'paint') {
       // A pigmented base under a smoother dielectric coat. The sill picks
       // up road dust in local model space and follows the suspension.
       mesh.material.albedoColor = Color3.FromHexString('#973934').toLinearSpace();

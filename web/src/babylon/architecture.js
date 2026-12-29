@@ -1,10 +1,11 @@
+import '@babylonjs/loaders/glTF/2.0/Extensions/ExtrasAsMetadata.js';
 import { LoadAssetContainerAsync, Matrix, PBRMaterial, Texture, VertexBuffer } from '@babylonjs/core';
 
 const base = './models/buceo/rivera/';
-const storeys = 4;
-const pitch = 2.9;
 const sites = {
-  diamantis: [-96, 229],
+  diamantis725: [-98, 246],
+  diamantis606: [-64, 265],
+  diamantis568: [-29, 283],
   mural: [-117, 171],
 };
 
@@ -12,7 +13,8 @@ const sites = {
 // survey walls remain behind both overlays, including when a GLB fails.
 export function frontageRange(site, fine, active, x, y) {
   const [a, b] = sites[site];
-  const radius = fine ? 52 : site === 'diamantis' ? 122 : 85;
+  // Select each 40 m tower independently, including its far return.
+  const radius = site === 'mural' ? (fine ? 52 : 85) : fine ? 72 : 154;
   return Math.hypot(x - a, y - b) < radius + (active ? 9 : 0);
 }
 
@@ -52,7 +54,8 @@ function finishes(scene, district) {
     mat.albedoColor.set(1, 1, 1);
     mat.metallic = 0;
     mat.roughness = 0.84;
-    mat.backFaceCulling = kind !== 'glass' && kind !== 'rail';
+    const balcony = kind === 'towerGlass' || kind === 'rail';
+    mat.backFaceCulling = kind !== 'glass' && !balcony;
     if (scans[kind]) {
       const scan = scans[kind];
       const existing = shared.get(mat.name);
@@ -73,11 +76,19 @@ function finishes(scene, district) {
       if (kind === 'stucco') mat.albedoColor.set(3.2, 4.8, 9.3);
       if (kind === 'brick') mat.albedoColor.set(3.4, 3.6, 3.8);
       if (kind === 'stone') mat.albedoColor.set(1.95, 1.85, 1.68);
-    } else if (kind === 'glass' || kind === 'rail') {
+    } else if (kind === 'glass' || balcony) {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      mat.alpha = kind === 'glass' ? 0.32 : 0.48;
-      mat.roughness = 0.108;
-      mat.metallic = 0.19;
+      mat.alpha = kind === 'rail' ? 0.48 : 0.32;
+      mat.roughness = balcony ? 0.39 : 0.108;
+      mat.metallic = balcony ? 0 : 0.19;
+      if (balcony) {
+        // Both glass layers reflect the sun over the metal frames. Weight
+        // each highlight by opacity so the frames still read at grazing angles.
+        mat.useRadianceOverAlpha = false;
+        mat.useSpecularOverAlpha = false;
+        mat.metallicF0Factor = 0.16;
+        mat.specularIntensity = 0.02;
+      }
       mat.environmentIntensity = 1.38;
       if (kind === 'rail') {
         mat.albedoTexture = image('./textures/rivera/diamantis-rail.jpg');
@@ -94,18 +105,39 @@ function finishes(scene, district) {
   return { apply, maps, shared };
 }
 
+// The asset contains one complete ring per setback. Scale around its
+// own floor datum to accommodate the three measured penthouse heights.
+export function floorTransforms({ start, floors, pitch } = {}) {
+  if (
+    !Number.isFinite(start) ||
+    !Number.isInteger(floors) ||
+    floors < 1 ||
+    floors > 24 ||
+    !(pitch >= 2 && pitch <= 4)
+  )
+    throw Error('Invalid Diamantis floor schedule');
+  const repeat = new Float32Array(floors * 16);
+  const scale = pitch / 2.9;
+  for (let i = 0; i < floors; i++) {
+    const m = Matrix.Scaling(1, scale, 1);
+    m.setTranslationFromFloats(0, start * (1 - scale) + i * pitch, 0);
+    m.copyToArray(repeat, i * 16);
+  }
+  return repeat;
+}
+
 export async function installArchitecture(scene, shadow, district = new Map()) {
   const start = performance.now();
   const pack = await LoadAssetContainerAsync(base + 'frontages.glb', scene, { pluginExtension: '.glb' });
   const layers = [];
   const { apply, maps, shared } = finishes(scene, district);
   try {
-    const repeat = new Float32Array(storeys * 16);
-    for (let i = 0; i < storeys; i++) Matrix.Translation(0, i * 4 * pitch, 0).copyToArray(repeat, 16 * i);
+    const rings = new Map();
     const materials = new Set();
     for (const mesh of pack.meshes) {
       if (!mesh.getTotalVertices()) continue;
-      const [site, tier] = mesh.name.split('-');
+      const [section, tier] = mesh.name.split('-');
+      const [site, part] = section.split('_');
       if (
         !(site in sites) ||
         !['shell', 'fine'].includes(tier) ||
@@ -113,8 +145,11 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
         !mesh.material
       )
         throw Error('Unregistered architectural layer ' + mesh.name);
-      const repeated = site === 'diamantis';
-      if (repeated) {
+      let copies = 1;
+      if (site !== 'mural' && part !== 'cap') {
+        if (!rings.has(section)) rings.set(section, floorTransforms(mesh.metadata?.gltf?.extras));
+        const repeat = rings.get(section);
+        copies = repeat.length / 16;
         mesh.thinInstanceSetBuffer('matrix', repeat, 16, true);
         mesh.thinInstanceRefreshBoundingInfo();
       }
@@ -134,7 +169,7 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
         site,
         fine: tier === 'fine',
         active: false,
-        triangles: (mesh.getTotalIndices() / 3) * (repeated ? storeys : 1),
+        triangles: (mesh.getTotalIndices() / 3) * copies,
       });
     }
     if (!Object.keys(sites).every((site) => layers.some((l) => l.site === site && !l.fine)))
@@ -165,6 +200,7 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
           setupMs,
           reusedFinishes: shared.size,
           layers: active.length,
+          towers: [...new Set(active.filter((l) => l.site !== 'mural').map((l) => l.site))],
           triangles: active.reduce((n, l) => n + l.triangles, 0),
           texturePixels: [...maps.values()].reduce(
             (sum, m) => sum + m.getSize().width * m.getSize().height,
