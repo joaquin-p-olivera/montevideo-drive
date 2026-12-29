@@ -205,7 +205,19 @@ export function updateReactions(people, eye, time, braking) {
         p.direction = 0.96 * Math.sin((time - p.stoppedAt) * 2);
       }
     }
+    const body = people.space?.get(walker);
+    // Keep the existing head turn rate limit. A nearby vehicle or a fall
+    // has priority over following the player after a brush.
+    p.encounter = null;
+    if (body && !p.hit && p.priority < 4 && (body.brush || body.watch)) {
+      p.encounter = body;
+      p.direction = body.follow;
+      p.priority = 3;
+      p.source = 'onFoot';
+      p.kind = body.strength > 2.6 ? 'bump' : body.watch ? 'brush' : 'yield';
+    }
     respond(p, time, p.id);
+    if (p.encounter) p.startle = Math.max(p.startle, body.shock * 0.87);
   }
 
   group.time = time;

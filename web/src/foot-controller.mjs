@@ -16,6 +16,7 @@ export class Walker {
   }
 
   place(x, y, z, heading = 0) {
+    this.contacts = null;
     this.physics.reset();
     const floor = this.physics.floorAt?.(x, y) ?? z ?? 0;
     Object.assign(this.pos, { x, y, z: z ?? floor });
@@ -60,7 +61,14 @@ export class Walker {
       this.vx += dx * blend;
       this.vy += dy * blend;
       const { x, y } = this.pos;
-      const state = this.physics.step(this.pos, this.vx, this.vy, this.jumpPending, STEP);
+      const slide = this.contacts?.slide(this.pos, this.vx, this.vy, STEP);
+      const state = this.physics.step(
+        this.pos,
+        slide?.x ?? this.vx,
+        slide?.y ?? this.vy,
+        this.jumpPending,
+        STEP
+      );
       this.jumpPending = false;
       this.grounded = state.grounded;
       this.verticalSpeed = state.verticalSpeed;
