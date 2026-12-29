@@ -107,6 +107,7 @@ export function strideController(actor) {
       dt < 0 ||
       dt > 0.32 ||
       Math.abs(distance - previousDistance) > 0.95;
+    const player = p.playerPose;
     const urban = p.walkSpeed !== undefined;
     const pivot = p.pivot ? 1 - p.pivot / pivotSeconds : 0;
     const transfer = Math.sin(2 * Math.PI * pivot);
@@ -138,7 +139,7 @@ export function strideController(actor) {
         runOffset +=
           (distance - previousDistance) * (actor.runRatio - cadence) * (previousRun + ease(run)) * 0.5;
       }
-      if (p.pivot || p.social || p.escape || reaction?.priority) heading = direction;
+      if (player || p.pivot || p.social || p.escape || reaction?.priority) heading = direction;
       else heading += clamp(wrap(direction - heading) * (1 - Math.exp(-dt * 10)), dt * 5);
       if (Math.abs(wrap(direction - previousYaw)) > 0.42) for (const leg of legs) leg.pin = null;
     }
@@ -158,7 +159,7 @@ export function strideController(actor) {
       attention = 0;
       return;
     }
-    const weight = 1 - frame.run;
+    let weight = 1 - frame.run;
     const cycle = frame.phase * Math.PI * 2;
     const swing = Math.sin(cycle) * (actor.motionKey === 'resident' ? -1 : 1);
     const walking = weight * (1 - frame.standing);
@@ -186,6 +187,15 @@ export function strideController(actor) {
       twist(side + ' Clavicle', yaw, 0.063 * walking * arms * s * swing);
       twist(side + ' Forearm', pitch, -0.075 * walking * arms * (1 + s * swing));
     }
+    if (player) {
+      twist('Spine1', pitch, player.lean * 0.64);
+      twist('Spine2', pitch, player.lean * 0.36);
+      twist('Head', pitch, -player.lean * 0.56);
+      twist('Spine1', up, player.bank);
+      twist('Head', up, -player.bank * 0.55);
+      // Keep both feet on their supports through compression after a jump.
+      weight = Math.min(1, weight + player.lower * 14);
+    }
     if (weight < 0.005 || !sample) return;
     const scale = mesh.scaling.y;
     const forward = new V(Math.cos(heading), 0, -Math.sin(heading));
@@ -196,7 +206,7 @@ export function strideController(actor) {
       return Number.isFinite(h) && Math.abs(h - floor) < 0.225 ? h : floor;
     }
     const sway = walking * shift * Math.cos(cycle) * (actor.motionKey === 'resident' ? -1 : 1);
-    const offset = right.scale(sway + 0.034 * transfer * scale);
+    const offset = right.scale(sway + 0.034 * transfer * scale + (player?.shift ?? 0));
     let lower = 0;
     for (const leg of legs) {
       const a = pos(leg.ankle),
@@ -205,7 +215,8 @@ export function strideController(actor) {
       const lift = Math.max(0, b.y - floor - leg.sole * scale);
       // Two alternating steps during a half turn. The unloaded foot
       // releases its world anchor before weight moves to the other side.
-      const step = pivot ? Math.max(0, (leg === legs[0] ? -1 : 1) * transfer * p.dir) : 0;
+      const liftSide = player ? player.step : pivot ? transfer * p.dir : 0;
+      const step = Math.max(0, (leg === legs[0] ? -1 : 1) * liftSide);
       const contact = (1 - ease((lift - 0.004) / 0.033)) * (1 - step);
       if (contact < 0.22 || run > 0.18 || Math.abs(turn) > 0.25) leg.pin = null;
       else if (!leg.pin && contact > 0.84) leg.pin = b.clone();
@@ -250,7 +261,7 @@ export function strideController(actor) {
       const reach = V.Distance(hip.subtract(offset), pos(leg.knee)) + V.Distance(pos(leg.knee), a);
       lower = Math.max(lower, V.Distance(hip, ankle) - reach);
     }
-    offset.y = -Math.min(0.12, Math.max(lower + 0.004, floor - bodyY)) * weight;
+    offset.y = -Math.min(0.12, Math.max(lower + 0.004, floor - bodyY) + (player?.lower ?? 0)) * weight;
     pelvis.position.addInPlace(
       V.TransformNormal(offset, pelvis.parent.computeWorldMatrix(true).clone().invert())
     );
