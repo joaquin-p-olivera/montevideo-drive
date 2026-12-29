@@ -149,7 +149,7 @@ export class Drone {
 export class DrivingState {
   constructor(ground, vehicle, axles, model = vehicle) {
     this.profile = carProfile(model);
-    this.yawRate = this.wheelAngle = 0;
+    this.yawRate = this.wheelAngle = this.slide = this.pressure = 0;
     this.ground = ground;
     this.vehicle = vehicle;
     this.axles = axles;
@@ -179,7 +179,7 @@ export class DrivingState {
     this.pos.set(x, y);
     this.heading = heading;
     this.drive?.reset();
-    this.yawRate = this.wheelAngle = 0;
+    this.yawRate = this.wheelAngle = this.slide = this.pressure = 0;
     this.steer = 0;
     this.v = 0;
     this.camInit = false;
@@ -200,6 +200,8 @@ export class DrivingState {
       v: this.v,
       steer: this.steer,
       yawRate: this.yawRate,
+      slide: this.slide,
+      pressure: this.pressure,
       pitch: this.pitch,
       throttle: input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']),
       steerIn: input.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']),
@@ -213,6 +215,8 @@ export class DrivingState {
     this.steer = next.steer;
     this.wheelAngle = next.wheelAngle;
     this.yawRate = next.yawRate ?? 0;
+    this.slide = next.slide ?? 0;
+    this.pressure = next.pressure ?? 0;
     const prevHeading = this.heading;
     const move = resolveCarMove(
       this.ground,
@@ -230,7 +234,7 @@ export class DrivingState {
     this.heading = move.heading;
     this.v = move.speed;
     if (move.collided) {
-      this.yawRate = 0;
+      this.yawRate = this.slide = this.pressure = 0;
       this.drive?.reset();
     }
 

@@ -2,21 +2,39 @@ import { steering } from './vehicle-controls.mjs';
 
 // Gameplay calibration. Speeds are m/s, longitudinal and lateral limits m/s².
 // Keep the driving profile independent of the mesh and collision footprint.
-const gt = { limit: 150 / 3.6, pull: 5.55, brake: 9.1, grip: 9.6, steerRate: 6.3, yawTime: 0.085 };
-const taxi = { limit: 130 / 3.6, pull: 3.85, brake: 8.05, grip: 8.2, steerRate: 5.1, yawTime: 0.13 };
-const standard = { ...taxi, limit: 125 / 3.6, pull: 4.3 };
+const gt = {
+  limit: 150 / 3.6,
+  pull: 5.55,
+  brake: 9.1,
+  grip: 9.6,
+  steerRate: 6.3,
+  yawTime: 0.085,
+  rearDrive: true,
+  breakaway: 1.28,
+};
+const taxi = {
+  limit: 130 / 3.6,
+  pull: 3.85,
+  brake: 8.05,
+  grip: 8.2,
+  steerRate: 5.1,
+  yawTime: 0.13,
+  rearDrive: false,
+  breakaway: 0.91,
+};
+const standard = { ...taxi, breakaway: 0, limit: 125 / 3.6, pull: 4.3 };
 
 export function carProfile(model) {
   return model === 'gt' ? gt : model === 'taxi' ? taxi : standard;
 }
 
-export function nextCarSpeed(speed, dt, throttle, brake, profile = standard, grade = 0) {
+export function nextCarSpeed(speed, dt, throttle, brake, profile = standard, grade = 0, traction = 1) {
   const v = Math.abs(speed);
   const direction = Math.sign(speed);
   // The service brake overrides the accelerator. Opposite input stops before
   // engaging the other direction, even on a long frame.
   if (brake || speed * throttle < 0) {
-    const decel = profile.brake * (brake ? 1 : 0.79) + direction * grade * 9.81;
+    const decel = profile.brake * traction * (brake ? 1 : 0.79) + direction * grade * 9.81;
     return direction * Math.max(0, v - dt * Math.max(1, decel)) || 0;
   }
   const drag = 0.18 + 0.00072 * v * v;
@@ -29,7 +47,8 @@ export function nextCarSpeed(speed, dt, throttle, brake, profile = standard, gra
   // Gentle take-up at launch, then torque falls as speed rises.
   const launch = 1 - 0.47 * Math.exp(-v / 2.2);
   const pull = throttle > 0 ? (profile.pull * launch) / (1 + (v / 30) ** 2) : -2.9 * launch;
-  const next = speed + (pull - Math.sign(throttle) * drag - hill) * dt;
+  const thrust = Math.min(1, traction * 1.18) * pull;
+  const next = speed + (thrust - Math.sign(throttle) * drag - hill) * dt;
   return Math.max(-7, Math.min(profile.limit, throttle > 0 ? Math.max(0, next) : Math.min(0, next)));
 }
 
@@ -38,24 +57,70 @@ export function nextCarSpeed(speed, dt, throttle, brake, profile = standard, gra
 export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const { throttle, steerIn, brake, pitch = 0 } = state;
   const grade = Math.max(-0.15, Math.min(0.15, Math.sin(pitch)));
-  const v = nextCarSpeed(state.v, dt, throttle, brake, profile, grade);
+  // X progressively locks only the rear axle. Space keeps priority and
+  // opposite throttle must still stop the vehicle before engaging reverse.
+  const wet = profile.breakaway ? Math.max(0, Math.min(1, state.wet ?? 0)) : 0;
+  const traction = 1 - 0.34 * wet;
+  const pulling = profile.breakaway > 0 && state.handbrake === true && !brake && state.v * throttle >= 0;
+  const pressure = state.pressure ?? 0;
+  const lock = pressure + (Number(pulling) - pressure) * (1 - Math.exp(-dt * (pulling ? 12 : 8)));
+  const force = pulling ? 0 : throttle;
+  let v = nextCarSpeed(state.v, dt, force, brake, profile, grade, traction);
+  const slide = state.slide ?? 0;
+  const scrub = Math.abs(Math.sin(slide)) * 4.2;
+  const drag = scrub + (brake ? 0 : lock * 4.8 * traction);
+  v = Math.sign(v) * Math.max(0, Math.abs(v) - drag * dt) || 0;
   const steer = steering(state.steer, steerIn, v, dt, profile.steerRate);
   const speed = Math.abs(v);
   const wheelAngle = (steer * 0.51) / (1 + (speed / 12) ** 2);
   // Bicycle geometry at parking speed. Braking consumes some of the same
   // tyre grip as cornering, and yaw takes time to build and unwind.
   const decel = dt > 0 ? Math.max(0, (Math.abs(state.v) - speed) / dt) : 0;
-  const grip = profile.grip * Math.sqrt(1 - Math.min(0.85, (decel / profile.grip) ** 2));
+  const roadGrip = profile.grip * traction;
+  const grip = roadGrip * Math.sqrt(1 - Math.min(0.85, (decel / roadGrip) ** 2));
   const curvature = Math.tan(wheelAngle) / (2 * half);
   const target = (v * curvature) / Math.hypot(1, (speed * speed * curvature) / grip);
+  // Slip is the angle between the nose and the velocity, positive when
+  // the rear steps out to the right. Saturated tyres break away sooner on
+  // wet pavement. Power unloads the driven axle's cornering capacity.
+  const pace = Math.max(0, Math.min(1, (v - 2) / 8));
+  const demand = (speed * speed * Math.abs(curvature)) / grip;
+  const excess = Math.max(0, Math.min(1, (demand - 1.45) / 1.5));
+  const power = force > 0 && !brake ? 1 : 0;
+  const rear =
+    profile.breakaway * pace * (lock + excess * (0.08 + 0.24 * wet + (profile.rearDrive ? power * 0.38 : 0)));
+  const front = !profile.breakaway || profile.rearDrive ? 0 : power * excess * (0.09 + wet * 0.15);
+  const restoring = Math.sign(slide) * steer < 0;
+  const spin = steer * rear * (1.12 + 0.32 * wet);
   const previous = state.yawRate ?? 0;
-  const yawRate = speed ? previous + (target - previous) * (1 - Math.exp(-dt / profile.yawTime)) : 0;
+  const yawRate = speed
+    ? previous + (target * (1 - front) + spin - previous) * (1 - Math.exp(-dt / profile.yawTime))
+    : 0;
   const yaw = Math.max(-0.23 * speed, Math.min(0.23 * speed, yawRate));
-  const heading = state.heading + yaw * dt;
-  const mid = (state.heading + heading) / 2;
+
+  // Only part of the rotation can be followed by the contact patches.
+  // A countersteer shortens recovery without snapping the travel direction.
+  const recovery = (restoring ? 4.6 : 2.65) * traction * (1 - 0.85 * lock);
+  const release = slide * (1 - Math.exp(-recovery * dt));
+  const free = slide + (yaw - target * (1 - front)) * Math.min(1, rear) * dt - release;
+  const maxSlip = pace * 0.96;
+  const nextSlide = Math.max(-maxSlip, Math.min(maxSlip, free));
+  // Rear grip returning pulls the nose back toward the existing path.
+  // Reserve only the available lateral impulse to bend the path itself.
+  const pathCorrection = Math.min(Math.abs(release), (grip * 0.32 * dt) / Math.max(1, speed));
+  let turn = yaw * dt - release + Math.sign(release) * pathCorrection;
+  // Spinning the driven axle must not give the car extra cornering force.
+  // Constrain the course (heading minus slip), not the rotation of the nose.
+  if (power && excess && profile.breakaway && speed > 0) {
+    const available = (grip * dt) / speed;
+    const course = turn - (nextSlide - slide);
+    turn += Math.min(available, Math.max(-available, course)) - course;
+  }
+  const heading = state.heading + turn;
+  const mid = (state.heading + heading - slide - nextSlide) / 2;
   // Move the midpoint about the rear axle, fading out the offset at speed.
   const lateral = (half * yaw) / (1 + (speed / 9) ** 2);
   const x = state.x + dt * (v * Math.cos(mid) - lateral * Math.sin(mid));
   const y = state.y + dt * (v * Math.sin(mid) + lateral * Math.cos(mid));
-  return { x, y, heading, v, steer, wheelAngle, yawRate };
+  return { x, y, heading, v, steer, wheelAngle, yawRate, slide: nextSlide, pressure: lock };
 }
