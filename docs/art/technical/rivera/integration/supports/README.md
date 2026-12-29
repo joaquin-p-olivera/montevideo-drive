@@ -8,7 +8,7 @@ Las coordenadas son ajustes sobre las mallas de Play. La calle del [CSV](sites.c
 
 ## Capturas de Play
 
-Misma cámara, sol a las 16 h y calidad Ultra. Chromium 156 con WebGPU por software a 1600 × 900. Las imágenes documentan posición y apoyo. No permiten estimar rendimiento en M2.
+Misma cámara, sol a las 16 h y calidad Ultra. Chromium 156 con WebGPU por software a 1600 × 900. Ambas series usan el detalle de Rivera de #515 y las mismas 15 texturas KTX2 de Solano. Las imágenes documentan posición y apoyo. No permiten estimar rendimiento en M2.
 
 | Rambla República de Chile y 9 de Junio | Después |
 | --- | --- |
@@ -65,6 +65,8 @@ En el ensayo aislado con el controlador real, JS y Rapier coincidieron. De 10.86
 
 Se comprobaron los 2.715 centros. Antes eran ocupables 2.644 y con las cajas ninguno. Cuatro ubicaciones ajenas a la calzada carecen de inicios válidos por la máscara de edificios. Son el árbol 1798 y las columnas 153, 331 y 409. [El informe](physics.json) conserva sus coordenadas para DE. No se infirió una reubicación desde esa máscara. Ninguna pertenece a los 178 cambios.
 
+En una consulta a 0,85 m desde cada uno de los 2.715 centros, la mediana y el percentil 95 fueron una caja devuelta y el máximo fue cuatro. Se cuentan candidatos mediante el índice completo, incluidos los objetos de #524 y #528. La cifra no mide tiempos de fotograma.
+
 ## Reproducción
 
 Desde `web/`, con las dependencias instaladas y los datos de Play disponibles, correr los siguientes comandos. Omitir `--write` para cotejar el inventario sin reescribir el JSON y el CSV.
@@ -77,7 +79,7 @@ node tools/babylon/audit-supports.mjs /tmp/physics.json
 node --test tools/babylon/supports.test.mjs tools/babylon/street-obstacles.test.mjs tools/babylon/stop-obstacles.test.mjs
 ```
 
-Desde la raíz, usar Pillow y las fuentes DejaVu para los planos. Para las fotos usar Playwright con Chromium. Compilar la base `cf97e76` para la primera serie y este PR para la segunda, usando el capturador de este PR en ambos casos. El parámetro de prueba permite fijar las cámaras. Las correcciones están activas en Play normal.
+Desde la raíz, usar Pillow y las fuentes DejaVu para los planos. Para las fotos usar Playwright con Chromium. Compilar la base `f71d8bb` para la primera serie y este PR para la segunda, usando el capturador de este PR en ambos casos. El parámetro de prueba permite fijar las cámaras. Las correcciones están activas en Play normal.
 
 ```sh
 python -m art.technical.rivera.integration.support_atlas /tmp/supports.json /tmp

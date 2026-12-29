@@ -139,10 +139,15 @@ def capture(out, mode):
                 f.endswith(".wasm") for f in files
             )
         assert not errors and files, errors
-        assert (
-            sum(f.endswith(".ktx2") for f in files)
-            == (14 if curbs or supports else {"before": 11, "after": 14, "play": 14, "mixed": 15, "png": 0}[mode])
-        )
+        expected = {
+            "before": 11, "after": 14, "play": 14, "mixed": 15, "png": 0,
+            "curb-before": 14, "curb-after": 14,
+            "supports-before": 15, "supports-after": 15,
+        }
+        compressed = sorted(f for f in files if f.endswith(".ktx2"))
+        assert len(compressed) == expected[mode], compressed
+        if supports:
+            assert "trees/bark.ktx2" in compressed
         assert all(f[:-5] + ".png" not in files for f in files if f.endswith(".ktx2"))
         report = {
             "chromium": browser.version,
