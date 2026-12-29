@@ -1,5 +1,7 @@
 # F0-72 · Paradas y refugios de Rivera
 
+> [Integración en Play y capturas comparativas](play/README.md) · F0-110
+
 > [Revisión de materiales F0-89](../finishes/README.md) · Para los GLB actuales incluir también `normal.png`. Las capturas y los pesos de esta ficha corresponden a la entrega original.
 
 [Generador y modelos](../../../../../art/technical/rivera/stops/) · [Inventario](inventory.json) · [Mediciones](stats.json)

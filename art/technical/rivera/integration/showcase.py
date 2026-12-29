@@ -24,7 +24,16 @@ CAMERAS = {
 }
 
 
+# Cameras in survey coordinates, facing the three user-confirmed stops.
+STOPS = {
+    "timber": [-76.8, 215.3, 15.5, -81.99, 219.28, 14.94],
+    "metal": [-118.6, 225.2, 15.45, -124.98, 223.54, 14.9],
+    "pole": [-125.3, 181.1, 17.9, -124.89, 176.66, 17.66],
+}
+
+
 def capture(out, mode):
+    stops = mode in ("before", "after")
     play = mode == "play"
     mixed = mode != "png"
     out.mkdir(exist_ok=True, parents=True)
@@ -61,7 +70,9 @@ def capture(out, mode):
             ),
         )
         url = host + "play.html"
-        if not play:
+        if stops:
+            url += "?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&exposure=fixed"
+        elif not play:
             url += "?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront=coffee&block=1"
         page.goto(url, wait_until="commit")
         if not play:
@@ -77,7 +88,7 @@ def capture(out, mode):
             page.add_style_tag(content="body>*:not(#world){display:none!important}")
             page.set_viewport_size({"width": 1600, "height": 900})
             page.evaluate("window.dispatchEvent(new Event('resize'))")
-            for name, pose in CAMERAS.items():
+            for name, pose in (STOPS if stops else CAMERAS).items():
                 state = page.evaluate("a=>study.view(a)", pose)
                 assert (
                     state["webgpu"]
@@ -86,7 +97,7 @@ def capture(out, mode):
                 )
                 assert (state["width"], state["height"]) == (1600, 900)
                 page.screenshot(path=out / f"{name}.jpg", quality=95)
-                views[name] = {"pose": pose, "fitted": state["fitted"]}
+                views[name] = {"pose": pose, "fitted": state.get("fitted")}
         files = {}
         counts = Counter()
         for r in responses:
@@ -100,8 +111,9 @@ def capture(out, mode):
                 f.endswith(".wasm") for f in files
             )
         assert not errors and files, errors
-        assert sum(f.endswith(".ktx2") for f in files) == (
-            11 if play else 12 if mixed else 0
+        assert (
+            sum(f.endswith(".ktx2") for f in files)
+            == ({"before": 11, "after": 14, "play": 14, "mixed": 15, "png": 0}[mode])
         )
         assert all(f[:-5] + ".png" not in files for f in files if f.endswith(".ktx2"))
         report = {

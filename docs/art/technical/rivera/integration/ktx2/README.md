@@ -1,5 +1,7 @@
 # F0-108 · KTX2 en Play y Rivera Showcase
 
+> Mediciones históricas de #517. [F0-110](../../stops/play/README.md) añade nueve GLB y tres KTX2 de paradas.
+
 Abrir `play.html` y pulsar Jugar. Play carga directamente los recursos de Solano con KTX2 y el café El Ceibo. El formato se selecciona automáticamente. El respaldo PNG se mantiene para errores y equipos sin WebAssembly.
 
 En el [registro de Play](play/network.json) se comprueba el arranque sin parámetros. Se cargan 33 GLB, 11 mapas KTX2 y 7 PNG. El conjunto de Solano suma 8.810.592 bytes únicos con el decodificador. Play conserva sus árboles porque la sustitución de los dos fresnos utiliza el inventario de Showcase. La iluminación y los perfiles de calidad de Play siguen siendo los habituales. Esta incorporación aumenta el peso del arranque de Play respecto de la versión procedural anterior.
