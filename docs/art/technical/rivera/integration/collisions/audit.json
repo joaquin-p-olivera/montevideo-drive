@@ -19,20 +19,20 @@
       ]
     },
     "otherContainers": {
-      "total": 56,
+      "total": 55,
       "standable": 55,
       "examples": [
         [
-          63.22,
-          -19.67
+          69.54,
+          -13.03
         ],
         [
           -64.31,
           -17.35
         ],
         [
-          61.37,
-          -17.11
+          -116.81,
+          -16.89
         ]
       ]
     },
@@ -1158,6 +1158,218 @@
           "clear": true
         }
       ]
+    }
+  ],
+  "furnitureRuns": [
+    {
+      "engine": "js",
+      "enabled": false,
+      "groups": {
+        "container": {
+          "items": 55,
+          "standable": 55,
+          "starts": 214,
+          "crossed": 204,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 6,
+          "untested": []
+        },
+        "kitContainers": {
+          "items": 7,
+          "standable": 7,
+          "starts": 28,
+          "crossed": 26,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 0,
+          "untested": []
+        },
+        "basket": {
+          "items": 29,
+          "standable": 29,
+          "starts": 91,
+          "crossed": 90,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 25,
+          "untested": []
+        },
+        "bench": {
+          "items": 52,
+          "standable": 52,
+          "starts": 168,
+          "crossed": 166,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 40,
+          "untested": []
+        }
+      }
+    },
+    {
+      "engine": "js",
+      "enabled": true,
+      "groups": {
+        "container": {
+          "items": 55,
+          "standable": 0,
+          "starts": 214,
+          "crossed": 0,
+          "minGap": 0.317,
+          "deflected": [],
+          "unavailable": 6,
+          "untested": []
+        },
+        "kitContainers": {
+          "items": 7,
+          "standable": 0,
+          "starts": 28,
+          "crossed": 0,
+          "minGap": 0.317,
+          "deflected": [],
+          "unavailable": 0,
+          "untested": []
+        },
+        "basket": {
+          "items": 29,
+          "standable": 0,
+          "starts": 91,
+          "crossed": 0,
+          "minGap": 0.312,
+          "deflected": [
+            [
+              13,
+              "y",
+              -1,
+              0.375,
+              0.512,
+              0.313
+            ]
+          ],
+          "unavailable": 25,
+          "untested": []
+        },
+        "bench": {
+          "items": 52,
+          "standable": 0,
+          "starts": 168,
+          "crossed": 0,
+          "minGap": 0.31,
+          "deflected": [],
+          "unavailable": 40,
+          "untested": []
+        }
+      }
+    },
+    {
+      "engine": "rapier",
+      "enabled": false,
+      "groups": {
+        "container": {
+          "items": 55,
+          "standable": 55,
+          "starts": 214,
+          "crossed": 204,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 6,
+          "untested": []
+        },
+        "kitContainers": {
+          "items": 7,
+          "standable": 7,
+          "starts": 28,
+          "crossed": 26,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 0,
+          "untested": []
+        },
+        "basket": {
+          "items": 29,
+          "standable": 29,
+          "starts": 91,
+          "crossed": 90,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 25,
+          "untested": []
+        },
+        "bench": {
+          "items": 52,
+          "standable": 52,
+          "starts": 168,
+          "crossed": 166,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 40,
+          "untested": []
+        }
+      }
+    },
+    {
+      "engine": "rapier",
+      "enabled": true,
+      "groups": {
+        "container": {
+          "items": 55,
+          "standable": 0,
+          "starts": 214,
+          "crossed": 0,
+          "minGap": 0.314,
+          "deflected": [],
+          "unavailable": 6,
+          "untested": []
+        },
+        "kitContainers": {
+          "items": 7,
+          "standable": 0,
+          "starts": 28,
+          "crossed": 0,
+          "minGap": 0.314,
+          "deflected": [],
+          "unavailable": 0,
+          "untested": []
+        },
+        "basket": {
+          "items": 29,
+          "standable": 0,
+          "starts": 91,
+          "crossed": 0,
+          "minGap": 0.314,
+          "deflected": [
+            [
+              11,
+              "x",
+              1,
+              0.278,
+              -0.559,
+              0.314
+            ],
+            [
+              13,
+              "y",
+              -1,
+              0.374,
+              0.514,
+              0.314
+            ]
+          ],
+          "unavailable": 25,
+          "untested": []
+        },
+        "bench": {
+          "items": 52,
+          "standable": 0,
+          "starts": 168,
+          "crossed": 0,
+          "minGap": 0.314,
+          "deflected": [],
+          "unavailable": 40,
+          "untested": []
+        }
+      }
     }
   ]
 }

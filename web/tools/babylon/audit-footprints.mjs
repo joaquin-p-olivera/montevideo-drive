@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
+import { containerSites } from '../../src/rivera-lab/container-sites.js';
 import { decodeCity, Ground } from '../../src/data.js';
 import { createFootPhysics } from '../../src/foot-physics.mjs';
 import { RAPIER } from '../../src/rapier-pilot.mjs';
@@ -15,12 +16,13 @@ import { pruneTrees } from '../../src/prop-instances.js';
 import { resolveSigns } from '../../src/road-signs.js';
 import { blockContainers } from '../../src/babylon/rivera-block.js';
 import { footElevation, fitFoot } from '../../src/babylon/solano-store.js';
-import { stopObstacles } from '../../src/rivera-lab/stop-obstacles.js';
+import { streetObstacles } from '../../src/rivera-lab/street-obstacles.js';
 import { stopModel } from '../../src/rivera-lab/stop-sites.js';
 
 const file = (name) => readFile(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
 const city = decodeCity(JSON.parse(await file('city.json')), await file('city.b64.txt'));
 const props = JSON.parse(await file('props.json'));
+props.containers = containerSites(props.containers);
 const ground = new Ground(city);
 ground.roadAt = roadSampler(city.arrays);
 const sites = [],
@@ -192,7 +194,82 @@ crossings.push(
     -0.865
   )
 );
-const shapes = stopObstacles(props.stops);
+const shapes = streetObstacles(props);
+const furnitureRuns = [];
+const withFurniture = createFootPhysics({ ground, obstacles: () => shapes });
+// Approach all four sides. Never count an invalid spawn as a blocked sweep.
+function furnitureRunsFor(physics, enabled) {
+  const groups = {};
+  for (const b of shapes) {
+    if (b.part) continue; // Shelter pieces are checked separately.
+    const key =
+      b.model === 'container' &&
+      sites.some((site) => site.family === 'bins' && site.x === b.x && site.y === b.y)
+        ? 'kitContainers'
+        : b.model;
+    const group = (groups[key] ??= {
+      items: 0,
+      standable: 0,
+      starts: 0,
+      crossed: 0,
+      minGap: Infinity,
+      deflected: [],
+      unavailable: 0,
+      untested: [],
+    });
+    group.items++;
+    if (physics.canStand(b.x, b.y)) group.standable++;
+    const initialStarts = group.starts;
+    for (const [axis, limit, span, axisName] of [
+      [b.heading, b.half, b.width, 'x'],
+      [b.heading + Math.PI / 2, b.width, b.half, 'y'],
+    ]) {
+      for (const side of [-1, 1]) {
+        const distance = Math.max(1.1, limit + 0.5);
+        const c = side * Math.cos(axis),
+          s = side * Math.sin(axis);
+        const x = b.x + distance * c,
+          y = b.y + distance * s;
+        if (!baseline.canStand(x, y) || !withFurniture.canStand(x, y)) {
+          group.unavailable++;
+          continue;
+        }
+        group.starts++;
+        physics.reset();
+        const pos = { x, y, z: physics.floorAt(x, y) };
+        let along,
+          lateral,
+          minGap = Infinity;
+        for (let i = 0; i < Math.ceil(60 * distance); i++) {
+          physics.step(pos, -2 * c, -2 * s, false, 1 / 60);
+          along = (pos.x - b.x) * c + (pos.y - b.y) * s;
+          lateral = (pos.y - b.y) * c - (pos.x - b.x) * s;
+
+          // The walker can slide around a corner. Measure actual distance
+          // from the capsule axis to the rectangle, including that sideways motion.
+          minGap = Math.min(
+            minGap,
+            Math.hypot(Math.max(0, Math.abs(along) - limit), Math.max(0, Math.abs(lateral) - span))
+          );
+        }
+        group.minGap = Math.min(group.minGap, round(minGap));
+        if (along < -limit && minGap === 0) group.crossed++;
+        if (enabled) {
+          assert.ok(minGap >= 0.309, b.model + ' ' + b.index + ' ' + minGap);
+          if (along < limit + 0.309)
+            group.deflected.push([b.index, axisName, side, round(along), round(lateral), round(minGap)]);
+        }
+      }
+    }
+    if (group.starts === initialStarts)
+      group.untested.push({ index: b.index, x: b.x, y: b.y, roofAt: ground.roofAt(b.x, b.y) });
+    if (enabled) {
+      assert.equal(group.standable, 0);
+      assert.deepEqual(group.untested, []);
+    }
+  }
+  return groups;
+}
 await RAPIER.init();
 const stopRuns = [];
 for (const [label, R] of [
@@ -207,7 +284,7 @@ for (const [label, R] of [
         s = Math.sin(a);
       const at = (u, v) => [x + u * c + v * s, y + u * s - v * c];
       const kind = stopModel(stop);
-      const pieces = shapes.filter((b) => b.index === index);
+      const pieces = shapes.filter((b) => b.part && b.index === index);
       const standable = pieces.filter((b) => physics.canStand(b.x, b.y)).map((b) => b.part);
       const [px, py] = at(1.4, 0);
       physics.reset();
@@ -222,8 +299,13 @@ for (const [label, R] of [
       return { index, kind, standable, finalU, clear };
     });
     stopRuns.push({ engine: label, enabled, rows });
+    furnitureRuns.push({ engine: label, enabled, groups: furnitureRunsFor(physics, enabled) });
     physics.dispose();
   }
 }
+withFurniture.dispose();
 baseline.dispose();
-await writeFile(process.argv[2], JSON.stringify({ anchors, surfaces, crossings, stopRuns }, null, 2) + '\n');
+await writeFile(
+  process.argv[2],
+  JSON.stringify({ anchors, surfaces, crossings, stopRuns, furnitureRuns }, null, 2) + '\n'
+);
