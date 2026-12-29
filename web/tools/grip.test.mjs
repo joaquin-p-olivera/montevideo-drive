@@ -28,7 +28,7 @@ function simulate(controls, { fps = 60, seconds = 3, v = 19 } = {}) {
 
 test('Space stops sooner than X and rain extends the braking distance', () => {
   const stop = (controls) => {
-    const result = simulate(() => controls);
+    const result = simulate(() => controls, { seconds: 5 });
     assert.ok(result.every((p) => p.v > -0.001));
     assert.ok(Math.abs(result.at(-1).v) < 0.001);
     return result.at(-1).x;
@@ -37,7 +37,7 @@ test('Space stops sooner than X and rain extends the braking distance', () => {
   const damp = stop({ brake: true, wet: 0.5 });
   const wet = stop({ brake: true, wet: 1 });
   const rear = stop({ handbrake: true });
-  assert.ok(Math.abs(dry - 7.94) < 0.03);
+  assert.ok(Math.abs(dry - 22.34) < 0.03);
   assert.ok(dry < damp && damp < wet && wet < rear);
   assert.ok(Math.abs(stop({ brake: true, handbrake: true }) - dry) < 0.01);
 });

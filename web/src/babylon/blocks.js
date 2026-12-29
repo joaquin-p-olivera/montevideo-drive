@@ -183,7 +183,7 @@ export function rig(scene, pilot, texture) {
     }
     vehicleRotation(chassis.rotationQuaternion, roll, heading, pitch);
     for (const { node, side, axle } of wheels) {
-      node.rotation.y = (axle > 0 ? steer * 0.43 : 0) + (side < 0 ? Math.PI : 0);
+      node.rotation.y = (axle > 0 ? (player.wheelAngle ?? steer * 0.43) : 0) + (side < 0 ? Math.PI : 0);
       node.rotation.z = (-side * distance) / start.radius;
     }
     Vector3.Down().rotateByQuaternionToRef(chassis.rotationQuaternion, up);

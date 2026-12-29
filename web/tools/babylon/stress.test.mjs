@@ -6,7 +6,7 @@ test('same steering, throttle and pose across display refresh rates', () => {
   function run(hz) {
     const keys = [];
     const sample = route({
-      step: (dt, k) => keys.push([...k][0]),
+      step: (dt, k) => keys.push([...k]),
       drive: { pose: () => 0 },
       engine: { setPose() {} },
     });
@@ -17,7 +17,8 @@ test('same steering, throttle and pose across display refresh rates', () => {
   const all = run(30);
   assert.equal(all.length, 520);
   assert.deepEqual(all, run(144));
-  assert.equal(all.filter((k) => k === 'KeyD').length, 84);
+  assert.equal(all.filter((k) => k.includes('KeyD')).length, 110);
+  assert.equal(all.filter((k) => k.includes('KeyW')).length, 428);
   assert.equal(timing([]), null);
 });
 

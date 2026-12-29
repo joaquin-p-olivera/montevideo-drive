@@ -22,7 +22,7 @@ Con tránsito habilitado y sin un viaje de navegación activo, pulsá **U** para
 
 Para los sentidos opuestos se usa el acceso oeste por Rivera. Las líneas 141 y 144 doblan hacia Solano López. El selector ubica el coche en el tramo de Buceo. Quedan fuera del alcance los recorridos completos, horarios y pasajeros.
 
-El Torino usa 11.500 kg, 5,69 m entre ejes, dirección progresiva con la velocidad, balanceo y cabeceo, pendiente de la calzada y caja automática de seis marchas. La fuerza de frenado sube progresivamente. El límite simulado es de 80 km/h. El reglaje es una aproximación. El volante y los dos neumáticos delanteros del GLB giran con la dirección.
+El Torino usa 11.500 kg, 5,69 m entre ejes, dirección progresiva con la velocidad, balanceo y cabeceo, pendiente de la calzada y caja automática de seis marchas. La fuerza de frenado sube progresivamente. El límite simulado es de 100 km/h. El reglaje es una aproximación. El volante y los dos neumáticos delanteros del GLB giran con la dirección.
 
 El motor se sintetiza en Web Audio con seis pulsos por dos vueltas de cigüeñal, ruido de inyección, turbo, rodadura y descarga de aire al soltar el freno. La vista interior atenúa los agudos. Para el video se reprodujo la telemetría a 30 Hz en el mismo sintetizador, aislado del ambiente. Las capturas de Chromium WebGL 2 usan entre 6 y 7,5 imágenes por segundo de simulación. La banda inferior se agregó al montar el video con las lecturas reales de cada toma.
 
@@ -124,7 +124,7 @@ Las capturas anteriores conservan el cartel 105 GEANT. El servicio inicial ahora
 
 [Prueba de manejo con sonido](byd-711.mp4) · [Tablero en marcha](byd-tablero.jpg) · [Balizas de noche](byd-balizas.jpg) · [Destino](byd-destino.jpg)
 
-El modelo usa los 6 m entre ejes y el radio de rueda de 0,48 m de la malla. Para el juego se estimaron 13.500 kg, una reducción fija de 9,7 a 1 y una fuerza máxima de tracción de 26 kN con 230 kW de potencia. La entrega de par es progresiva. La velocidad se limita a 80 km/h. Al soltar el acelerador, el motor retiene el coche y el indicador de potencia pasa a negativo. Al frenar se combinan recuperación de hasta 115 kW y frenos de servicio. A muy baja velocidad la recuperación disminuye. Estos ajustes son aproximaciones para el simulador.
+El modelo usa los 6 m entre ejes y el radio de rueda de 0,48 m de la malla. Para el juego se estimaron 13.500 kg, una reducción fija de 9,7 a 1 y una fuerza máxima de tracción de 26 kN con 230 kW de potencia. La entrega de par es progresiva. La velocidad se limita a 120 km/h. Al soltar el acelerador, el motor retiene el coche y el indicador de potencia pasa a negativo. Al frenar se combinan recuperación de hasta 115 kW y frenos de servicio. A muy baja velocidad la recuperación disminuye. Estos ajustes son aproximaciones para el simulador.
 
 El tablero muestra la velocidad, el sentido de marcha, la potencia y los testigos. Los señaleros delanteros, laterales y traseros comparten el relé de cada lado. Las ópticas interiores se suman a las bajas al activar las largas. La marcha atrás enciende las luces blancas traseras. El cartel inicial es 141 Ciudadela. El frente, el lateral y la consola muestran el destino seleccionado, y la parte trasera muestra la línea.
 
