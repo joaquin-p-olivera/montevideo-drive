@@ -113,3 +113,16 @@ test('drone and pedestrian reflections follow the surveyed slope below them, ind
   model.place(driver, 0, 1);
   assert.ok(Math.abs(model.floor.signedDistanceTo(model.center)) < 1e-6);
 });
+
+test('GT floor turns up inside the valance and clears the diffuser', async () => {
+  const data = await readFile(new URL('../../public/models/hero-sedan.glb', import.meta.url));
+  const { parts } = assetStreams(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
+  const { position, normal } = parts.find((m) => m.name === 'body').geometry.attributes;
+  let rear = 0;
+  for (let i = 0; i < position.count; i++) {
+    if (position.getX(i) > -1.8 || normal.getY(i) > -0.99 || position.getY(i) > 0.3) continue;
+    rear++;
+    assert.ok(position.getY(i) > 0.25 && Math.abs(position.getZ(i)) < 0.61);
+  }
+  assert.equal(rear, 3);
+});
