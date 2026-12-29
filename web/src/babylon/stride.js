@@ -156,7 +156,7 @@ export function strideController(actor) {
     frame.standing = 1 - ease(blend);
     frame.run = ease(run);
     actor.animate(t, idle, reset, p, reaction, frame);
-    if (p.social) {
+    if (p.social && !reaction?.encounter) {
       attention = 0;
       return;
     }
@@ -187,6 +187,23 @@ export function strideController(actor) {
       const s = side === 'L' ? 1 : -1;
       twist(side + ' Clavicle', yaw, 0.063 * walking * arms * s * swing);
       twist(side + ' Forearm', pitch, -0.075 * walking * arms * (1 + s * swing));
+    }
+    const encounter = reaction?.encounter;
+    if (encounter) {
+      const { brush, shock, pushX, pushY } = encounter;
+      const away = pushX * Math.cos(heading) - pushY * Math.sin(heading);
+      const lateral = pushY * Math.cos(heading) + pushX * Math.sin(heading);
+      twist('Spine1', up, -0.14 * brush - 0.11 * lateral * shock);
+      twist('Spine2', yaw, 0.32 * brush);
+      twist('Spine1', pitch, (0.24 * away + 0.14) * shock);
+      twist('Head', up, 0.09 * brush);
+      for (const side of ['L', 'R']) {
+        const sign = side === 'L' ? 1 : -1;
+        const tuck = Math.max(0, -sign * brush);
+        twist(side + ' UpperArm', up, sign * (0.23 * tuck - 0.52 * shock));
+        twist(side + ' UpperArm', pitch, 0.26 * tuck - 0.48 * shock);
+        twist(side + ' Forearm', pitch, -0.48 * tuck - 0.75 * shock);
+      }
     }
     if (player) {
       // F08 pivots over the supporting leg. The free arm balances the
@@ -243,7 +260,8 @@ export function strideController(actor) {
       // releases its world anchor before weight moves to the other side.
       const liftSide = player ? player.step : pivot ? transfer * p.dir : 0;
       const recovery = player && catchFoot === leg ? player.brake : 0;
-      const step = Math.max(recovery, (leg === legs[0] ? -1 : 1) * liftSide, 0);
+      const catchStep = encounter && (leg === legs[0] ? 1 : -1) * encounter.side > 0 ? encounter.shock : 0;
+      const step = Math.max(catchStep, recovery, (leg === legs[0] ? -1 : 1) * liftSide, 0);
       const contact = (1 - ease((lift - 0.004) / 0.033)) * (1 - step);
       if (contact < 0.22 || run > 0.18 || Math.abs(turn) > 0.25) leg.pin = null;
       else if (!leg.pin && contact > 0.84) leg.pin = b.clone();
@@ -258,6 +276,11 @@ export function strideController(actor) {
       delta.scaleInPlace(contact * weight * (urban ? 1 - ease((stretch - 0.105) / 0.035) : 1));
       const ankle = a.add(delta),
         toe = b.add(delta);
+      if (catchStep) {
+        const reach = right.scale(-0.16 * encounter.side * catchStep);
+        ankle.addInPlace(reach);
+        toe.addInPlace(reach);
+      }
       if (player) {
         // Set the free foot wider through the pivot, then bring the trailing
         // foot forward underneath the hips as the braking step lands.
@@ -299,7 +322,11 @@ export function strideController(actor) {
       const reach = V.Distance(hip.subtract(offset), pos(leg.knee)) + V.Distance(pos(leg.knee), a);
       lower = Math.max(lower, V.Distance(hip, ankle) - reach);
     }
-    offset.y = -Math.min(0.12, Math.max(lower + 0.004, floor - bodyY) + (player?.lower ?? 0)) * weight;
+    offset.y =
+      -Math.min(
+        0.12,
+        Math.max(lower + 0.004, floor - bodyY) + (player?.lower ?? 0) + (encounter?.shock ?? 0) * 0.07
+      ) * weight;
     pelvis.position.addInPlace(
       V.TransformNormal(offset, pelvis.parent.computeWorldMatrix(true).clone().invert())
     );

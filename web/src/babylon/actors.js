@@ -1,4 +1,5 @@
 import { FleetSurface } from './fleet-surfaces.js';
+import { personalSpace } from './personal-space.js';
 import { playerAwareness } from './player-awareness.js';
 import { extent, instanceView } from './instance-view.js';
 import { trafficSteps } from './cadence.js';
@@ -91,6 +92,7 @@ function population(props, models, signals, ground, arrays, integral, shape, urb
     integral ? props.lights : [],
     arrays
   );
+  if (urban) people.space = personalSpace();
   people.barriers = (props.containers ?? []).map(([x, y, h, heading]) => ({
     x: x + 116,
     z: 188 - y,
@@ -144,6 +146,7 @@ function population(props, models, signals, ground, arrays, integral, shape, urb
   while (initial < 46 && signals.stateAt(-97.92, 201.6, [0.85, 0.53], initial) !== 'green') initial++;
   let time, active;
   function reset() {
+    people.space?.reset();
     resetReactions(traffic);
     active = -1;
     time = initial;

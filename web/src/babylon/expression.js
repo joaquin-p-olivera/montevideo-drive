@@ -64,6 +64,15 @@ export function expression(assets, entry) {
     const alarm = Math.min(1, Math.max(0, reaction?.startle ?? 0));
     const occupied = Math.min(1, Math.abs(reaction?.turn ?? 0) * 3 + alarm + run);
     look(t, occupied, alarm);
+    // Raised brows at impact give way to a frown during the look back.
+    const frown = reaction?.encounter?.frown;
+    if (frown) {
+      joint('MMiddleEyebrow').position.x -= 0.003 * frown;
+      for (const { inner, mouth } of sides) {
+        inner.position.x -= 0.004 * frown;
+        mouth.position.x -= 0.002 * frown;
+      }
+    }
     const breath = Math.sin(t * 1.72 + seed * 6.28);
     const sway = Math.sin(phase * 2 * Math.PI + seed * 0.37);
     const walking = (1 - standing) * (1 - run);
