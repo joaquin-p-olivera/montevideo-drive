@@ -198,9 +198,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     tiles = [],
     materials = new Map();
   if (pilot) {
-    if (pilot.showcase && settings.loadCivilian) {
+    if (pilot.riveraDetail && (settings.loadCivilian || settings.urban)) {
       pilot.riveraModels = await installRivera(scene, pilot).catch((error) => {
         console.warn('Rivera models unavailable, keeping the district trees', error);
+        if (pilot.blockSites) pilot.blockSites = pilot.blockSites.filter((site) => site.family !== 'trees');
         return null;
       });
     }
@@ -406,7 +407,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     mesh.receiveShadows = true;
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
-  if (pilot?.showcase && settings.architecture && settings.loadCivilian) {
+  if (pilot?.riveraDetail && pilot.deepFronts && (settings.loadCivilian || settings.urban)) {
     pilot.architecture = await installArchitecture(scene, shadow, materials).catch((error) => {
       console.warn('Keeping the original Rivera elevations', error);
       return null;

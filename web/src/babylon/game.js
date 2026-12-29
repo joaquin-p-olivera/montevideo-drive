@@ -43,7 +43,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
   settings.architecture = settings.showcase && params.get('architecture') !== '0';
-  // Use the authored Solano assets in Play without enabling Showcase lighting.
+  // Keep the integrated Solano kit available on the compatibility path as well.
   const solanoKits = settings.stablePlay || (settings.architecture && !!loadCivilian);
   const tenant = settings.stablePlay ? 'coffee' : params.get('storefront');
   if (solanoKits && tenant !== 'off') settings.storefront = tenant === 'books' ? 'books' : 'coffee';

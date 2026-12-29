@@ -481,7 +481,7 @@ export function grove(scene, pilot, texture) {
         pilot.streetStudy,
         pilot.film?.trees,
         pilot.volume,
-        pilot.showcase,
+        pilot.riveraDetail,
         pilot.riveraModels,
         pilot.trackStatic
       )

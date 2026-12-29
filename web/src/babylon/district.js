@@ -553,7 +553,7 @@ export async function district(enhanced = false, pilot = null) {
       true,
       pilot.streetStudy,
       pilot.volume,
-      pilot.showcase,
+      pilot.riveraDetail,
       pilot.deepFronts || pilot.solano,
       pilot.solano
     );
@@ -588,8 +588,8 @@ export async function district(enhanced = false, pilot = null) {
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const stands = pruneTrees(props.trees, signals.items);
-  // Only Showcase suppresses the original ash trees via the Rivera inventory.
-  if (pilot?.showcase) {
+  // The Rivera inventory suppresses the original ash trees at fitted sites.
+  if (pilot?.riveraDetail) {
     blockTrees(stands, pilot.blockSites);
     pilot.riveraStands = stands;
   }
