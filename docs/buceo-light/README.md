@@ -1,5 +1,34 @@
 # Buceo · light in regular Play
 
+## Second version · lighting revision in #540
+
+Compare the first version (`b73a7ed5`, media in `64fe5e31`) with `45ae81bd`. The same GT approaches the intersection on Rivera. The sun and sky now have separate colors, the sunset horizon has a warmer gradient and the road retains more aggregate detail. Street lamps have localized halos. The shop display cases remain cooler than the lamplight. Wet sidewalks and roads show stronger reflections.
+
+| View | First version | Revision | Paint contrast | Rear glass |
+| --- | --- | --- | ---: | ---: |
+| Clear · 12:00 | [First](after/noon.jpg) | [Revised](revision/after/noon.jpg) | 73.1 → 75.3 | 130.1 → 136.8 |
+| Clear · 18:30 | [First](after/sunset.jpg) | [Revised](revision/after/sunset.jpg) | 145.7 → 147.3 | 122.0 → 129.5 |
+| Clear · 22:00 | [First](after/night.jpg) | [Revised](revision/after/night.jpg) | 96.1 → 117.3 | 49.9 → 49.5 |
+| Overcast · 16:00 | [First](after/cloudy.jpg) | [Revised](revision/after/cloudy.jpg) | 123.6 → 127.1 | 131.5 → 136.8 |
+| After rain · 16:00 | [First](after/wet.jpg) | [Revised](revision/after/wet.jpg) | 146.7 → 146.6 | 123.9 → 130.3 |
+| Walking · 12:00 | [First](after/walk.jpg) | [Revised](revision/after/walk.jpg) | — | — |
+| Driving · 18:30 | [First](after/drive.jpg) | [Revised](revision/after/drive.jpg) | — | — |
+
+[Walking at noon](revision/walk.mp4) · [Driving at sunset](revision/drive.mp4) · [All 47 matched poses and readings](revision/capture.json)
+
+The 1080p stills are direct Play captures. The new 720p clips reuse frames 80–159 of the original MP4s as the first track, so those frames have a second compression pass. The second track comes from a new run. The replay validator checks the clock, camera, speed and preset against the published metadata. Use the stills for texture comparisons. Look for the distal buildings through the sunset haze, pavement joints in the pools of light and the shape of the jacket by the store. The distant block and the pedestrian at night need an independent visibility review.
+
+This pass adds one extra scan lookup on detailed pavement and one shared lamp batch. It preserves the existing building and vegetation placement. SwiftShader cannot establish the performance cost on a Mac.
+
+From `web` with the revised runtime built, use FFmpeg and ffprobe to reproduce the second comparison.
+
+```sh
+CHROMIUM=/usr/bin/chromium python tools/babylon/play_lighting.py /tmp/light-v2
+python tools/babylon/compare_lighting.py ../docs/buceo-light /tmp/light-v2 /tmp/review-v2 --replay
+```
+
+## First version · reference comparison
+
 Compare `39a553bf` (#541) with `b73a7ed5` (#540). The camera, GT model, handling and rear window treatment from #539 are common to both builds. The captures come from the playable district. The concepts in #533 are direction references only.
 
 ## Rivera at 1920 × 1080
