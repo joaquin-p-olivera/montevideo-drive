@@ -4,47 +4,26 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
-import { containerSites } from '../../src/rivera-lab/container-sites.js';
-import { decodeCity, Ground } from '../../src/data.js';
 import { createFootPhysics } from '../../src/foot-physics.mjs';
 import { RAPIER } from '../../src/rapier-pilot.mjs';
-import { roadSampler } from '../../src/wheel-contact.js';
-import { gradeVerge, pruneSolanoHouses, riveraPalms, solanoDetails } from '../../src/solano.js';
-import { flattenSetbacks } from '../../src/ground-repair.js';
-import { TrafficLights } from '../../src/traffic.js';
-import { pruneTrees } from '../../src/prop-instances.js';
-import { resolveSigns } from '../../src/road-signs.js';
 import { blockContainers } from '../../src/babylon/rivera-block.js';
 import { footElevation, fitFoot } from '../../src/babylon/solano-store.js';
 import { streetObstacles } from '../../src/rivera-lab/street-obstacles.js';
 import { stopModel } from '../../src/rivera-lab/stop-sites.js';
+import { pruneSolanoHouses } from '../../src/solano.js';
+import { streetSurvey } from './street-survey.mjs';
 
-const file = (name) => readFile(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
-const city = decodeCity(JSON.parse(await file('city.json')), await file('city.b64.txt'));
-const props = JSON.parse(await file('props.json'));
-props.containers = containerSites(props.containers);
-const ground = new Ground(city);
-ground.roadAt = roadSampler(city.arrays);
-const sites = [],
-  shop = { tenant: 'coffee', room: 'cafe' };
-// Only the procedural sign textures need a canvas in the offline probe.
-globalThis.Path2D = class {};
-globalThis.document = {
-  createElementNS: () => ({ addEventListener() {} }),
-  createElement: () => ({
-    getContext: () =>
-      new Proxy(
-        {},
-        { get: (_, key) => (key === 'measureText' ? (text) => ({ width: text.length * 48 }) : () => {}) }
-      ),
-  }),
-};
-const details = solanoDetails(city, ground, undefined, undefined, false, false, false, shop, sites, true);
-flattenSetbacks(city, ground);
-gradeVerge(details, ground);
-ground.sidewalkAt = roadSampler({ road_pos: city.arrays.sidewalk_pos, road_idx: city.arrays.sidewalk_idx });
-const signals = new TrafficLights(props.lights, city.arrays, ground);
-const { furniture, posts } = resolveSigns(props.furniture);
+const {
+  props,
+  ground,
+  details,
+  signals,
+  sites,
+  shop,
+  stands,
+  palms,
+  signs: { furniture, posts },
+} = await streetSurvey();
 const houses = pruneSolanoHouses(props.houses, details, ground);
 const otherContainers = blockContainers(props.containers, sites);
 const baseline = createFootPhysics({ ground });
@@ -71,8 +50,8 @@ sample(
   sites.filter((s) => s.family === 'bins')
 );
 sample('otherContainers', otherContainers);
-sample('trees', pruneTrees(props.trees, signals.items));
-sample('palms', riveraPalms(details, ground, props.palms));
+sample('trees', stands);
+sample('palms', palms);
 sample('lamps', props.lamps);
 sample('signals', signals.items);
 sample(

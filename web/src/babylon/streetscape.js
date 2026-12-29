@@ -2,7 +2,8 @@ import { blockStops } from '../rivera-lab/stop-sites.js';
 import { isSplitter } from './pereyra-island.js';
 import { buildBusStops } from '../busstops.js';
 import { buildFurniture, buildMedians } from '../furniture.js';
-import { buildRoadSigns, resolveSigns } from '../road-signs.js';
+import { streetSigns } from '../rivera-lab/support-sites.js';
+import { buildRoadSigns } from '../road-signs.js';
 import { buildBalconies } from '../balcony-instances.js';
 import { verdiWalls } from '../solano.js';
 import { retainingWalls } from '../retaining.js';
@@ -38,7 +39,7 @@ export function buildingLayers(city, ground, details) {
 // Keep the reviewed signs and the residual municipal points together so
 // a yield or rejected candidate cannot also produce a procedural stop.
 export function streetLayers(props, ground, sites) {
-  const { furniture, posts } = resolveSigns(props.furniture);
+  const { furniture, posts } = streetSigns(props.furniture);
   const parts = [...buildFurniture(furniture), ...buildRoadSigns(ground, posts)];
   for (const mesh of parts) {
     if (mesh.name === 'road-signs' || mesh.name === 'stop-plates' || mesh.name === 'street-name-plates')

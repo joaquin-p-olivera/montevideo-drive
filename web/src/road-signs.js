@@ -202,8 +202,8 @@ export function buildRoadSigns(ground, posts) {
     paint(ctx, kind);
     ctx.translate(256, 0);
   }
-  for (const { x, y, travel, panels, lamp } of posts) {
-    const base = toModel(x, y, ground.heightAt(x, y));
+  for (const { x, y, z, travel, panels, lamp } of posts) {
+    const base = toModel(x, y, z ?? ground.heightAt(x, y));
     const height = 2.12 + 0.77 * (panels.length - 1);
     if (!lamp)
       poles.push(
