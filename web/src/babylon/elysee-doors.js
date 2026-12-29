@@ -95,21 +95,38 @@ function trim(data, side) {
   box(0.309, 0.399, 0.665, 0.78, 0.115, 0.046, 0.025);
 }
 
-export function splitDoors(name, data, mesh, doors, shadow) {
+export const wheelHub = new Vector3(0.548, 0.905, -0.382);
+export const wheelAxis = new Vector3(1, 0.4, 0).normalize();
+
+export function splitDoors(name, data, mesh, doors, shadow, steering) {
   const spec = islands[name];
   if (!spec || !doors) return data;
   if (data.indices.length !== spec[0] * 3) throw Error('Check C-Elysée panel layout: ' + name);
+  const wheel = steering && name === 'Cabin' ? piece(data) : null;
   const body = piece(data),
     panels = doors.map(() => piece(data));
   const cut = name === 'Glass' || name === 'Cabin';
   for (let i = 0; i < spec[0]; i++) {
     const tri = data.indices.subarray(i * 3, i * 3 + 3);
+    // The inclined rim and crossbar are two separate baked islands.
+    if (wheel && i >= 2280 && i < 2436) {
+      wheel.add(tri);
+      continue;
+    }
     const side = inside(i, spec[1]) ? 0 : inside(i, spec[2]) ? 1 : -1;
     if (side === -1) body.add(tri);
     else {
       panels[side].add(tri, cut ? 1 : 0);
       if (cut) body.add(tri, -1);
     }
+  }
+  if (wheel) {
+    wheel.out.applyToMesh(steering);
+    steering.parent = mesh.parent;
+    steering.material = mesh.material;
+    steering.setPivotPoint(wheelHub);
+    steering.receiveShadows = true;
+    shadow.addShadowCaster(steering);
   }
   panels.forEach(({ out }, i) => {
     if (name === 'Cabin') trim(out, i === 0 ? 1 : -1);

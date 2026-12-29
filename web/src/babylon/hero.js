@@ -119,7 +119,7 @@ export async function installHero(scene, pilot, shadow) {
   const vehicle = selectedVehicle(pilot.vehicle);
   if (vehicle === 'taxi') {
     const root = scene.getTransformNodeByName('Player');
-    const { triangles, front, rear, doors } = elyseeParts(
+    const { triangles, front, rear, doors, steering } = elyseeParts(
       scene,
       root,
       shadow,
@@ -130,6 +130,7 @@ export async function installHero(scene, pilot, shadow) {
     if (doors) {
       for (const door of doors) door.parent = hero.shell;
       hero.doors = doors;
+      hero.steering = steering;
     }
     return hero;
   }

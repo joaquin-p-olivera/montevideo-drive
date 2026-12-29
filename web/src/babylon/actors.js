@@ -7,7 +7,7 @@ import { busRenderer } from './cutcsa.js';
 import { articulate, updateReactions, resetReactions } from './pedestrian-reactions.mjs';
 import { trafficLamps } from './traffic-lamps.js';
 import { urbanDensity } from '../urban-density.mjs';
-import { streetBodies, cargoHardware, streetContact, demister, cabin } from './street-fleet.js';
+import { streetBodies, cargoHardware, streetContact, demister, cabin, occupant } from './street-fleet.js';
 import { districtCast } from './district-cast.js';
 import { FleetFinish } from './fleet-finish.js';
 import { preparePlates } from '../car-finishes.js';
@@ -517,9 +517,14 @@ export async function createActors(
       ];
       // The atlas indexes the first four pieces. Keep hardware untextured.
       if (street && cast && type === 'van' && lod === 0) body.push([cargoHardware()]);
-      const closeGlass = (volume || wardrobe) && lod === 2;
-      const fitted = volume && closeGlass && ['sedan', 'suv', 'hatch'].includes(type);
-      if (fitted) body.push([cabin(type)]);
+      const closeGlass = (volume || wardrobe || urban) && lod === 2;
+      const fitted = (volume || urban) && closeGlass && ['sedan', 'suv', 'hatch'].includes(type);
+      if (fitted) {
+        body.push([cabin(type)]);
+        // Only the live fleet supplies transforms. Parked cars share the
+        // cabin and glazing but never receive the seated silhouette.
+        if (urban) uploads.push(draw('driver', geometry([[occupant(type)]]), paint, null, 36));
+      }
       if (closeGlass) {
         const strips = demister(piece('glass'));
         if (strips) body.push([strips]);

@@ -140,8 +140,9 @@ export function demister({ attributes: { position: p }, index }) {
 
 // Build only the silhouettes visible through the near shells. Anchor
 // the seat shoulders and instrument panel to each exported belt line.
+const beltHeight = (type) => (type === 'suv' ? 1.06 : type === 'hatch' ? 0.9 : 0.92);
 export function cabin(type) {
-  const belt = type === 'suv' ? 1.06 : type === 'hatch' ? 0.9 : 0.92;
+  const belt = beltHeight(type);
   const p = [],
     c = [],
     index = [];
@@ -169,5 +170,79 @@ export function cabin(type) {
   }
   cushion(0.74, belt - 0.2, 0, 0.44, 0.215, 1.34, 0, 0.045);
   cushion(-0.12, belt - 0.48, 0, 2.2, 0.127, 1.33, 0, 0.018);
+  return triangles(p, index, c);
+}
+
+// Seen through the tinted glass of close traffic. One rigid mesh per
+// vehicle class, instanced with the sprung body, no skeleton or atlas.
+export function occupant(type) {
+  const belt = beltHeight(type);
+  const p = [],
+    c = [],
+    index = [];
+  const cloth = type === 'suv' ? [0.22, 0.074, 0.048] : [0.052, 0.104, 0.162];
+  const skin = type === 'hatch' ? [0.37, 0.175, 0.091] : [0.58, 0.32, 0.2];
+  const hair = [0.047, 0.024, 0.016];
+  // Stacked elliptical sections, from the seat up to the crown.
+  function form(tint, sections, side = 0) {
+    const n = 10;
+    const first = p.length / 3;
+    for (const [row, [y, x, depth, width, out = 0]] of sections.entries()) {
+      for (let i = 0; i < n; i++) {
+        const angle = (2 * Math.PI * i) / n;
+        p.push(x + depth * Math.cos(angle), belt + y, -0.367 + side * out + width * Math.sin(angle));
+        c.push(...tint);
+        const a = first + row * n + i,
+          b = first + row * n + ((i + 1) % n);
+        if (row) index.push(a - n, a, b, b, b - n, a - n);
+      }
+    }
+    const last = p.length / 3 - n;
+    for (let i = 1; i < n - 1; i++) index.push(first, first + i, first + i + 1, last, last + i + 1, last + i);
+  }
+  form(cloth, [
+    [-0.32, 0.21, 0.119, 0.15],
+    [0.015, 0.166, 0.12, 0.178],
+    [0.093, 0.156, 0.104, 0.19],
+    [0.14, 0.15, 0.073, 0.08],
+  ]);
+  form(skin, [
+    [0.12, 0.16, 0.06, 0.057],
+    [0.2, 0.17, 0.053, 0.052],
+    [0.205, 0.21, 0.083, 0.061],
+    [0.255, 0.203, 0.111, 0.081],
+    [0.337, 0.188, 0.101, 0.086],
+    [0.38, 0.181, 0.07, 0.057],
+  ]);
+  form(hair, [
+    [0.224, 0.129, 0.052, 0.079],
+    [0.307, 0.164, 0.115, 0.095],
+    [0.358, 0.187, 0.113, 0.093],
+    [0.393, 0.181, 0.084, 0.076],
+    [0.407, 0.171, 0.04, 0.03],
+  ]);
+  for (const side of [-1, 1]) {
+    form(
+      cloth,
+      [
+        [-0.119, 0.284, 0.05, 0.045, 0.21],
+        [-0.057, 0.24, 0.081, 0.064, 0.207],
+        [0.075, 0.16, 0.072, 0.062, 0.169],
+        [0.112, 0.155, 0.047, 0.042, 0.155],
+      ],
+      side
+    );
+    form(
+      skin,
+      [
+        [-0.114, 0.28, 0.041, 0.039, 0.21],
+        [-0.074, 0.332, 0.075, 0.043, 0.197],
+        [0.027, 0.48, 0.061, 0.033, 0.149],
+        [0.076, 0.522, 0.041, 0.039, 0.141],
+        [0.099, 0.526, 0.025, 0.026, 0.138],
+      ],
+      side
+    );
+  }
   return triangles(p, index, c);
 }

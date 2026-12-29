@@ -23,6 +23,7 @@ export function elyseeParts(scene, root, shadow, bytes, articulate = false) {
   }
   const lamps = {};
   const doors = articulate ? hinges(scene, root) : null;
+  const steering = articulate ? new Mesh('C-Elysée steering wheel', scene) : null;
   let triangles = 0;
   for (const { name, node, geometry, material } of parts) {
     const mesh = new Mesh('C-Elysée ' + name, scene);
@@ -75,12 +76,13 @@ export function elyseeParts(scene, root, shadow, bytes, articulate = false) {
       mesh.parent = axle;
       if (z < 0) mesh.rotation.y = Math.PI;
     } else mesh.parent = root;
-    const body = splitDoors(name, data, mesh, doors, shadow);
+    const body = splitDoors(name, data, mesh, doors, shadow, steering);
     body.applyToMesh(mesh);
     triangles += body.indices.length / 3;
   }
   if (doors)
     for (const door of doors)
       for (const part of door.getChildMeshes()) triangles += part.getTotalIndices() / 3;
-  return { triangles, doors, ...lamps };
+  if (steering) triangles += steering.getTotalIndices() / 3;
+  return { triangles, doors, steering, ...lamps };
 }

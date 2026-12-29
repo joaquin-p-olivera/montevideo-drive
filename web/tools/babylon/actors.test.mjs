@@ -7,6 +7,7 @@ import { Mesh, Scene, NullEngine } from '@babylonjs/core';
 import { createDrive } from '../../src/babylon/drive.js';
 import { profiles } from '../../src/babylon/profiles.js';
 import { route, routeKeys } from '../../src/babylon/stress.js';
+import { playerModel } from '../../src/babylon/vehicle-streams.js';
 import { createActors } from '../../src/babylon/actors.js';
 import { decodeCity, Ground } from '../../src/data.js';
 import { TrafficLights } from '../../src/traffic.js';
@@ -16,7 +17,7 @@ import { roadSampler } from '../../src/wheel-contact.js';
 const file = (path) => readFile(new URL('../../public/' + path, import.meta.url));
 const asset = async (name) => JSON.parse(await file('assets/' + name + '.json'));
 
-async function district(t, integral = false) {
+async function district(t, integral = false, options = []) {
   const loaded = [];
   // Stub only transport so a failed native decode or a fallback cannot
   // silently turn this into a test of the procedural models.
@@ -37,11 +38,45 @@ async function district(t, integral = false) {
   // Babylon caches the matrices returned by thinInstanceGetWorldMatrices.
   // Inspect the live upload buffer instead, just as the backend does.
   const instanceBuffers = t.mock.method(Mesh.prototype, 'thinInstanceSetBuffer');
-  const actors = await createActors(scene, city, ground, props, lights, integral);
+  const actors = await createActors(scene, city, ground, props, lights, integral, ...options);
   assert.equal(new Set(loaded).size, 6);
   assert.ok(!warnings.mock.calls.some((c) => c.arguments[0] === 'Using lower detail vehicle'));
   return { scene, city, ground, actors, lights, instanceBuffers };
 }
+
+test('normal Play includes only close live sedan drivers, never parked instances', async (t) => {
+  const bytes = await file('models/buceo/sedan-player.glb');
+  const sedan = playerModel(Uint8Array.from(bytes).buffer, 'sedan', true);
+  const urban = { seed() {}, update() {}, replaced: new Set() };
+  const { actors, scene, instanceBuffers } = await district(t, true, [
+    'sedan',
+    undefined,
+    sedan,
+    false,
+    false,
+    undefined,
+    false,
+    urban,
+  ]);
+  const player = { x: -113.4, y: 187.66, z: 15, heading: 0.559, speed: 0 };
+  actors.update(0, player, 1);
+  const mesh = scene.getMeshByName('npc-driver');
+  assert.ok(mesh);
+  const matrices = instanceBuffers.mock.calls.find((c) => c.this === mesh && c.arguments[0] === 'matrix')
+    .arguments[1];
+  const live = actors.traffic.fleets.get('sedan');
+  const near = live.batches[2].body;
+  assert.equal(matrices.length, near.instanceMatrix.array.length);
+  live.setPose(0, -112, 188, 15, 0, { x: player.x, y: 15, z: -player.y });
+  live.commit();
+  actors.submit();
+  assert.ok(mesh.isEnabled());
+  assert.equal(mesh.thinInstanceCount, 1);
+  assert.equal(matrices[12], 4);
+  live.commit();
+  actors.submit();
+  assert.ok(!mesh.isEnabled());
+});
 
 test('WebGPU actors use the local GLBs, walkways, signals and directed traffic', async (t) => {
   const { scene, city, ground, actors, lights, instanceBuffers } = await district(t);
