@@ -3,6 +3,7 @@ import { indicators } from './indicators.js';
 import { Mesh, VertexData, PBRMaterial, Color3, TransformNode, Vector3 } from '@babylonjs/core';
 import { assetStreams, assetBytes } from './asset-streams.js';
 import { selectedVehicle } from './vehicles.js';
+import { FleetSurface, passengerGlass } from './fleet-surfaces.js';
 
 // Use the same loader as the rest of the fleet, then move only the model's
 // buffers into Babylon. No extra scene, render loop or animation skeleton.
@@ -108,8 +109,12 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
   body.roughness = 0.285;
   body.clearCoat.isEnabled = true;
   body.clearCoat.intensity = 0.95;
-  body.clearCoat.roughness = 0.135;
-  glazing(material('glass'));
+  body.clearCoat.roughness = 0.105;
+  new FleetSurface(body);
+  const glass = material('glass');
+  glass.albedoColor.set(0.021, 0.043, 0.061);
+  glass.alpha = 0.69;
+  passengerGlass(glass);
   shadow.removeShadowCaster(parts.find((m) => m.name === 'car-glass'));
   const triangles = parts.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0);
   return mount(pilot, root, triangles, material('front'), material('rear'));
