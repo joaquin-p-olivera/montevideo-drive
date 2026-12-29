@@ -59,3 +59,7 @@ def outline(origin, ring):
         den = 1 + a[0] * b[0] + a[1] * b[1]
         result.append((point, ((a[0] + b[0]) / den, (a[1] + b[1]) / den)))
     return result
+
+
+def tiers(building):
+    return [(20.3, 17, 2.9), (69.6, 2, 2.9), (75.4, 2, {725: 3.5, 606: 3.4, 568: 2.3}[building])]
