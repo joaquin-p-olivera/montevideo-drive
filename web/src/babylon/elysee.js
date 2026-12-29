@@ -1,9 +1,10 @@
+import { hinges, splitDoors } from './elysee-doors.js';
 import { Mesh, VertexData, PBRMaterial, Color3, Texture } from '@babylonjs/core';
 import { assetStreams } from './asset-streams.js';
 
 // The GLB is baked in the game's right-handed body frame (+X forward).
 // Preserve the atlas orientation and linear vertex colours from the source.
-export function elyseeParts(scene, root, shadow, bytes) {
+export function elyseeParts(scene, root, shadow, bytes, articulate = false) {
   const { parts, json, slice } = assetStreams(bytes, true);
   const atlas = json.images[0];
   const texture = Texture.LoadFromDataString(
@@ -21,6 +22,7 @@ export function elyseeParts(scene, root, shadow, bytes) {
     mesh.dispose();
   }
   const lamps = {};
+  const doors = articulate ? hinges(scene, root) : null;
   let triangles = 0;
   for (const { name, node, geometry, material } of parts) {
     const mesh = new Mesh('C-Elysée ' + name, scene);
@@ -37,7 +39,7 @@ export function elyseeParts(scene, root, shadow, bytes) {
       data.colors[4 * i + 2] = color.getZ(i);
       data.colors[4 * i + 3] = 1;
     }
-    data.applyToMesh(mesh);
+
     const mat = new PBRMaterial(mesh.name, scene);
     mesh.material = mat;
     const p = material.pbrMetallicRoughness;
@@ -73,7 +75,12 @@ export function elyseeParts(scene, root, shadow, bytes) {
       mesh.parent = axle;
       if (z < 0) mesh.rotation.y = Math.PI;
     } else mesh.parent = root;
-    triangles += data.indices.length / 3;
+    const body = splitDoors(name, data, mesh, doors, shadow);
+    body.applyToMesh(mesh);
+    triangles += body.indices.length / 3;
   }
-  return { triangles, ...lamps };
+  if (doors)
+    for (const door of doors)
+      for (const part of door.getChildMeshes()) triangles += part.getTotalIndices() / 3;
+  return { triangles, doors, ...lamps };
 }

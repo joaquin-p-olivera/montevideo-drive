@@ -498,6 +498,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (integral) {
       pilot.scene = scene;
       pilot.explore = createExplore({
+        hero: pilot.hero,
         player: await pilot.urban?.loadPlayer?.().catch((error) => {
           console.warn('Player unavailable, keeping the original runner', error);
           return null;

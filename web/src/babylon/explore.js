@@ -1,3 +1,4 @@
+import { vehicleAccess } from './vehicle-access.js';
 import { skinMesh, eyelids } from './people.js';
 // GE owns the articulated pose, camera sweeps, door checks and collision
 // solver. Babylon receives the same geometry once, then joint transforms.
@@ -167,7 +168,7 @@ function cameraInput(canvas, active) {
   return input;
 }
 
-export function createExplore({ scene, drive, ground, city, canvas, shadow, skin, player }) {
+export function createExplore({ scene, drive, ground, city, canvas, shadow, skin, player, hero }) {
   const car = drive.car;
   const foot = new OnFoot(car, city.arrays);
   foot.avatar = player ? playerAvatar(player, shadow) : createAvatar({ backpack: false });
@@ -186,6 +187,7 @@ export function createExplore({ scene, drive, ground, city, canvas, shadow, skin
       return out.set(forward.x, forward.y, forward.z);
     },
   };
+  const access = vehicleAccess(player, hero, foot, camera);
   const direction = new Vector3();
   let mode = 'drive',
     warning = '',
@@ -202,7 +204,7 @@ export function createExplore({ scene, drive, ground, city, canvas, shadow, skin
     camera.lookAt(aim[0] - 116, aim[1] + 15, aim[2] - 188);
   }
   function pose() {
-    if (mode === 'drive' && !blending) return drive.pose();
+    if (mode === 'drive' && !blending && !access?.active) return drive.pose();
     const eye = local(camera.position);
     camera.getWorldDirection(direction);
     return { eye, aim: [eye[0] + direction.x, eye[1] + direction.y, eye[2] + direction.z], fov: Math.PI / 3 };
@@ -227,7 +229,7 @@ export function createExplore({ scene, drive, ground, city, canvas, shadow, skin
     return { ...s, mode, parked: car.parked, message: remaining > 0 ? warning : '' };
   }
   function pick(x, y) {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    if (access?.active || !Number.isFinite(x) || !Number.isFinite(y)) return false;
     const { heading } = state();
     x = bound(x, 0);
     y = bound(y, 1);
@@ -239,7 +241,8 @@ export function createExplore({ scene, drive, ground, city, canvas, shadow, skin
     input.clear();
     return true;
   }
-  function toggle(key) {
+  function toggle(key, restoring = false) {
+    if (access?.active) return false;
     remaining = 0;
     input.clear();
     if (key === 'KeyC') {
@@ -271,22 +274,30 @@ export function createExplore({ scene, drive, ground, city, canvas, shadow, skin
       warning = foot.exit(camera, input);
       if (!warning) {
         mode = 'walk';
-        foot.camera.apply(camera, foot.walker, 0);
+        blending = false;
+        access?.detach();
+        if (access && !restoring) access.start(false);
+        else foot.camera.apply(camera, foot.walker, 0);
       }
     } else {
       warning = foot.enter(camera);
       if (!warning) {
         mode = 'drive';
         blending = true;
+        access?.start(true);
       }
     }
     remaining = warning ? 2.5 : 0;
-    render();
+    if (!access || (!access.active && mode === 'walk')) render();
     return !warning;
   }
   function step(dt, keys) {
     remaining -= dt;
     input.keys = keys;
+    if (access?.active) {
+      access.step(dt);
+      return;
+    }
     if (mode === 'drive') {
       drive.step(dt, keys);
       if (blending) {
@@ -321,6 +332,7 @@ export function createExplore({ scene, drive, ground, city, canvas, shadow, skin
     car.parked = false;
     foot.avatar.mesh.visible = false;
     render();
+    access?.seat();
     foot.camera.cancel();
     // OnFoot caches references to the active population. After a profile
     // change recapture them when opening the door for the first time.
@@ -334,7 +346,7 @@ export function createExplore({ scene, drive, ground, city, canvas, shadow, skin
   }
   function restore(saved) {
     const { walker: w, drone: d } = saved;
-    if (w && toggle('KeyF') && ground.inside(w.x, w.y) && foot.physics.canStand(w.x, w.y)) {
+    if (w && toggle('KeyF', true) && ground.inside(w.x, w.y) && foot.physics.canStand(w.x, w.y)) {
       foot.walker.place(w.x, w.y, undefined, w.heading);
       foot.avatar.update(foot.walker, 0);
       foot.camera.reset(camera, foot.walker);
