@@ -532,6 +532,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         skin: pilot.wardrobe?.runner,
         scene,
         drive: pilot.drive,
+        props: pilot.props,
         ground: pilot.ground,
         city: pilot.city,
         canvas,

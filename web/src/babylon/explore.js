@@ -1,3 +1,4 @@
+import { streetObstacles } from '../rivera-lab/street-obstacles.js';
 import { skinMesh, eyelids } from './people.js';
 // GE owns the articulated pose, camera sweeps, door checks and collision
 // solver. Babylon receives the same geometry once, then joint transforms.
@@ -167,9 +168,9 @@ function cameraInput(canvas, active) {
   return input;
 }
 
-export function createExplore({ scene, drive, ground, city, canvas, shadow, skin, player }) {
+export function createExplore({ scene, drive, ground, city, props, canvas, shadow, skin, player }) {
   const car = drive.car;
-  const foot = new OnFoot(car, city.arrays);
+  const foot = new OnFoot(car, city.arrays, scene, props ? streetObstacles(props) : []);
   foot.avatar = player ? playerAvatar(player, shadow) : createAvatar({ backpack: false });
   foot.avatar.mesh.visible = false;
   const render = player ? foot.avatar.sync : syncAvatar(scene, foot.avatar.mesh, shadow, skin);
