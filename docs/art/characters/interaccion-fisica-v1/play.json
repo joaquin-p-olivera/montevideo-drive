@@ -1,0 +1,48 @@
+{
+  "before": {
+    "frames": 71,
+    "calls": {
+      "median": 603,
+      "p95": 616
+    },
+    "activeIndices": {
+      "median": 3446640,
+      "p95": 3515715
+    },
+    "residentBytes": {
+      "median": 59778562,
+      "p95": 60509886
+    },
+    "alcance": {
+      "minDistanceM": 0.092,
+      "closestTick": 215
+    },
+    "cruce": {
+      "minDistanceM": 0.079,
+      "closestTick": 645
+    }
+  },
+  "after": {
+    "frames": 71,
+    "calls": {
+      "median": 603,
+      "p95": 616
+    },
+    "activeIndices": {
+      "median": 3446712,
+      "p95": 3513513
+    },
+    "residentBytes": {
+      "median": 60509886,
+      "p95": 60509886
+    },
+    "alcance": {
+      "minDistanceM": 0.604,
+      "closestTick": 205
+    },
+    "cruce": {
+      "minDistanceM": 0.862,
+      "closestTick": 675
+    }
+  }
+}
