@@ -97,3 +97,17 @@ test('worst RAF gaps identify the preceding simulation, uploads and mirror pass'
     },
   ]);
 });
+
+test('Play exports the rendered effect groups without advertising the Showcase wardrobe', () => {
+  const film = { sky: true, trees: true };
+  const state = { film, riveraQuality: { probes: true }, sunMaps: 2, districtReady: true };
+  const sim = { stats: () => state, explore: { state: () => ({ mode: 'walk' }) } };
+  const settings = { detailedPlay: true, film: null, session: { cap: 30, level: 2 } };
+  const report = snapshot(sim, settings);
+  assert.deepEqual(report.graphics.film, film);
+  assert.equal(settings.film, null);
+  assert.equal(report.riveraQuality.probes, true);
+  assert.equal(report.sunMaps, 2);
+  assert.equal(report.districtReady, true);
+  assert.equal('rigsLoaded' in report, false);
+});

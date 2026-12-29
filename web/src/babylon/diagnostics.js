@@ -142,6 +142,7 @@ export function snapshot(sim, settings) {
   const { width, height, indices, meshCount, textures, residentBytes, activeTiles, cars, people, webgpu } =
     state;
   const { session, ...graphics } = settings;
+  if (settings.detailedPlay) graphics.film = state.film;
   return {
     graphics,
     motionAA: !!state.motionAA,
