@@ -28,6 +28,7 @@ export async function boot(current, gpu, load, redirect, fail) {
     const game = await load();
     await game.startGame(!useGPU);
   } catch (error) {
+    if (error?.name === 'TrafficLoadError') return fail(error);
     if (useGPU && !solano) {
       console.warn('WebGPU startup failed', error);
       return redirect(gameURL(current, false));

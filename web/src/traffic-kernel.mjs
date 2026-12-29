@@ -1,9 +1,58 @@
-// Each graph edge gets a stable integer. Its low bit encodes travel direction.
-// No object identity crosses the WASM boundary.
-export async function wasmLeaders(bytes) {
-  const {
-    instance: { exports: api },
-  } = await WebAssembly.instantiate(bytes);
+import { canClear, exitZone, halfLength } from './queue-control.mjs';
+import { playerAhead } from './vehicle-contact.mjs';
+
+const stride = 21;
+let compiled;
+function validate(api) {
+  if (
+    api.stride?.() !== stride ||
+    !api.advance ||
+    !api.turn ||
+    !api.exits ||
+    !api.cruise ||
+    !api.fits ||
+    !api.find_leaders
+  )
+    throw Error('Incompatible traffic.wasm');
+  return api;
+}
+
+// Await this before creating actors. Older trafficSim query parameters are inert.
+export async function loadTraffic(page, load = globalThis.fetch) {
+  const status = page.documentElement.dataset;
+  status.trafficSim = 'loading';
+  try {
+    const url = new URL('./traffic.wasm', page.baseURI);
+    url.searchParams.set('v', globalThis.BUILD_ID || 'fleet-2');
+    const response = await load(url);
+    if (!response.ok) throw Error('Traffic WASM HTTP ' + response.status);
+    const module = await WebAssembly.compile(await response.arrayBuffer());
+    validate(new WebAssembly.Instance(module).exports);
+    status.trafficSim = 'wasm';
+    return module;
+  } catch (cause) {
+    status.trafficSim = 'error';
+    const error = new Error('No se pudo cargar el tráfico de Rust (WASM). Reintentá la carga.', { cause });
+    error.name = 'TrafficLoadError';
+    throw error;
+  }
+}
+
+export async function prepareTraffic() {
+  if (!compiled && globalThis.document?.baseURI) compiled = await loadTraffic(document);
+}
+
+function instance() {
+  // Offline Node checks use the exact same binary without an HTTP server.
+  if (!compiled && globalThis.process?.getBuiltinModule) {
+    const fs = globalThis.process.getBuiltinModule('node:fs');
+    compiled = new WebAssembly.Module(fs.readFileSync(new URL('../public/traffic.wasm', import.meta.url)));
+  }
+  if (!compiled) throw Error('Traffic WASM must be ready before spawning vehicles');
+  return validate(new WebAssembly.Instance(compiled).exports);
+}
+
+function buffers(api) {
   const capacity = api.capacity();
   const memory = api.memory.buffer;
   const lanes = new Uint32Array(memory, api.lanes(), capacity);
@@ -11,7 +60,7 @@ export async function wasmLeaders(bytes) {
   const leaders = new Int32Array(memory, api.leaders(), capacity);
   const ids = new WeakMap();
   let next = 0;
-  return (cars, out) => {
+  function snapshot(cars) {
     if (cars.length > capacity) throw new RangeError('Traffic kernel capacity exceeded');
     for (let i = 0; i < cars.length; i++) {
       const { edge, forward, s } = cars[i];
@@ -23,39 +72,101 @@ export async function wasmLeaders(bytes) {
       lanes[i] = id * 2 + Number(forward);
       distances[i] = s;
     }
-    if (!api.find_leaders(cars.length)) throw new Error('Traffic kernel rejected snapshot');
+  }
+  return { snapshot, leaders, capacity };
+}
+
+// Standalone parity and microbenchmark entry point. Play calls advance instead.
+export async function wasmLeaders(bytes) {
+  const {
+    instance: { exports: api },
+  } = await WebAssembly.instantiate(bytes);
+  const { snapshot, leaders } = buffers(api);
+  return (cars, out) => {
+    snapshot(cars);
+    if (!api.find_leaders(cars.length)) throw Error('Traffic kernel rejected snapshot');
     out.set(leaders.subarray(0, cars.length));
     return out;
   };
 }
 
-// Keep JS active during download. Switching between frames requires no
-// migration: only the current immutable snapshot enters the kernel.
-export function createLeaderFinder(fallback, page = globalThis.document, load = globalThis.fetch) {
-  if (!page?.URL || new URL(page.URL).searchParams.get('trafficSim') !== 'wasm') return fallback;
-  const status = page.documentElement.dataset;
-  const url = new URL('./traffic.wasm', page.baseURI);
-  url.searchParams.set('v', globalThis.BUILD_ID || 'dev');
-  let resolve = fallback;
-  function disable(error) {
-    resolve = fallback;
-    status.trafficSim = 'fallback';
-    console.warn('Traffic WASM unavailable, using JS', error);
+export function trafficKernel(graph) {
+  const api = instance();
+  const { snapshot, leaders, capacity } = buffers(api);
+  const exits = new Uint8Array(api.memory.buffer, api.exits(), capacity);
+  const rows = new Float64Array(api.memory.buffer, api.drivers(), capacity * stride);
+  const ranks = new Map(
+    [...graph.nodes].sort((a, b) => a.id.localeCompare(b.id)).map((node, i) => [node, i])
+  );
+  const nodes = new Map();
+  function key(node) {
+    if (!nodes.has(node)) nodes.set(node, nodes.size + 1);
+    return nodes.get(node);
   }
-  status.trafficSim = 'loading';
-  (async () => {
-    const response = await load(url);
-    if (!response.ok) throw new Error('Traffic WASM HTTP ' + response.status);
-    resolve = await wasmLeaders(await response.arrayBuffer());
-    status.trafficSim = 'wasm';
-  })().catch(disable);
-  return (cars, out) => {
-    if (resolve === fallback) return fallback(cars, out);
-    try {
-      return resolve(cars, out);
-    } catch (error) {
-      disable(error);
-      return fallback(cars, out);
-    }
+  function constraint(car, body, dt, walker = false) {
+    const hit = body && playerAhead(car.body, body);
+    return hit ? api.cruise(hit.gap, walker ? 0 : hit.speed, car.v, dt, walker) : Infinity;
+  }
+  return {
+    leaders,
+    fits: (rear, half) => api.fits(rear, half, exitZone) !== 0,
+    turn(car, routes, fits, random) {
+      if (routes.length > capacity) throw new RangeError('Too many traffic exits');
+      for (let i = 0; i < routes.length; i++) exits[i] = Number(fits(car, routes[i]));
+      const index = api.turn(routes.length, random);
+      if (index < 0) throw Error('Traffic WASM rejected route');
+      return routes[index];
+    },
+    steps: 0,
+    advance(cars, gates, lights, t, dt, fits, player, coaches, walker) {
+      snapshot(cars);
+      nodes.clear();
+      for (let i = 0; i < cars.length; i++) {
+        const car = cars[i],
+          gate = gates.get(car.edge)?.[+car.forward];
+        const half = halfLength(car);
+        const gap = gate
+          ? car.edge.length - car.s - Math.min(gate.line + half, car.edge.length * 0.8)
+          : Infinity;
+        const near = gate && gate.start !== gate.finish && gap >= -1e-6 && gap <= 32;
+        const light = near && lights?.stateAt(gate.end.x, gate.end.y, [gate.dx, gate.dy], t);
+        let limit = Math.min(constraint(car, player, dt), constraint(car, walker, dt, true));
+        for (const bus of coaches) limit = Math.min(limit, constraint(car, bus, dt));
+        // Driver in simulation/traffic.rs. No object identity crosses the boundary.
+        const j = i * stride;
+        rows[j] = car.v;
+        rows[j + 1] = car.edge.speed;
+        rows[j + 2] = car.body?.half ?? (car.bus ? 6 : 2.4);
+        rows[j + 3] = half;
+        rows[j + 4] = gate ? key(gate.start) : 0;
+        rows[j + 5] = gate ? key(gate.finish) : 0;
+        rows[j + 6] = gap;
+        rows[j + 7] = gate?.dx ?? 0;
+        rows[j + 8] = gate?.dy ?? 0;
+        rows[j + 9] = Number(!!car.edge.major);
+        rows[j + 10] = ranks.get(gate?.from) ?? 0;
+        rows[j + 11] = light === 'red' ? 2 : light === 'yellow' ? 1 : 0;
+        rows[j + 12] = Number(!near || canClear(car, gate.end, fits));
+        rows[j + 13] = Number(!!car.yellowStop);
+        rows[j + 14] = car.waitingAt ?? Infinity;
+        rows[j + 15] = car.bus ? (car.boarding ?? Infinity) : Infinity;
+        rows[j + 16] = car.wait ?? 0;
+        rows[j + 17] = Number(!!car.served);
+        rows[j + 18] = limit;
+      }
+      if (!api.advance(cars.length, dt, t, exitZone)) throw Error('Traffic WASM rejected frame');
+      this.steps++;
+    },
+    apply(car, i) {
+      const j = i * stride;
+      car.yellowStop = !!rows[j + 13];
+      car.waitingAt = Number.isFinite(rows[j + 14]) ? rows[j + 14] : null;
+      if (car.bus) {
+        car.wait = rows[j + 16];
+        car.served = !!rows[j + 17];
+      }
+      car.v = rows[j + 19];
+      car.s = rows[j + 20];
+    },
   };
 }

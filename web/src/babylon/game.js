@@ -1,3 +1,4 @@
+import { prepareTraffic } from '../traffic-kernel.mjs';
 import { freePlayWatch } from './solano-watch.js';
 import { preparePlay, prepareSolano } from './solano-review.js';
 import { frameCheck, firstView } from './frame-check.js';
@@ -109,6 +110,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   // Sample the clock only when spawning. Changing the sun must not teleport traffic.
   if (!test) session.population.hour = settings.hour;
   const begin = performance.now();
+  await prepareTraffic();
   const sim = await buceo(world, settings);
   const setupMs = performance.now() - begin;
   let readyMs;
@@ -199,6 +201,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         width: world.width,
         height: world.height,
         build: 'ge-v7.3',
+        trafficSim: document.documentElement.dataset.trafficSim,
+        trafficSteps: sim.traffic.kernel.steps,
         displayEdges: !!engine.displaySize() && settings.displayEdges,
         stableCoverage: settings.stableCoverage && engine.motionAA,
         presentation: engine.displaySize(),

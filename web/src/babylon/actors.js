@@ -1,3 +1,4 @@
+import { prepareTraffic } from '../traffic-kernel.mjs';
 import { extent, instanceView } from './instance-view.js';
 import { trafficSteps } from './cadence.js';
 import { startWalking } from '../sidewalk-behavior.mjs';
@@ -437,7 +438,7 @@ export async function createActors(
     preparePlates(plates);
     finish.atlas = texture(plates.map.image);
   }
-  const loaded = await streetModels();
+  const [loaded] = await Promise.all([streetModels(), prepareTraffic()]);
   // Reuse the already decoded hero GLB for matching parked and moving
   // vehicles. Loading all four high-resolution models would add 6 MB.
   if (integral && loaded[shape] && detailBody) loaded[shape].detail = detailBody;

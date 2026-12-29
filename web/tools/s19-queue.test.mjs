@@ -66,13 +66,13 @@ test('fixed-route buses need their own exit, full length and a fresh queue snaps
     ],
   };
   queue.s = 18;
-  const fits = queueSnapshot(sim.cars, sim.gates);
+  const fits = queueSnapshot(sim.cars, sim.gates, sim.kernel.fits);
   assert.equal(fits(incoming, bus.path[1]), true);
   assert.equal(canClear(bus, entry.b, fits), false);
   queue.s = 28;
   assert.equal(canClear(bus, entry.b, fits), false);
-  assert.equal(canClear(bus, entry.b, queueSnapshot(sim.cars, sim.gates)), true);
+  assert.equal(canClear(bus, entry.b, queueSnapshot(sim.cars, sim.gates, sim.kernel.fits)), true);
   queue.s = 11;
   queue.forward = true;
-  assert.equal(canClear(bus, entry.b, queueSnapshot(sim.cars, sim.gates)), true);
+  assert.equal(canClear(bus, entry.b, queueSnapshot(sim.cars, sim.gates, sim.kernel.fits)), true);
 });

@@ -1,10 +1,9 @@
-import { approachSpeed, driverLights, frontAngle } from './driver-intent.mjs';
+import { driverLights, frontAngle } from './driver-intent.mjs';
 import * as Geo from './geometry/index.js';
 import { cullVehicleBatch } from './cull.js';
-import { canClear, exitZone, halfLength, nextBusLeg, queueSnapshot } from './queue-control.mjs';
-import { createLeaderFinder } from './traffic-kernel.mjs';
-import { cruiseLimit, findLeaders, followingLimit } from './following.mjs';
-import { vehicleBody, playerAhead, impactSpeed, trafficContact } from './vehicle-contact.mjs';
+import { exitZone, nextBusLeg, queueSnapshot } from './queue-control.mjs';
+import { trafficKernel } from './traffic-kernel.mjs';
+import { vehicleBody, impactSpeed, trafficContact } from './vehicle-contact.mjs';
 import { wheelPose } from './wheel-contact.js';
 import { stepDoors } from './bus-doors.js';
 import { urbanBus } from './urban-bus.js';
@@ -458,66 +457,6 @@ function junctions(graph, lights) {
   return gates;
 }
 
-// Decide from a single snapshot so update order cannot grant two drivers
-// the same junction. Through traffic already inside gets to clear first.
-// Reserve one approach at a time, since a turn is only chosen at the node.
-function crossingStops(cars, gates, lights, t, fits) {
-  const occupied = new Set(),
-    requests = new Map(),
-    stops = new Map();
-  for (const car of cars) {
-    const gate = gates.get(car.edge)?.[+car.forward];
-    if (!gate) continue;
-    const { start, finish, end, dx, dy, line } = gate;
-    const half = halfLength(car);
-    if (car.s < half + exitZone || start === finish) occupied.add(start);
-    if (start === finish) continue; // never strand traffic between medians
-    const stop = Math.min(line + half, car.edge.length * 0.8);
-    const gap = car.edge.length - car.s - stop;
-    if (gap < -1e-6) {
-      occupied.add(finish);
-      car.waitingAt = null;
-      car.yellowStop = false;
-      continue;
-    }
-    if (gap > 32) continue;
-    const light = lights?.stateAt(end.x, end.y, [dx, dy], t);
-    // A car that can brake on yellow must not change its mind in the
-    // last few centimetres because of discrete integration error.
-    car.yellowStop = light === 'yellow' && (car.yellowStop || gap >= car.v ** 2 / 12);
-    // Do not reserve a junction on green without room on a legal exit.
-    if (light === 'red' || car.yellowStop || !canClear(car, end, fits)) {
-      stops.set(car, Math.max(0, gap));
-      continue;
-    }
-    if (gap < 1 && car.waitingAt == null) car.waitingAt = t;
-    if (!requests.has(finish)) requests.set(finish, []);
-    requests.get(finish).push({ car, gate, gap, eta: gap / Math.max(car.v, 2) });
-  }
-  for (const [node, approaching] of requests) {
-    let winner;
-    if (!occupied.has(node)) {
-      // Contenders arriving well after the first car cannot block it.
-      // An extended wait on a side street breaks a continuous major flow.
-      const first = Math.min(...approaching.map((r) => r.eta));
-      let near = approaching.filter((r) => r.eta <= first + 2);
-      const waiting = near.filter((r) => t - (r.car.waitingAt ?? t) >= 8);
-      if (waiting.length) near = waiting;
-      else if (near.some((r) => r.car.edge.major)) near = near.filter((r) => r.car.edge.major);
-      // A vehicle coming from our right has a positive cross product
-      // in east/north coordinates. Break a four-way tie deterministically.
-      const clear = near.filter(
-        (a) => !near.some((b) => a.gate.dx * b.gate.dy - a.gate.dy * b.gate.dx > 0.35)
-      );
-      winner = (clear.length ? clear : near).sort(
-        (a, b) => a.gap - b.gap || a.gate.from.id.localeCompare(b.gate.from.id)
-      )[0];
-    }
-    for (const r of approaching) if (r !== winner) stops.set(r.car, Math.max(0, r.gap));
-  }
-  return stops;
-}
-
 // A pilot service on the contiguous, verified two-way section of Rivera.
 // Follow the original polyline, including its grade. Project the municipal
 // boarding point onto the approach and align the forward door with it.
@@ -653,10 +592,8 @@ export class Traffic {
       this.meshes.push(mesh);
       this.cars.push(bus);
     }
-    this.resolveLeaders = createLeaderFinder(findLeaders);
-    this.leaders = new Int32Array(this.cars.length);
-    this.positions = new Float64Array(this.cars.length);
-    this.speeds = new Float64Array(this.cars.length);
+    this.kernel = trafficKernel(this.graph);
+    this.leaders = this.kernel.leaders;
     console.info(
       '[traffic] graph nodes',
       this.graph.nodes.length,
@@ -710,9 +647,7 @@ export class Traffic {
     // Prefer a receiving lane with room at the instant of turning. Keep
     // the legal fallback for vehicles already past the line (including
     // median links), which must never wait in the junction.
-    const open = options.filter((route) => fits(car, route));
-    const choices = open.length ? open : options;
-    const pick = choices.length ? choices[Math.floor(this.rnd() * choices.length)] : end.out[0];
+    const pick = options.length ? this.kernel.turn(car, options, fits, this.rnd()) : end.out[0];
     car.edge = pick.edge;
     car.forward = pick.forward;
     car.s = 0;
@@ -729,65 +664,17 @@ export class Traffic {
       coaches.push({ pos: bus.body, heading: bus.heading, vehicleShape: bus.body, v: bus.v });
     }
     const cars = coaches.length ? this.cars.filter((c) => !c.transmission) : this.cars;
-    const leaders = this.resolveLeaders(cars, this.leaders);
-    for (let i = 0; i < cars.length; i++) {
-      this.positions[i] = cars[i].s;
-      this.speeds[i] = cars[i].v;
-    }
-    let index = 0;
     const player = this.player?.mesh.visible ? this.player : null;
-    const fits = queueSnapshot(cars, this.gates);
-    const stops = crossingStops(cars, this.gates, this.lights, t, fits);
-    for (const car of cars) {
-      const e = car.edge;
-      let target = e.speed;
-      if (car.bus) {
-        if (!car.served && car.boarding !== undefined) {
-          const left = car.boarding - car.s;
-          target = Math.min(target, Math.sqrt(Math.max(0, 3 * left)));
-          if (left < 0.12) {
-            car.wait = 6;
-            car.served = true;
-            car.v = 0;
-          }
-        }
-        if (car.wait > 0) {
-          car.wait -= dt;
-          target = 0;
-        }
-        if (car.doors) stepDoors(car, dt);
-      }
-      const stopGap = stops.get(car);
-      if (stopGap !== undefined && dt > 0) {
-        // Brake at 4.5 m/s², preserving the existing 6 m/s² emergency
-        // capacity. Also cap the step for late conflicts or a large dt.
-        target = Math.min(target, Math.sqrt(9 * stopGap), stopGap / dt);
-        car.v = Math.min(car.v, stopGap / dt);
-      }
-      const leader = leaders[index++];
-      let clearance = Infinity;
-      if (leader >= 0) {
-        const other = cars[leader];
-        const half = car.body?.half ?? (car.bus ? 6 : 2.4);
-        const otherHalf = other.body?.half ?? (other.bus ? 6 : 2.4);
-        clearance = this.positions[leader] - car.s - half - otherHalf;
-        target = Math.min(target, cruiseLimit(clearance, this.speeds[leader], car.v, dt));
-      }
-      for (const coach of coaches) {
-        const busAhead = playerAhead(car.body, coach);
-        if (busAhead) target = Math.min(target, cruiseLimit(busAhead.gap, busAhead.speed, car.v, dt));
-      }
-      const ahead = player && playerAhead(car.body, player);
-      if (ahead) target = Math.min(target, cruiseLimit(ahead.gap, ahead.speed, car.v, dt));
-      const walker = player?.parked && this.walker;
-      const pedestrian = walker && playerAhead(car.body, walker);
-      if (pedestrian) target = Math.min(target, followingLimit(pedestrian.gap, 0));
-      car.v = approachSpeed(car.v, target, dt);
-      // Last resort for a short cut-in: never step through an NPC bumper.
-      // The player still uses the existing swept contact and impulse solver.
-      if (dt > 0) car.v = Math.min(car.v, Math.max(0, clearance - 0.1) / dt);
-      const previousS = car.s;
-      car.s += car.v * dt;
+    const walker = player?.parked && this.walker;
+    const fits = queueSnapshot(cars, this.gates, this.kernel.fits);
+    this.kernel.advance(cars, this.gates, this.lights, t, dt, fits, player, coaches, walker);
+    for (let i = 0; i < cars.length; i++) {
+      const car = cars[i],
+        e = car.edge;
+      const previousS = car.s,
+        previousSpeed = car.v;
+      this.kernel.apply(car, i);
+      if (car.bus && car.doors) stepDoors(car, dt);
       let route;
       if (car.s >= e.length) {
         if (player || coaches.length)
@@ -824,7 +711,7 @@ export class Traffic {
       car.distance = (car.distance ?? 0) + car.v * dt;
       if (car.body) Object.assign(car.body, { x, y, heading: next.heading });
       if (car.bus) {
-        if (car.doors) car.braking = car.v < this.speeds[index - 1] - 0.01 || car.v === 0;
+        if (car.doors) car.braking = car.v < previousSpeed - 0.01 || car.v === 0;
         const dx = Math.cos(car.heading) * 3,
           dy = Math.sin(car.heading) * 3;
         const front = this.ground.heightAt(x + dx, y + dy),
@@ -850,7 +737,7 @@ export class Traffic {
       );
       // BuceoFleet may roll back a contact inside setPose.
       car.steering = car.v === 0 ? 0 : steering;
-      driverLights(car, this.speeds[index - 1], car.edge !== e ? d : 0, t, dt, spawn);
+      driverLights(car, previousSpeed, car.edge !== e ? d : 0, t, dt, spawn);
     }
     for (const f of this.fleets.values()) f.commit();
   }

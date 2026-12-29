@@ -1,23 +1,26 @@
 # Tránsito por lotes en Rust y WebAssembly
 
-La opción `?trafficSim=wasm` activa la búsqueda de líderes en el navegador.
-El resto de la simulación continúa en JavaScript. Antes de mover la flota,
-cada vehículo busca al más próximo que esté por delante, en su mismo tramo
-y sentido. Un empate entre candidatos se resuelve por orden de flota.
-El resultado de cada consulta es un índice o −1 si el carril está libre.
+Play y los pilotos de Babylon requieren `traffic.wasm` desde el primer paso.
+El parámetro histórico `trafficSim` se ignora. Si el módulo falta, es inválido
+o tiene otra interfaz, Play informa el problema y ofrece reintentar. No cambia
+de motor gráfico por ese error. El límite de la flota activa es 4096 vehículos.
+Los estados de `document.documentElement.dataset.trafficSim` son `loading`,
+`wasm` y `error`. El JSON de diagnóstico incluye `play.trafficSim` y
+`play.trafficSteps`, la cantidad de pasos aceptados por la instancia.
 
-En cada actualización, JavaScript escribe identificadores de carril y
-distancias en dos arreglos de la memoria WASM. Rust agrupa por carril en
-1024 listas y comprueba la identidad del carril aun cuando dos identificadores
-caen en la misma lista. El peor caso sigue siendo cuadrático si todos los
-autos comparten un carril. Se hace una llamada por lote y se copian los
-índices a JavaScript. No hay hilos ni servicios externos.
+Cada actualización captura la flota antes de moverla. Rust busca el líder por
+carril y sentido, decide la prioridad en cada cruce, respeta los semáforos,
+calcula la distancia de seguridad, el frenado y la aceleración, integra el
+avance y controla las esperas de los ómnibus. Al terminar un tramo, elige
+entre las salidas legales disponibles. Cada flota tiene memoria propia y
+comparte el módulo compilado. La estructura `Driver` y el puente
+`web/src/traffic-kernel.mjs` deben conservar el mismo orden de campos.
 
-Por defecto se usa `findLeaders` en JavaScript. Esa función sigue activa
-durante la descarga del módulo y si falla la carga, hay un error de ejecución
-o la flota supera los 4096 vehículos. Con la opción activada se puede consultar
-`document.documentElement.dataset.trafficSim` en la consola del navegador
-para distinguir `loading`, `wasm` y `fallback`.
+JavaScript aporta el grafo, la ubicación de las colas, las fases de los
+semáforos y los contactos con el jugador. Aplica las posiciones al mapa,
+comprueba los contactos finales y anima la carrocería, las ruedas y las
+puertas. La física del jugador y los peatones es independiente del núcleo
+de tránsito. Las funciones JS de referencia se usan en pruebas y mediciones.
 
 ## Compilación y verificación
 
@@ -28,17 +31,20 @@ rustup target add wasm32-unknown-unknown
 cd web
 npm ci
 npm run build
-npm run build:traffic
 node --test tools/traffic-kernel.test.mjs
 node tools/bench-traffic.mjs
+node tools/viability-sim.mjs
 ```
 
-El paso explícito `build:traffic` sirve para exigir el binario cuando se
-prueba el módulo por separado. El `prebuild` normal también lo genera si
-el destino de Rust está disponible. En Linux con GitHub Actions agrega el
-destino mediante rustup si falta. Pages incluye el resultado en
-`web/public/traffic.wasm`, que se excluye de Git. Una instalación local
-sin Rust o una copia de sólo `web/` puede compilar y usar la versión JS.
+Tanto `build:babylon` como `build:pages` compilan el módulo. Para compilarlo
+por separado se usa `npm run build:traffic`. El checkout debe incluir
+`simulation/`. En Linux con GitHub Actions se agrega el destino mediante
+rustup si falta. Pages incluye el resultado en `web/public/traffic.wasm`,
+que se excluye de Git. Los jugadores solo necesitan el navegador.
+
+`viability-sim.mjs` mide la simulación en CPU sobre Buceo y verifica cada
+lista de líderes contra la referencia fuera del intervalo cronometrado.
+`bench-traffic.mjs` aísla únicamente la búsqueda de líderes.
 
 ## Medición de referencia
 
