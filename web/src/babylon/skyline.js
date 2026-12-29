@@ -453,7 +453,16 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       ao.radius = 0.62;
       ao.totalStrength = 2.18;
     }
-    if (pilot.riveraDetail && film?.bounce) {
+    if (settings.detailedPlay) {
+      // Resolve shoes, tyres and kerb joins without broad halos on the
+      // person or on the underside of the balcony slab.
+      ao.radius = 0.49;
+      ao.base = 0.017;
+      ao.minZAspect = 0.057;
+      ao.totalStrength = 2.66;
+      ao.bilateralSamples = 12;
+      ao.samples = 24;
+    } else if (pilot.riveraDetail && film?.bounce) {
       ao.radius = 0.74;
       ao.totalStrength = 2.45;
       ao.bilateralSamples = 12;

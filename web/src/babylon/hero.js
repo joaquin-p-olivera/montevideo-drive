@@ -197,6 +197,15 @@ export function assembleHero(model, scene, pilot, shadow) {
         rgba[4 * i + 2] *= 1 + 0.27 * dust;
       }
     }
+    // Broaden the sun lobe on the GT. Keep the painted layer and its
+    // clear coat distinct from the adjacent fabric and the glass.
+    if (pilot.stablePlay && pilot.riveraDetail && (name === 'roof' || name === 'paint')) {
+      const paint = mesh.material;
+      paint.roughness = name === 'roof' ? 0.27 : 0.34;
+      paint.clearCoat.roughness = 0.19;
+      paint.clearCoat.intensity = 0.77;
+      paint.specularIntensity = 0.64;
+    }
     data.applyToMesh(mesh);
     if (pilot.riveraTrial && name === 'glass') {
       mesh.material.alpha = 0.87;

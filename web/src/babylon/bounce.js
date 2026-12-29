@@ -1,7 +1,7 @@
 import { interreflection } from './interreflection.js';
 import { spreadLight } from './film.js';
 import { CityMaterial } from './city-material.js';
-import { wallKinds, wallField, WallBounce } from './wall-bounce.js';
+import { attachStreetField, wallKinds, wallField, WallBounce } from './wall-bounce.js';
 import { RawTexture, Texture } from '@babylonjs/core';
 import { irradianceField } from '../irradiance-field.mjs';
 import { lampHeads } from '../prop-instances.js';
@@ -98,6 +98,7 @@ export function indirect(scene, pilot, materials) {
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
   const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0, block: pilot.riveraBlock };
+  if (pilot.stablePlay && pilot.riveraDetail) attachStreetField(scene, walls);
   for (const [kind, mat] of materials) {
     if (wallKinds.has(kind)) new WallBounce(mat, walls);
   }
