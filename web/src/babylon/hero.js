@@ -202,8 +202,9 @@ export function assembleHero(model, scene, pilot, shadow) {
       }
     }
     data.applyToMesh(mesh);
+    // The detailed GT uses a different GLB with both face orientations.
     if (pilot.riveraTrial && name === 'glass') {
-      mesh.material.alpha = 0.87;
+      mesh.material.alpha = pilot.riveraDetail ? 0.76 : 0.87;
       mesh.material.backFaceCulling = false;
       mesh.material.twoSidedLighting = true;
     }

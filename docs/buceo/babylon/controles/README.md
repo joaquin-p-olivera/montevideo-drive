@@ -35,7 +35,9 @@ Los cuatro puntos de contacto determinan la altura y la inclinación. El recorri
 | 12,3 s | Taxi a 48 km/h de noche | Mismo zigzag del GT |
 | 16,3 s | GT a 60 km/h de noche y con lluvia | Espacio hasta detenerse |
 
-Se comparó el commit `cf97e76` con esta rama en Play WebGL 2 sin tránsito, a las 13 y a las 22 h. Se fijaron la velocidad inicial y el encuadre externo para aislar la respuesta de los vehículos. Se capturó un cuadro cada seis pasos (10 fps). La pausa repite el cuadro de mayor inclinación de la etapa 4 y muestra los máximos de cada pasada calculados a 60 Hz. El audio se sintetizó con el mezclador del juego y los datos de la nueva pasada.
+Se comparó el commit `cf97e76` con la etapa 4 antes de actualizar la rama a `e92fa2d`, en Play WebGL 2 sin tránsito, a las 13 y a las 22 h. Se fijaron la velocidad inicial y el encuadre externo para aislar la respuesta de los vehículos. Se capturó un cuadro cada seis pasos (10 fps). La pausa repite el cuadro de mayor inclinación de la etapa 4 y muestra los máximos de cada pasada calculados a 60 Hz. El audio se sintetizó con el mezclador del juego y los datos de la nueva pasada.
+
+El cambio más visible al subir al cordón es la inclinación del taxi, que pasa de 1,30° a 2,15°. En el zigzag el balanceo máximo pasa de 1,88° a 2,22° en el GT y de 2,30° a 2,24° en el taxi. La frenada en línea recta cambia menos de tres centímetros en ambas pruebas.
 
 El segundo video reúne vistas fijas con la misma cámara en ambas versiones. Mirá la transparencia del parabrisas y la luneta, las líneas del desempañador y los reflejos en la pintura. También cambian las ópticas, los neumáticos y el sombreado junto a los guardabarros.
 

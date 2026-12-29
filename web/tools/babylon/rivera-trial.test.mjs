@@ -19,11 +19,14 @@ test('Rivera trial preserves GT contact, steering, brake lights and outward rims
   const scene = new Scene(engine);
   const { sedan } = CAR_TYPES;
   const { axles } = carContact(sedan);
-  const pilot = { instances: [], riveraTrial: true, start: { axles, radius: sedan.r } };
+  const pilot = { instances: [], riveraTrial: true, riveraDetail: true, start: { axles, radius: sedan.r } };
   const chassis = rig(scene, pilot);
   const shadow = { addShadowCaster() {}, removeShadowCaster() {} };
   const car = assembleHero(parts, scene, pilot, shadow);
   assert.ok(car.triangles > 75648 && car.triangles < 200000);
+  const glass = scene.getMeshByName('GT glass').material;
+  assert.ok(glass.twoSidedLighting && !glass.backFaceCulling && glass.needDepthPrePass);
+  assert.ok(glass.alpha < 0.8 && glass.pluginManager.getPlugin('Coach finish'));
   const tyres = scene.meshes.filter((m) => m.name.startsWith('GT tyre'));
   const rims = scene.meshes.filter((m) => m.name.startsWith('GT alloy'));
   assert.equal(tyres.length, 4);
