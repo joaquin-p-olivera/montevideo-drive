@@ -46,6 +46,7 @@ import { riveraSky } from './rivera-sky.js';
 import { faceUp } from '../street-projection.mjs';
 import { buildBalconies } from '../balcony-instances.js';
 import { preparePlates } from '../car-finishes.js';
+import { containerSites } from '../rivera-lab/container-sites.js';
 import { displayAtlas, displayBays } from '../rivera-lab/display.js';
 import { treeTextures } from '../tree-textures.js';
 
@@ -513,6 +514,7 @@ export async function district(enhanced = false, pilot = null) {
     read('props.json'),
     treeTextures(),
   ]);
+  props.containers = containerSites(props.containers);
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
   const details = solanoDetails(

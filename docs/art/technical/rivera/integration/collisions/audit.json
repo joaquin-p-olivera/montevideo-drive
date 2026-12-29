@@ -19,20 +19,20 @@
       ]
     },
     "otherContainers": {
-      "total": 56,
+      "total": 55,
       "standable": 55,
       "examples": [
         [
-          63.22,
-          -19.67
+          69.54,
+          -13.03
         ],
         [
           -64.31,
           -17.35
         ],
         [
-          61.37,
-          -17.11
+          -116.81,
+          -16.89
         ]
       ]
     },
@@ -1166,21 +1166,14 @@
       "enabled": false,
       "groups": {
         "container": {
-          "items": 56,
+          "items": 55,
           "standable": 55,
           "starts": 214,
-          "crossed": 205,
+          "crossed": 204,
           "minGap": 0,
           "deflected": [],
-          "unavailable": 10,
-          "untested": [
-            {
-              "index": 29,
-              "x": 143.52,
-              "y": 163.42,
-              "roofAt": 19
-            }
-          ]
+          "unavailable": 6,
+          "untested": []
         },
         "kitContainers": {
           "items": 7,
@@ -1219,21 +1212,14 @@
       "enabled": true,
       "groups": {
         "container": {
-          "items": 56,
+          "items": 55,
           "standable": 0,
           "starts": 214,
           "crossed": 0,
           "minGap": 0.317,
           "deflected": [],
-          "unavailable": 10,
-          "untested": [
-            {
-              "index": 29,
-              "x": 143.52,
-              "y": 163.42,
-              "roofAt": 19
-            }
-          ]
+          "unavailable": 6,
+          "untested": []
         },
         "kitContainers": {
           "items": 7,
@@ -1281,21 +1267,14 @@
       "enabled": false,
       "groups": {
         "container": {
-          "items": 56,
+          "items": 55,
           "standable": 55,
           "starts": 214,
-          "crossed": 205,
+          "crossed": 204,
           "minGap": 0,
           "deflected": [],
-          "unavailable": 10,
-          "untested": [
-            {
-              "index": 29,
-              "x": 143.52,
-              "y": 163.42,
-              "roofAt": 19
-            }
-          ]
+          "unavailable": 6,
+          "untested": []
         },
         "kitContainers": {
           "items": 7,
@@ -1334,21 +1313,14 @@
       "enabled": true,
       "groups": {
         "container": {
-          "items": 56,
+          "items": 55,
           "standable": 0,
           "starts": 214,
           "crossed": 0,
           "minGap": 0.314,
           "deflected": [],
-          "unavailable": 10,
-          "untested": [
-            {
-              "index": 29,
-              "x": 143.52,
-              "y": 163.42,
-              "roofAt": 19
-            }
-          ]
+          "unavailable": 6,
+          "untested": []
         },
         "kitContainers": {
           "items": 7,

@@ -1,3 +1,4 @@
+import { containerSites } from './container-sites.js';
 import { stopObstacles } from './stop-obstacles.js';
 
 // Static on-foot footprints in survey metres. Build once from the unfiltered
@@ -7,7 +8,7 @@ export function furnitureObstacles({ containers, furniture }) {
   function add(model, index, x, y, heading, half, width) {
     boxes.push({ model, index, x, y, heading, half, width, radius: Math.hypot(half, width) });
   }
-  for (const [i, [x, y, , heading]] of containers.entries()) {
+  for (const [i, [x, y, , heading]] of containerSites(containers).entries()) {
     // street-container.js and the three TA skins share the same envelope.
     add('container', i, x, y, heading, 0.94, 0.64);
   }
