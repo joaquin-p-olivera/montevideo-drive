@@ -1,0 +1,472 @@
+{
+  "chromium": "156.0.8078.79",
+  "responses": 176,
+  "files": {
+    "apartments/front-brick-0.glb": 424036,
+    "apartments/front-brick-1.glb": 281904,
+    "apartments/front-brick-2.glb": 92396,
+    "apartments/front-plaster-0.glb": 150476,
+    "apartments/front-plaster-1.glb": 83356,
+    "apartments/front-plaster-2.glb": 38040,
+    "apartments/normal.png": 652038,
+    "apartments/paint.ktx2": 724965,
+    "apartments/surface.png": 303113,
+    "balconies/iron-0.glb": 93388,
+    "balconies/iron-1.glb": 53532,
+    "balconies/iron-2.glb": 26452,
+    "balconies/normal.png": 100445,
+    "balconies/paint.ktx2": 178977,
+    "balconies/surface.ktx2": 449735,
+    "bins/clean-0.glb": 147480,
+    "bins/clean-1.glb": 95592,
+    "bins/clean-2.glb": 20428,
+    "bins/marked-0.glb": 151620,
+    "bins/marked-1.glb": 84688,
+    "bins/marked-2.glb": 20808,
+    "bins/paint.ktx2": 210607,
+    "bins/steel-0.glb": 150116,
+    "bins/steel-1.glb": 84688,
+    "bins/steel-2.glb": 20804,
+    "bins/surface.ktx2": 319053,
+    "codec/decoder.js": 25012,
+    "codec/msc_basis_transcoder.js": 63318,
+    "codec/msc_basis_transcoder.wasm": 455582,
+    "codec/uastc_rgba8_unorm_v2.wasm": 30121,
+    "codec/zstddec.wasm": 29232,
+    "entrances/bronze-0.glb": 99284,
+    "entrances/bronze-1.glb": 58300,
+    "entrances/bronze-2.glb": 18244,
+    "entrances/normal.png": 154864,
+    "entrances/paint.ktx2": 194194,
+    "entrances/surface.ktx2": 578105,
+    "interiors/cafe-0.glb": 137092,
+    "interiors/cafe-1.glb": 116976,
+    "interiors/cafe-2.glb": 53428,
+    "interiors/paint.ktx2": 178957,
+    "interiors/surface.png": 405,
+    "open-coffee-0.glb": 72528,
+    "open-coffee-1.glb": 50344,
+    "open-coffee-2.glb": 40936,
+    "paint.ktx2": 173738,
+    "stops/metal-0.glb": 105912,
+    "stops/metal-1.glb": 47624,
+    "stops/metal-2.glb": 18852,
+    "stops/normal.ktx2": 120851,
+    "stops/paint.ktx2": 185915,
+    "stops/pole-0.glb": 23560,
+    "stops/pole-1.glb": 13780,
+    "stops/pole-2.glb": 4184,
+    "stops/surface.ktx2": 415803,
+    "stops/timber-0.glb": 156672,
+    "stops/timber-1.glb": 70188,
+    "stops/timber-2.glb": 33520,
+    "surface.png": 382606,
+    "trees/bark.ktx2": 73262,
+    "trees/sprays.png": 106534,
+    "trees/tree-273-0.glb": 230484,
+    "trees/tree-273-1.glb": 165276,
+    "trees/tree-273-2.glb": 147980,
+    "trees/tree-297-0.glb": 230492,
+    "trees/tree-297-1.glb": 165284,
+    "trees/tree-297-2.glb": 147988,
+    "windows/aluminium-2-0.glb": 65880,
+    "windows/aluminium-2-1.glb": 22256,
+    "windows/aluminium-2-2.glb": 10592,
+    "windows/iron-1-0.glb": 63620,
+    "windows/iron-1-1.glb": 24504,
+    "windows/iron-1-2.glb": 11336,
+    "windows/normal.png": 100140,
+    "windows/paint.ktx2": 185789,
+    "windows/surface.ktx2": 454472
+  },
+  "counts": {
+    "apartments/front-brick-0.glb": 1,
+    "apartments/front-brick-1.glb": 1,
+    "apartments/front-brick-2.glb": 1,
+    "apartments/front-plaster-0.glb": 1,
+    "apartments/front-plaster-1.glb": 1,
+    "apartments/front-plaster-2.glb": 1,
+    "apartments/normal.png": 6,
+    "apartments/paint.ktx2": 6,
+    "apartments/surface.png": 6,
+    "balconies/iron-0.glb": 1,
+    "balconies/iron-1.glb": 1,
+    "balconies/iron-2.glb": 1,
+    "balconies/normal.png": 3,
+    "balconies/paint.ktx2": 3,
+    "balconies/surface.ktx2": 3,
+    "bins/clean-0.glb": 1,
+    "bins/clean-1.glb": 1,
+    "bins/clean-2.glb": 1,
+    "bins/marked-0.glb": 1,
+    "bins/marked-1.glb": 1,
+    "bins/marked-2.glb": 1,
+    "bins/paint.ktx2": 9,
+    "bins/steel-0.glb": 1,
+    "bins/steel-1.glb": 1,
+    "bins/steel-2.glb": 1,
+    "bins/surface.ktx2": 9,
+    "codec/decoder.js": 1,
+    "codec/msc_basis_transcoder.js": 1,
+    "codec/msc_basis_transcoder.wasm": 1,
+    "codec/uastc_rgba8_unorm_v2.wasm": 1,
+    "codec/zstddec.wasm": 1,
+    "entrances/bronze-0.glb": 1,
+    "entrances/bronze-1.glb": 1,
+    "entrances/bronze-2.glb": 1,
+    "entrances/normal.png": 3,
+    "entrances/paint.ktx2": 3,
+    "entrances/surface.ktx2": 3,
+    "interiors/cafe-0.glb": 1,
+    "interiors/cafe-1.glb": 1,
+    "interiors/cafe-2.glb": 1,
+    "interiors/paint.ktx2": 3,
+    "interiors/surface.png": 3,
+    "open-coffee-0.glb": 1,
+    "open-coffee-1.glb": 1,
+    "open-coffee-2.glb": 1,
+    "paint.ktx2": 3,
+    "stops/metal-0.glb": 1,
+    "stops/metal-1.glb": 1,
+    "stops/metal-2.glb": 1,
+    "stops/normal.ktx2": 9,
+    "stops/paint.ktx2": 9,
+    "stops/pole-0.glb": 1,
+    "stops/pole-1.glb": 1,
+    "stops/pole-2.glb": 1,
+    "stops/surface.ktx2": 9,
+    "stops/timber-0.glb": 1,
+    "stops/timber-1.glb": 1,
+    "stops/timber-2.glb": 1,
+    "surface.png": 3,
+    "trees/bark.ktx2": 6,
+    "trees/sprays.png": 6,
+    "trees/tree-273-0.glb": 1,
+    "trees/tree-273-1.glb": 1,
+    "trees/tree-273-2.glb": 1,
+    "trees/tree-297-0.glb": 1,
+    "trees/tree-297-1.glb": 1,
+    "trees/tree-297-2.glb": 1,
+    "windows/aluminium-2-0.glb": 1,
+    "windows/aluminium-2-1.glb": 1,
+    "windows/aluminium-2-2.glb": 1,
+    "windows/iron-1-0.glb": 1,
+    "windows/iron-1-1.glb": 1,
+    "windows/iron-1-2.glb": 1,
+    "windows/normal.png": 6,
+    "windows/paint.ktx2": 6,
+    "windows/surface.ktx2": 6
+  },
+  "unique_bytes": 11274753,
+  "response_bytes": 39078202,
+  "views": {
+    "name-49": {
+      "pose": [
+        288.68,
+        68.93,
+        11.8,
+        299.44,
+        60.78,
+        8.29
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          0
+        ],
+        "triangles": 0,
+        "batches": 0
+      }
+    },
+    "name-4": {
+      "pose": [
+        -400,
+        63,
+        28,
+        -390,
+        55.5,
+        25.2
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          1,
+          3
+        ],
+        "triangles": 1794,
+        "batches": 5
+      }
+    },
+    "tree-1644": {
+      "pose": [
+        -150.92,
+        163.39,
+        20.6,
+        -151.79,
+        151.95,
+        19.27
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          2,
+          4,
+          16
+        ],
+        "triangles": 15260,
+        "batches": 21
+      }
+    },
+    "palm-69": {
+      "pose": [
+        -404,
+        -326,
+        20.5,
+        -416,
+        -326,
+        18.4
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          0
+        ],
+        "triangles": 0,
+        "batches": 0
+      }
+    },
+    "bus-0": {
+      "pose": [
+        -482.92,
+        -36.5,
+        29.71,
+        -477.65,
+        -26.43,
+        27.37
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          1,
+          0,
+          1
+        ],
+        "triangles": 1274,
+        "batches": 4
+      }
+    },
+    "lamp-136": {
+      "pose": [
+        -107.58,
+        70.76,
+        23.57,
+        -114.46,
+        79.54,
+        21.53
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          19
+        ],
+        "triangles": 7536,
+        "batches": 20
+      }
+    },
+    "tree-75": {
+      "pose": [
+        154.04,
+        162.63,
+        10.74,
+        145.97,
+        170.41,
+        8.74
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          3
+        ],
+        "triangles": 440,
+        "batches": 2
+      }
+    },
+    "name-6": {
+      "pose": [
+        -505.76,
+        199.67,
+        30.25,
+        -516.71,
+        193.82,
+        28.29
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          0
+        ],
+        "triangles": 0,
+        "batches": 0
+      }
+    },
+    "name-29": {
+      "pose": [
+        -315.61,
+        -368.04,
+        12.32,
+        -321.89,
+        -358.44,
+        10.66
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          0
+        ],
+        "triangles": 0,
+        "batches": 0
+      }
+    },
+    "name-35": {
+      "pose": [
+        -93.3,
+        370.21,
+        13.56,
+        -89.2,
+        359.78,
+        11.07
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          6
+        ],
+        "triangles": 5730,
+        "batches": 9
+      }
+    },
+    "name-46": {
+      "pose": [
+        490.74,
+        46.24,
+        16.6,
+        501.46,
+        54.09,
+        13.57
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          0
+        ],
+        "triangles": 0,
+        "batches": 0
+      }
+    },
+    "name-47": {
+      "pose": [
+        225,
+        65,
+        10.2,
+        223,
+        77,
+        8.1
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          0
+        ],
+        "triangles": 0,
+        "batches": 0
+      }
+    },
+    "name-48": {
+      "pose": [
+        261.3,
+        81.99,
+        9.71,
+        251.78,
+        89.38,
+        7.38
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          0,
+          0,
+          0
+        ],
+        "triangles": 0,
+        "batches": 0
+      }
+    },
+    "name-51": {
+      "pose": [
+        -195.91,
+        165.05,
+        21.56,
+        -206.67,
+        169.92,
+        19.27
+      ],
+      "fitted": {
+        "sites": 29,
+        "materials": 11,
+        "residentTriangles": 46810,
+        "tiers": [
+          1,
+          1,
+          19
+        ],
+        "triangles": 12122,
+        "batches": 21
+      }
+    }
+  }
+}
