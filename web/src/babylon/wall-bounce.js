@@ -97,6 +97,7 @@ export function attachStreetField(scene, field) {
     'GT paint',
     'GT roof',
     'GT body',
+    'C-Elysée Paint',
     'car-paint',
     'npc-paint',
     'npc-person',
