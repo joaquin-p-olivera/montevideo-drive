@@ -118,11 +118,12 @@ test('Steering detaches from the column without dropping triangles', async () =>
   }
 });
 
-test('Torino GLB has independent turn lenses on all four corners, repeaters and main beams', async () => {
+test('Torino GLB has independent turn lenses, repeaters, main beams and an inset instrument strip', async () => {
   const { lampGroup } = await import('../../src/babylon/torino-lights.js');
   const bytes = gunzipSync(readFileSync(new URL('../../public/models/buceo/torino.glb.gz', import.meta.url)));
   const { parts } = assetStreams(Uint8Array.from(bytes).buffer);
   const active = new Set();
+  let instrumentTriangles = 0;
   for (const {
     name,
     geometry: { attributes, index },
@@ -139,11 +140,16 @@ test('Torino GLB has independent turn lenses on all four corners, repeaters and 
           .every((k) => lampGroup(name, p[k * 3], p[k * 3 + 1], p[k * 3 + 2]) === kind)
       )
         continue;
+      if (kind === 'instruments') {
+        instrumentTriangles++;
+        continue;
+      }
       const side = p[j + 2] < 0 ? 'left' : 'right';
       if (name === 'body') assert.equal(kind, side);
       active.add(side + ' ' + (kind === 'main' ? kind : p[j] > 5 ? 'front' : p[j] < 0 ? 'rear' : 'side'));
     }
   }
+  assert.equal(instrumentTriangles, 2);
   for (const side of ['left', 'right'])
     for (const part of ['front', 'side', 'rear', 'main']) assert.ok(active.has(side + ' ' + part));
 });
@@ -236,4 +242,40 @@ test('Eight Torino services use one LED grid and keep the narrowest letters legi
     }
   }
   assert.equal(boards.size, 8);
+});
+
+test('BYD and Torino use dipped green beams, level blue beams and automatic dimming', async () => {
+  const { dashHeadlamp } = await import('../../src/babylon/torino-lights.js');
+  function draw(mode, power) {
+    const rays = [];
+    let start;
+    const ctx = {
+      save() {},
+      restore() {},
+      translate() {},
+      scale() {},
+      beginPath() {},
+      arc() {},
+      closePath() {},
+      stroke() {},
+      moveTo(x, y) {
+        start = y;
+      },
+      lineTo(x, y) {
+        rays.push(y - start);
+      },
+    };
+    dashHeadlamp(ctx, mode, power, 48, 1);
+    assert.ok(rays.length > 0);
+    return { color: ctx.strokeStyle, rays };
+  }
+  const low = draw('baja', 1);
+  const high = draw('alta', 1);
+  assert.equal(low.color, '#6afb94');
+  assert.equal(high.color, '#55baff');
+  assert.ok(low.rays.every((slope) => slope > 0));
+  assert.ok(high.rays.every((slope) => slope === 0));
+  assert.deepEqual(draw('auto', 1), low);
+  assert.deepEqual(draw('auto', 0), draw('apagada', 0));
+  assert.notEqual(draw('apagada', 0).color, low.color);
 });

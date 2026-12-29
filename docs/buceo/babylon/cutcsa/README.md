@@ -104,6 +104,12 @@ Al abrir, los burletes se separan primero de la carrocería. En el Torino la jun
 | Torino · salida | ![Salida cerrada](torino-salida-cerrada.jpg) | ![Hojas recogidas en la salida](torino-bajada.jpg) |
 | BYD | ![Acceso con barras amarillas en V](byd-cerrada.jpg) | ![Acceso sin escalón interior](byd-abierta.jpg) |
 
+En las dos cabinas, el testigo verde con haces inclinados indica luces bajas y el azul con haces horizontales indica luces altas. En automático se ilumina al encenderse los faros. Con los faros apagados queda oscuro.
+
+En el Torino, los testigos aprovechan la superficie original sobre el velocímetro. El dibujo se ilumina sobre la textura de fábrica sin añadir geometría delante del parabrisas.
+
+[Comparar los testigos del BYD y el Torino](testigos-omnibus.jpg) · [Torino con bajas y giro izquierdo](torino-volante.jpg) · [Torino con altas y giro derecho](torino-tablero-alta.jpg)
+
 Los mandos de las puertas son independientes de la velocidad. Al dejar el ómnibus estacionado se cierran las puertas.
 
 ## Marcopolo Torino 2007 · 027

@@ -1,4 +1,4 @@
-import { dashArrows } from './torino-lights.js';
+import { dashArrows, dashHeadlamp } from './torino-lights.js';
 import { Mesh, PBRMaterial, Quaternion, VertexData, StandardMaterial } from '@babylonjs/core';
 import * as Geo from '../geometry/index.js';
 
@@ -107,9 +107,7 @@ export function electricDash(scene, parent, texture) {
     ctx.fillRect(0, 0, 512, 192);
     ctx.textAlign = 'center';
     dashArrows(ctx, flashing, 122, 31, 0.63);
-    ctx.fillStyle = !light ? '#42555e' : mode === 'alta' ? '#49adff' : '#79ffa1';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(!light ? 'BYD' : mode === 'alta' ? 'ALTAS' : 'BAJAS', 256, 40);
+    dashHeadlamp(ctx, mode, light, 29, 0.74);
     ctx.fillStyle = '#ecf9ff';
     ctx.font = 'bold 84px monospace';
     ctx.fillText(v, 256, 124);
