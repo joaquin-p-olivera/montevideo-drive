@@ -84,6 +84,9 @@ class CoachFinish extends CityMaterial {
         (coat ? droplets : '') +
         (details[this.kind] ?? '') +
         (glass ? pane : ''),
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: glass
+        ? 'finalColor=mix(finalColor,vec4f(.036,.043,.049,1.),wiper);'
+        : '',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: coat
         ? `
         #ifdef REFLECTION
@@ -94,14 +97,6 @@ class CoachFinish extends CityMaterial {
         let tintRain: vec3f = vec3f(.38,.53,.73)*uniforms.carFilm.w;
         finalRadianceScaled=finalRadianceScaled*(1.+.32*wetCoat-.75*fleck)+
           tintRain*((.022+.15*wetCoat+.14*pow(1.-min(1.,clearView),4.))*coatSky+fleck*(.23+1.9*glintRain));
-        ${
-          glass
-            ? `
-          finalDiffuse*=1.-wiper;
-          finalRadianceScaled=mix(finalRadianceScaled,vec3f(.005,.006,.008),wiper);
-        `
-            : ''
-        }
         #endif
       `
         : '',

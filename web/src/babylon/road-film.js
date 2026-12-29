@@ -35,7 +35,7 @@ export function windshield(base, top) {
   return `
   let spanW: f32 = (coachP.y-${base})/${(top - base).toFixed(3)};
   let windshieldMask: f32 = smoothstep(.24,.4,coachP.x)*(1.-smoothstep(.59,.66,abs(coachP.z)))*step(.0,spanW);
-  let phaseW: f32 = fract(uniforms.carFilm.x*.93);
+  let phaseW: f32 = fract(uniforms.carFilm.x*.93)*uniforms.carFilm.z;
   let angleW: f32 = .065+1.42*(.5-.5*cos(6.283185*phaseW));
   let bladeDir: vec2f = vec2f(cos(angleW),sin(angleW));
   var bladeMask: f32 = 0.;
@@ -51,7 +51,7 @@ export function windshield(base, top) {
     sweptMask=max(sweptMask,areaW*(1.-smoothstep(.08,1.23,ageW)));
     bladeMask=max(bladeMask,step(0.,travelW)*step(travelW,.56)*(1.-smoothstep(.005,.013,widthW)));
   }
-  let wiper: f32 = bladeMask*windshieldMask*uniforms.carFilm.z;
+  let wiper: f32 = bladeMask*windshieldMask;
   let moisture: f32 = uniforms.carFilm.y*(1.-sweptMask*windshieldMask*uniforms.carFilm.z);
   surfaceAlbedo*=1.-.30*moisture;
   `;

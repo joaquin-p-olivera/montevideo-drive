@@ -161,6 +161,26 @@ export async function installHero(scene, pilot, shadow) {
   return assembleHero(parts, scene, pilot, shadow);
 }
 
+// In hero-sedan.glb two disconnected rubber strips are baked into 'body'.
+// Remove only whole faces in the measured strip bounds. The glass shader
+// draws both the parked and sweeping blades, including on the return stroke.
+function withoutStaticBlades(positions, indices) {
+  const blade = (i) => {
+    const x = positions[3 * i],
+      y = positions[3 * i + 1],
+      z = positions[3 * i + 2];
+    return x >= 1.086 && x < 1.23 && y > 0.965 && y < 1.037 && Math.abs(z) < 0.709;
+  };
+  const kept = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2];
+    if (!blade(a) || !blade(b) || !blade(c)) kept.push(a, b, c);
+  }
+  return kept;
+}
+
 export function assembleHero(model, scene, pilot, shadow) {
   const parent = scene.getTransformNodeByName('Player');
   const axles = parent.getChildren((n) => n.name === 'Axle');
@@ -186,7 +206,10 @@ export function assembleHero(model, scene, pilot, shadow) {
     const data = new VertexData();
     data.positions = position.array;
     data.normals = normal.array;
-    data.indices = geometry.index.array;
+    data.indices =
+      name === 'body' && !pilot.riveraTrial
+        ? withoutStaticBlades(position.array, geometry.index.array)
+        : geometry.index.array;
     const rgba = (data.colors = new Float32Array(position.count * 4));
     for (let i = 0; i < position.count; i++) {
       rgba[4 * i] = color.getX(i);
