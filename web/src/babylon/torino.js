@@ -1,6 +1,16 @@
+import { splitLamps, telltales } from './torino-lights.js';
 import { roofSeal } from './torino-trim.js';
 import { extractSteering } from './torino-wheel.mjs';
-import { Quaternion, Vector3, Mesh, PBRMaterial, TransformNode, VertexData } from '@babylonjs/core';
+import {
+  CreateBox,
+  CreateSphere,
+  Quaternion,
+  Vector3,
+  Mesh,
+  PBRMaterial,
+  TransformNode,
+  VertexData,
+} from '@babylonjs/core';
 import { assetBytes, assetStreams } from './asset-streams.js';
 import { doorPose } from '../bus-doors.js';
 import { busAtlas, serviceDisplay } from './bus-atlas.js';
@@ -40,6 +50,14 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
   }
   heads.emissiveTexture = paint.albedoTexture;
   tails.emissiveTexture = paint.albedoTexture;
+  const lamps = {};
+  for (const id of ['main', 'left', 'right']) {
+    const lens = (lamps[id] = new PBRMaterial('027 ' + id, scene));
+    lens.albedoTexture = paint.albedoTexture;
+    lens.backFaceCulling = false;
+    lens.roughness = 0.24;
+  }
+  const dash = telltales(scene, group, texture);
   let steering;
   const axis = new Vector3(-0.32, 0.285, 0).normalize();
   const axles = [],
@@ -93,6 +111,7 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
       }
       mesh.parent = doors.get(id).pivot;
     }
+    if (name === 'body' || name === 'headlights') splitLamps(scene, group, name, data, lamps);
     const origin = mesh.parent === group ? mesh.position : mesh.parent.position;
     for (let j = 0; j < data.positions.length; j += 3) {
       data.positions[j] -= origin.x;
@@ -140,17 +159,43 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
       }
     panel.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
   }
-  decal(0, 0, 1024, 192, (u, v) => [local(12.18 - 0.086 * v), 2.75 + 0.342 * v, 1.94 * (0.5 - u)]);
+  // Sloping destination housing connects the flat display to the curved brow.
+  const bezel = CreateBox('027 marco LED', { width: 0.17, height: 0.357, depth: 1.93 }, scene);
+  bezel.parent = group;
+  bezel.rotation.z = Math.atan(0.25);
+  bezel.position.set(5.676, 2.89, 0);
+  const rubber = (bezel.material = new PBRMaterial('027 burlete', scene));
+  rubber.albedoColor.set(0.012, 0.014, 0.017);
+  rubber.roughness = 0.62;
+  rubber.metallic = 0;
+  decal(0, 0, 1024, 192, (u, v) => [5.801 - 0.073 * v, 2.765 + 0.292 * v, 1.886 * (0.5 - u)]);
+  // Clearance lights at the corners and above the route number panel.
+  const amber = new PBRMaterial('027 gálibo', scene);
+  amber.albedoColor.set(0.68, 0.16, 0.008);
+  amber.metallic = 0.15;
+  amber.roughness = 0.22;
+  const markers = [-1.006, -0.17, 0, 0.17, 1.006].map((z) => {
+    const lens = CreateSphere(
+      'gálibo',
+      { diameterX: 0.05, diameterY: 0.043, diameterZ: 0.055, segments: 6 },
+      scene
+    );
+    if (Math.abs(z) > 0.9) lens.position.set(5.672, 2.966, z);
+    else lens.position.set(5.695, 3.079, z);
+    lens.material = amber;
+    return lens;
+  });
+  Mesh.MergeMeshes(markers).parent = group;
   decal(512, 352, 512, 160, (u, v) => [local(12.285), 0.518 + 0.137 * v, 0.44 * (0.5 - u)]);
   decal(512, 352, 512, 160, (u, v) => [local(0.023), 1.09 + 0.136 * v, 0.44 * (u - 0.5)]);
   decal(704, 192, 320, 160, (u, v) => [local(12.266), 1.21 + 0.095 * v, 0.19 * (0.5 - u) + 0.41]);
-  decal(0, 0, 1024, 192, (u, v) => [local(9.54 + 0.855 * u), 1.562 + 0.155 * v, 1.259]);
+  // Upper pane immediately behind the front door. Follow the window
+  // rake and sit just proud of the sliding sash above the crossbar.
+  decal(0, 0, 1024, 192, (u, v) => {
+    const y = 2.605 + 0.226 * v;
+    return [local(9.9175) + 1.2 * (u - 0.5), y, 1.238 - 0.065 * (y - 1.84)];
+  });
   for (const side of [-1, 1]) {
-    decal(0, 192, 704, 160, (u, v) => [
-      local(8.94 + side * (u - 0.5) * 0.86),
-      1.406 + 0.195 * v,
-      1.251 * side,
-    ]);
     decal(704, 192, 320, 160, (u, v) => [
       local(4.14 + side * (u - 0.5) * 0.34),
       1.485 + 0.16 * v,
@@ -181,6 +226,7 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
     group,
     update(power) {
       display(driver.service);
+      amber.emissiveColor.set(0.24 + 3 * power, 0.052 + 0.85 * power, 0.01);
       if (steering)
         Quaternion.RotationAxisToRef(
           axis,
@@ -196,10 +242,22 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
       }
       for (const { door, side, pivot, base } of doors.values()) {
         const rest = doorPose('diesel', door, side, 0);
-        const pose = doorPose('diesel', door, side, driver.doors.leaves[door].travel);
+        const leafWidth = (local(openings[door][1]) - local(openings[door][0])) / 2;
+        const pose = doorPose('diesel', door, side, driver.doors.leaves[door].travel, leafWidth);
         pivot.position.set(base.x + pose.x - rest.x, 0, base.z + pose.z - rest.z);
         pivot.rotation.y = pose.yaw;
       }
+      const lights = driver.doors.lighting;
+      dash(lights, power);
+      for (const [id, side] of [
+        ['left', 1],
+        ['right', -1],
+      ]) {
+        const f = lights && (lights.flashing === side || lights.flashing === 2) ? lights.filament : 0;
+        lamps[id].emissiveColor.set(13 * f, 3.1 * f, 0.032 * f);
+      }
+      const high = lights?.mode === 'alta' ? 1 : 0;
+      lamps.main.emissiveColor.set(high * 9, high * 8.4, high * 7.3);
       heads.emissiveColor.set(power * 5, power * 4.3, power * 3.3);
       tails.emissiveColor.set(driver.braking ? 4 : power * 1.25, 0.03, 0.01);
     },

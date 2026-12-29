@@ -113,7 +113,8 @@ for y, x in [(0, 362), (164, 768)]:
     box(205, y, 680, 35, navy)
     box(205, y + 35, 680, 0.9, "#b1b7bf")
     box(205, y + 78, 680, 5, red)
-    box(x - 13, y + 76, 26, 9, "#e1e3e3")
+    if y == 0:
+        box(x - 13, y + 76, 26, 9, "#e1e3e3")
 
     for j in [298, 425, 535, 645, 775]:
         box(j, y + 2, 0.6, 72, "#999c9d")
@@ -123,7 +124,7 @@ for y, x in [(0, 362), (164, 768)]:
         box(j, y + 26, 5, 2, "#ec8c14")
     box(205, y + 151, 678, 2, "#7f8589")
     box(205, y + 154, 678, 1, "#ffffff")
-for x in [302, 548, 813]:
+for x in [302, 813]:
     box(x, 168, 66, 132, "#eeeeed")
     box(x, 168, 66, 6, navy)
 # Front and rear sweeps
@@ -144,6 +145,9 @@ box(73, 10, 58, 15, "#101928")
 box(78, 12, 48, 11, "#165478")
 label(102, 17, "STP 0027", 6, "#fdde82")
 box(870, 408, 90, 72, "#eceeed")
+# Solid swatches for aperture reveals, rubber and aluminium sliders.
+box(710, 417, 25, 25, "#14191d")
+box(740, 417, 25, 25, "#555a60")
 atlas.paste(skin)
 tiles = {31: (0, 0, 2048, 1024)}
 ids = [
@@ -155,6 +159,13 @@ for j, i in enumerate(ids):
     x = j % 8 * 256
     y = 1024 + j // 8 * 256
     a = tex(i).convert("RGB").resize((252, 252))
+    if (x, y) == (768, 1792):
+        # Both the horn pad and the separate raised medallion have UVs here.
+        pad = ImageDraw.Draw(a)
+        for cx, cy, radius in [(128, 118, 14), (127, 188, 26)]:
+            for r in range(radius, 0, -1):
+                shade = 29 if r == radius else 69 if r == radius - 1 else 48 + 9 * r // radius
+                pad.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(shade, shade + 1, shade + 2))
     atlas.paste(a, (x + 2, y + 2))
     tiles[i] = (x + 2, y + 2, 252, 252)
 print("tiles", len(ids))
@@ -189,8 +200,13 @@ for i in range(47):
     if i in (35, 42):
         part[:] = "backAxle"
         part[p[f, 1].mean(1) > 7] = "frontAxle"
-    if i in (7, 12, 14, 17, 24, 27, 28, 31, 32, 37):
+    if i in (7, 12, 14, 17, 18, 24, 27, 28, 31, 32, 37):
         for ix, l, h in components(i):
+            # Remove the recessed destination cassette, including its lens.
+            if (i in (12, 17, 18, 32) and l[0] > 2.62 and l[1] > 9.47
+                    and h[1] < 10.45 and 1.51 < l[2] < h[2] < 1.75):
+                part[ix] = "skip"
+                continue
             if i in (27, 28):
                 if l[1] > 12 and h[2] < 1.115:
                     part[ix] = "headlights"
@@ -223,31 +239,26 @@ for i in range(47):
         side = np.abs(p[f, 0].mean(1) - 1.452) > 1.07
         inward = (p[f, 0].mean(1) - 1.452) * n[f, 0].mean(1) < -0.55
         part[side & inward] = "skip"
+    # Remove the original right-hand sashes, the narrow quarter-light
+    # and the lintel over the third door. Keep the roof and sill intact.
+    if i in (12, 14, 17, 24, 31, 32, 37):
+        z, station, height = p[f].mean(1).T
+        band = (z > 2.54) & (station > 3.075) & (station < 10.735)
+        part[band & (height > 1.825) & (height < 2.969)] = "skip"
+    if i == 31:
+        # Replace the belt below the new windows, including the sign recess.
+        q = p[f]
+        part[(q[:, :, 0].min(1) > 2.57) & (q[:, :, 1].min(1) > 3.06)
+             & (q[:, :, 1].max(1) < 10.76) & (q[:, :, 2].min(1) > 1.285)
+             & (q[:, :, 2].max(1) < 1.86)] = "skip"
     p = (p[:, [1, 2, 0]] - [6.15, 0, 1.4524]) * [0.966, 1, 1]
     n = n[:, [1, 2, 0]]
-    if i in (12, 32):
-        # Reuse the adjacent Marcopolo sash instead of a rectangular placeholder.
+    if i == 12:
+        # The rear quarter window also has a thin seal prone to bridging.
         for ix, l, h in components(i):
-            if l[0] < 2.51 or l[1] < 4.66 or h[1] > 6.07 or l[2] < 1.82:
-                continue
-            if i == 12 and len(ix) > 120:
-                # Preserve the thin frame. Reducing it can bridge the window opening.
-                add("body", p, f[ix], n, u)
+            if l[0] > 2.55 and h[1] < 1.80 and l[2] > 1.83:
+                add("body", p, f[ix], n, u, 0.78)
                 part[ix] = "skip"
-                clone_faces = f[ix]
-            else:
-                clone_faces = f[ix[part[ix] != "skip"]]
-            clone = p.copy()
-            clone[:, 0] = (p[:, 0] - ((5.364 - 6.15) * 0.966)) * 0.865 + (0.606 * 0.966)
-            clone[:, 2] = 1.256 + (p[:, 2] - 1.2) * 0.22
-            add(
-                "glass" if i == 32 else "body",
-                clone,
-                clone_faces,
-                n,
-                u,
-                0.7,
-            )
     for key in np.unique(part):
         if key == "skip":
             continue
@@ -270,20 +281,84 @@ for i in range(47):
         add(key, p, f[part == key], n, u, ratio)
 
 
-# Fixed central bay replacing the Brazilian boarding well
-def panel(lo, hi, z, tile, key="body", a=6.139, b=7.363):
-    p = np.array([[(x - 6.15) * 0.966, y, z] for y in [lo, hi] for x in [a, b]])
-    add(
-        key,
-        p,
-        np.array([[0, 1, 2], [1, 3, 2]]),
-        np.tile([0, 0, 1], (4, 1)),
-        np.array([[x / 960, y / 960] for y in tile for x in [478, 540]]),
-    )
+# Rebuild the closed centre bay using the same cross section and UV
+# stations as the skirt on either side, including its rolled lower edge.
+profile = [
+    (0.401, 1.160), (0.426, 1.178), (0.452, 1.187), (0.704, 1.213),
+    (0.982, 1.235), (1.290, 1.235),
+]
 
 
-panel(0.401, 1.855, 1.235, [166, 251])
-panel(1.845, 2.976, 1.242, [100, 110], "body", 6.155, 7.35)
+def side_strip(lo, hi, profile):
+    skirt, skin_uv = [], []
+    for y, z in profile:
+        for x in (lo, hi):
+            skirt.append([(x - 6.15) * 0.966, y, z])
+            skin_uv.append([548.24 + (x - 6.179) * 57.74, 167.39 + (y - 0.401) * 57.71])
+    strip = [[i, i + 1, i + 2] if i % 2 == 0 else [i, i + 2, i + 1]
+             for i in range(len(skirt) - 2)]
+    add("body", np.array(skirt), np.array(strip), np.tile([0, 0, 1], (len(skirt), 1)),
+        np.array(skin_uv) / 960)
+
+
+side_strip(6.178, 7.331, profile)
+side_strip(3.065, 10.749, [(1.289, 1.235), (1.837, 1.232)])
+
+
+def surface(points, faces, swatch, key="body"):
+    # The belt leans inward toward the roof. Offset along Z for the
+    # raised seals and recessed glass, in metres in the local bus frame.
+    vertices = np.array([[x, y, 1.232 - 0.065 * (y - 1.84) + offset]
+                         for x, y, offset in points])
+    add(key, vertices, np.array(faces), np.tile([0, 0.065, 0.998], (len(points), 1)),
+        np.tile([swatch / 960, 430 / 960], (len(points), 1)))
+
+
+def rail(x0, x1, y0, y1, d, swatch):
+    surface([(x0, y0, d), (x1, y0, d), (x1, y1, d), (x0, y1, d)],
+            [(0, 1, 2), (0, 2, 3)], swatch)
+
+
+def window(a, b):
+    # Concentric rounded contours share the same corner samples. Generate
+    # the surround as a ring so simplification cannot span a pane.
+    def ring(inset, radius, depth):
+        loop = []
+        for corner, (sx, sy) in enumerate([(1, 1), (-1, 1), (-1, -1), (1, -1)]):
+            cx = (b if sx > 0 else a) - sx * (inset + radius)
+            cy = (2.978 if sy > 0 else 1.837) - sy * (inset + radius)
+            for angle in np.linspace(corner, corner + 1, 5) * np.pi / 2:
+                loop.append((cx + radius * np.cos(angle), cy + radius * np.sin(angle), depth))
+        return loop
+
+    outer = ring(0, 0.002, 0)
+    count = len(outer)
+    faces = []
+    for i in range(count):
+        j = (i + 1) % count
+        faces.extend([(i, j, count + i), (j, count + j, count + i)])
+    for inset, radius, depth, color in [
+        (0.024, 0.091, 0, 900), (0.036, 0.079, 0.009, 722),
+        (0.057, 0.058, 0.009, 722), (0.064, 0.051, -0.008, 722)
+    ]:
+        inner = ring(inset, radius, depth)
+        surface(outer + inner, faces, color)
+        outer = inner
+    surface(outer + [((a + b) / 2, 2.405, -0.008)],
+            [(i, (i + 1) % count, count) for i in range(count)], 722, "glass")
+    mid = (a + b) / 2
+    rail(a + 0.049, b - 0.049, 2.379, 2.424, 0.004, 722)
+    rail(a + 0.053, b - 0.053, 2.413, 2.420, 0.005, 750)
+    rail(mid - 0.009, mid + 0.009, 2.424, 2.923, 0.002, 722)
+
+
+# Divide the space between the two passenger doors into five equal bays.
+edges = (np.linspace(3.190, 10.665, 6) - 6.15) * 0.966
+for left, right in zip(edges, edges[1:]):
+    window(left, right)
+rail((3.064 - 6.15) * 0.966, edges[0], 1.837, 2.978, 0, 900)
+rail(edges[-1], (10.750 - 6.15) * 0.966, 1.837, 2.978, 0, 900)
+
 r = io.BytesIO(
     subprocess.run(
         ["node", Path(__file__).with_name("reduce-torino.cjs")],

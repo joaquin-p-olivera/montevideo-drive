@@ -208,9 +208,19 @@ export function synth(ctx) {
     volume(value) {
       ramp(master.gain, value, 0.01);
     },
-    relay(on) {
-      hit(on ? 1480 : 1060, 0.075, 0.038);
-      hit(3100, 0.12, 0.022, 0, true);
+    relay(on, delay = 0) {
+      hit(on ? 1480 : 1060, 0.075, 0.038, delay);
+      hit(3100, 0.12, 0.022, delay, true);
+    },
+    busDoor(open, stop, delay = 0) {
+      if (stop) {
+        hit(open ? 125 : 92, open ? 0.09 : 0.17, 0.18, delay);
+        hit(820, 0.12, 0.085, delay + 0.014, true);
+      } else {
+        hit(420, 0.1, 0.12, delay);
+        hit(open ? 1950 : 1320, 0.31, 0.52, delay + 0.016, true);
+        hit(680, 0.14, 0.68, delay + 0.03, true);
+      }
     },
     horn(on) {
       for (const note of horns) ramp(note.level, on ? 0.095 : 0, 0.009);
@@ -321,6 +331,7 @@ export function drivingAudio(car, input, traffic) {
   slider.addEventListener('pointerup', () => slider.blur());
 
   // Trigger on key events so a short honk survives a slow render frame.
+  const strokes = new WeakMap();
   const release = () => audio?.horn(false);
   addEventListener('keydown', (e) => {
     if (
@@ -361,8 +372,18 @@ export function drivingAudio(car, input, traffic) {
     },
     update(player, dt, signal = false, bus) {
       if (!audio || ctx.state !== 'running' || document.hidden) return;
-      if (player === car && signal !== flashing) audio.relay(signal);
-      flashing = player === car && signal;
+      const audible = bus ? !!bus.doors.lighting : player === car;
+      if (audible && signal !== flashing) audio.relay(signal);
+      flashing = audible && signal;
+      if (bus?.doors.lighting) {
+        for (const leaf of bus.doors.leaves) {
+          const prev = strokes.get(leaf);
+          const stopped = leaf.travel === Number(leaf.open);
+          if (prev ? prev.open !== leaf.open : !stopped) audio.busDoor(leaf.open, false);
+          if (prev && !prev.stopped && stopped) audio.busDoor(leaf.open, true);
+          strokes.set(leaf, { open: leaf.open, stopped });
+        }
+      }
       let motor;
       if (!bus && player === car) {
         const { x, y } = car.pos;

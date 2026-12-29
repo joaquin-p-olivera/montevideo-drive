@@ -29,6 +29,6 @@ Download the two upstream glTF-Binary GLBs as `truck.glb` and `people.glb` into 
 
 [Street models and photogrammetric foliage sources and adaptations](buceo/RIVERA.md)
 
-## CUTCSA 027
+## Torino 027
 
 [Marcopolo Torino VW17-230 by FrankFkN, CC BY 4.0, adapted for Montevideo Drive](buceo/torino.md) · `buceo/torino.glb.gz`.
