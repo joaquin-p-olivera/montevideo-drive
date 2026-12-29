@@ -1,3 +1,4 @@
+import { DryGround } from '../rivera-lab/dry-ground.js';
 import { filmTexture } from './film.js';
 import { Texture } from '@babylonjs/core';
 import { pavementField, rainField } from './rain-field.js';
@@ -192,6 +193,10 @@ function sidewalk(texture, tiles, rough, stone, district) {
 }
 
 export function dampPaving(materials, wet, play = false) {
+  for (const kind of ['road', 'road_concrete', 'mark', 'sidewalk', 'curb']) {
+    const finish = materials.get(kind)?.pluginManager?.getPlugin('Dry ground');
+    if (finish) finish.dry = !wet;
+  }
   for (const kind of ['sidewalk', 'promenade', 'beach-path', 'curb']) {
     const mat = materials.get(kind);
     if (!mat) continue;
@@ -266,6 +271,7 @@ export async function finishGround(
     return;
   }
   if (!['road', 'road_concrete', 'mark', 'sidewalk', 'curb'].includes(kind)) return;
+  if (block && district) new DryGround(mat);
   if (kind === 'curb') {
     mat.metallicTexture = texture('./textures/concrete_pavement_rough_1k.jpg');
     mat.metallicTexture.gammaSpace = false;
