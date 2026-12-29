@@ -173,7 +173,7 @@ export function coverageEdges(name, stage, code, displayEdges = false) {
     let bound=min(0.050,0.24*contrast);
     // Restore a little slope across resolved edges, using the smoothed
     // value so isolated changes in the original center stay suppressed.
-    let slope=${displayEdges ? '0.16' : '0.27'}*(FxaaLuma(stroke)-0.5*FxaaLuma(high+low));
+    let slope=${displayEdges ? '0.06' : '0.27'}*(FxaaLuma(stroke)-0.5*FxaaLuma(high+low));
     let correction=clamp((luma-mean)*gain+slope*edgeTrust,-bound,bound);
     let corrected=clamp(stroke.rgb+vec3f(correction),low.rgb,high.rgb);
     fragmentOutputs.color=vec4f(corrected,center.a);

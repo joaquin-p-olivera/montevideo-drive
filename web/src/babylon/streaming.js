@@ -176,7 +176,20 @@ export function streaming(
   function release(tile) {
     if (landing.delete(tile)) landingBytes -= tile.bytes;
     if (!tile.mesh) return;
+    // Babylon 9.40 clears values but leaves keys in both long-lived lookup
+    // tables. Streaming assigns fresh IDs on every return. Remove only the
+    // vacated slots, never a live geometry (including index zero).
+    const { uniqueId, geometry, material } = tile.mesh;
+    const geometryId = geometry?.uniqueId;
     tile.mesh.dispose(false, false);
+    // Velocity history is owned by a shared material, not the disposed mesh.
+    // A remount gets a new uniqueId and starts with its current transform.
+    const history = material?.prePassConfiguration?.previousWorldMatrices;
+    if (history) delete history[uniqueId];
+    const geometries = scene._geometriesByUniqueId;
+    if (geometries && geometryId != null && geometries[geometryId] === undefined)
+      delete geometries[geometryId];
+    if (material?.meshMap && material.meshMap[uniqueId] === undefined) delete material.meshMap[uniqueId];
     tile.mesh = null;
     tile.enabled = undefined;
     evictedTiles++;
@@ -361,6 +374,7 @@ export function streaming(
     prefetch: smoothUploads ? prefetch : undefined,
     work: () => ({
       sourceGeometryBytes,
+      residentTiles,
       landingBytes,
       reused,
       residentBytes,

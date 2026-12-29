@@ -44,10 +44,16 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
   const mesh = scene.getMeshByName('wall');
   assert.ok(mesh.isVerticesDataPresent(VertexBuffer.UV2Kind));
   assert.equal(mesh.material, materials.get('wall'));
+  const history = mesh.material.prePassConfiguration.previousWorldMatrices;
+  history[mesh.uniqueId] = mesh.getWorldMatrix().clone();
+  history[player.uniqueId] = player.getWorldMatrix().clone();
   select(-25);
+  assert.ok(history[mesh.uniqueId]);
   assert.equal(view.stats().evictedTiles, 0);
   select(500);
   assert.ok(mesh.isDisposed());
+  assert.equal(Object.hasOwn(history, mesh.uniqueId), false);
+  assert.ok(history[player.uniqueId]);
   assert.ok(mirror.renderList.includes(sky));
   assert.equal(view.stats().residentTiles, 1);
   assert.equal(view.stats().evictedTiles, 4);
@@ -70,6 +76,18 @@ test('the residency window preloads, evicts, and restores WebGPU geometry with s
   assert.ok(scene.getMeshByName('sea').isEnabled());
   select(360);
   assert.equal(scene.getMeshByName('sea'), null);
+
+  // Repeated crossings must not retain one empty dictionary slot per eviction.
+  for (let lap = 0; lap < 20; lap++) {
+    select(0);
+    select(500);
+  }
+  const remaining = scene.getMeshByName('wall');
+  assert.equal(scene._getGeometryByUniqueId(remaining.geometry.uniqueId), remaining.geometry);
+  assert.equal(materials.get('wall').meshMap[remaining.uniqueId], remaining);
+  assert.equal(Object.keys(scene._geometriesByUniqueId).length, scene.geometries.length);
+  assert.equal(Object.keys(materials.get('wall').meshMap).length, 1);
+  assert.equal(Object.keys(materials.get('sea').meshMap).length, 0);
 });
 
 test('only higher profiles extend structural shadows from the ground to the drone', () => {

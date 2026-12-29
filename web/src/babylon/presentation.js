@@ -70,11 +70,37 @@ struct Output {
   let center = (origin+t)/vec2f(size);
   let start = (origin-1.)/vec2f(size);
   let end = (origin+2.)/vec2f(size);
-  let x = l.x*textureSampleLevel(img,linearSampler,vec2f(start.x,center.y),0.).rgb+
-          r.x*textureSampleLevel(img,linearSampler,vec2f(end.x,center.y),0.).rgb;
-  let y = l.y*textureSampleLevel(img,linearSampler,vec2f(center.x,start.y),0.).rgb+
-          r.y*textureSampleLevel(img,linearSampler,vec2f(center.x,end.y),0.).rgb;
-  let color = (core*m.x*m.y+x*m.y+y*m.x)/(m.x+m.y-m.x*m.y);
+  let left = textureSampleLevel(img,linearSampler,vec2f(start.x,center.y),0.).rgb;
+  let right = textureSampleLevel(img,linearSampler,vec2f(end.x,center.y),0.).rgb;
+  let above = textureSampleLevel(img,linearSampler,vec2f(center.x,start.y),0.).rgb;
+  let below = textureSampleLevel(img,linearSampler,vec2f(center.x,end.y),0.).rgb;
+  let x = l.x*left+r.x*right;
+  let y = l.y*above+r.y*below;
+  var color = (core*m.x*m.y+x*m.y+y*m.x)/(m.x+m.y-m.x*m.y);
+  ${
+    unitSlope
+      ? `
+  // Resolve a single step from the area covered by the two inner pixels.
+  // Fade near diagonals where a small camera shift can flip the dominant axis.
+  let weights = vec3f(0.2126,0.7152,0.0722);
+  let gradX = abs(dot((b-a)+(d-c),weights));
+  let gradY = abs(dot((c-a)+(d-b),weights));
+  let horizontal = gradY>=gradX;
+  let first = dot(select(mix(a,c,f.y),mix(a,b,f.x),horizontal),weights);
+  let second = dot(select(mix(b,d,f.y),mix(c,d,f.x),horizontal),weights);
+  let before = dot(select(left,above,horizontal),weights);
+  let after = dot(select(right,below,horizontal),weights);
+  let phase = select(f.x,f.y,horizontal);
+  let extent = abs(before-after);
+  // Travel exceeds the endpoint span for thin strokes and texture reversals.
+  let travel = abs(before-first)+abs(first-second)+abs(second-after);
+  let trust = smoothstep(0.08,0.24,extent)*smoothstep(0.02,0.10,abs(gradX-gradY))*
+      smoothstep(0.10,0.50,abs(first-second)/max(0.001,extent))*
+      (1.-smoothstep(0.02,0.11,travel-extent));
+  let estimate = first+second-mix(after,before,phase);
+  color += vec3f(clamp(estimate-dot(color,weights),-0.08,0.08)*trust*0.8);`
+      : ''
+  }
   return vec4f(clamp(color,lo,hi),1.);
 }`;
 

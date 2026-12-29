@@ -484,7 +484,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       temporal.reprojectHistory = true;
       // MSAA already supplies subpixel coverage. Keep a small, fixed
       // temporal footprint so stopping does not widen it on parked objects.
-      limitJitter(scene, camera, () => (settings.stableCoverage ? 0.1 : history?.jitter));
+      limitJitter(scene, camera, () =>
+        settings.stableCoverage ? (settings.displayEdges ? 0.05 : 0.1) : history?.jitter
+      );
     }
     temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;
@@ -668,6 +670,13 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     frameWork: () => ({
       ...(settings.solano !== undefined || settings.preparePipelines
         ? { pipelines: WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame }
+        : {}),
+      ...(settings.tracePlay
+        ? {
+            meshes: scene.meshes.length,
+            geometries: scene.geometries.length,
+            textures: scene.textures.length,
+          }
         : {}),
       ...bindings?.stats(),
       pipelineDetail: latePipelines?.read(),

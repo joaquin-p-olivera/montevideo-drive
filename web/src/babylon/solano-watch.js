@@ -147,6 +147,11 @@ export function freePlayWatch() {
         memory.push({
           elapsedMs,
           jsHeapBytes: performance.memory?.usedJSHeapSize ?? null,
+          jsHeapCapacityBytes: performance.memory?.totalJSHeapSize ?? null,
+          meshes: work.meshes,
+          geometries: work.geometries,
+          textures: work.textures,
+          residentTiles: work.residentTiles,
           sourceGeometryBytes: work.sourceGeometryBytes,
           residentSectorBytes: work.residentBytes,
           uploadedTiles: work.uploadedTiles,

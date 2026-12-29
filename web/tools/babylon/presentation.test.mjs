@@ -66,7 +66,10 @@ test('unit-slope cubic preserves the sample envelope and uses the existing displ
     enhanced.indexOf('return vec4f(mix') > 0 &&
       enhanced.indexOf('return vec4f(mix') < enhanced.indexOf('textureSampleLevel')
   );
-  assert.doesNotMatch(baseline, /footprint/);
+  assert.doesNotMatch(baseline, /footprint|travel|estimate/);
+  assert.match(enhanced, /travel-extent/);
+  assert.match(enhanced, /abs\(gradX-gradY\)/);
+  assert.match(enhanced, /first\+second-mix\(after,before,phase\)/);
   for (let i = 0; i <= 128; i++) {
     const f = i / 128;
     const l = -f * (1 - f) ** 2,

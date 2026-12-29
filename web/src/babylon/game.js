@@ -197,7 +197,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
-        build: 'ge-v7.2',
+        build: 'ge-v7.3',
         displayEdges: !!engine.displaySize() && settings.displayEdges,
         stableCoverage: settings.stableCoverage && engine.motionAA,
         presentation: engine.displaySize(),

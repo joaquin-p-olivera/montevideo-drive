@@ -313,6 +313,10 @@ test('free-play memory samples stay bounded, keep the initial value and exclude 
       1,
       {
         residentBytes: n * 100,
+        meshes: 50,
+        geometries: 40,
+        textures: 20,
+        residentTiles: 5,
         uploadedTiles: n + 5,
         evictedTiles: n,
         bindGroupResets: n,
@@ -331,6 +335,10 @@ test('free-play memory samples stay bounded, keep the initial value and exclude 
   assert.equal(memory[0].elapsedMs, 0);
   assert.equal(memory[1].elapsedMs, 210000);
   assert.equal(memory.at(-1).residentSectorBytes, 20000);
+  assert.equal(memory.at(-1).meshes, 50);
+  assert.equal(memory.at(-1).geometries, 40);
+  assert.equal(memory.at(-1).textures, 20);
+  assert.equal(memory.at(-1).residentTiles, 5);
   assert.equal(memory.at(-1).bindGroupResets, 200);
   assert.equal(memory.at(-1).evictedTiles, 200);
 });
