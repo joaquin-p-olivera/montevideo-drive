@@ -44,5 +44,33 @@
       "minDistanceM": 0.862,
       "closestTick": 675
     }
+  },
+  "group": {
+    "frames": 360,
+    "calls": {
+      "median": 511.0,
+      "p95": 535
+    },
+    "activeIndices": {
+      "median": 2683905.0,
+      "p95": 2887581
+    },
+    "residentBytes": {
+      "median": 60950244.0,
+      "p95": 60950244
+    },
+    "nearestM": 0.614,
+    "participants": [
+      0,
+      14,
+      188,
+      279,
+      281
+    ],
+    "responses": [
+      "brush",
+      "bump",
+      "yield"
+    ]
   }
 }

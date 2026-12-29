@@ -1,0 +1,95 @@
+{
+  "base": "f1dd05d",
+  "version": "ef10561",
+  "node": "24.22.3",
+  "cpu": "Intel Xeon Platinum 8573C",
+  "engine": "Babylon NullEngine",
+  "stepHz": 60,
+  "warmupPasses": 2,
+  "measuredPasses": 6,
+  "stepsPerPass": 810,
+  "medianOfRuns": {
+    "before": {
+      "medianUs": 1006,
+      "p95Us": 1571
+    },
+    "after": {
+      "medianUs": 978,
+      "p95Us": 1490
+    }
+  },
+  "runs": [
+    {
+      "before": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 1006,
+        "p95Us": 1571,
+        "nearestM": 0.079,
+        "events": []
+      },
+      "after": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 978,
+        "p95Us": 1464,
+        "nearestM": 0.6,
+        "events": [
+          "yield",
+          "brush",
+          "bump"
+        ]
+      }
+    },
+    {
+      "before": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 1010,
+        "p95Us": 1578,
+        "nearestM": 0.079,
+        "events": []
+      },
+      "after": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 983,
+        "p95Us": 1548,
+        "nearestM": 0.6,
+        "events": [
+          "yield",
+          "brush",
+          "bump"
+        ]
+      }
+    },
+    {
+      "before": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 962,
+        "p95Us": 1508,
+        "nearestM": 0.079,
+        "events": []
+      },
+      "after": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 969,
+        "p95Us": 1490,
+        "nearestM": 0.6,
+        "events": [
+          "yield",
+          "brush",
+          "bump"
+        ]
+      }
+    }
+  ]
+}
