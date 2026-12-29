@@ -78,12 +78,17 @@ function finishes(scene, district) {
       if (kind === 'stone') mat.albedoColor.set(1.95, 1.85, 1.68);
     } else if (kind === 'glass' || balcony) {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      // A guard and a sliding door can reflect the sun into the same
-      // pixels. Broaden the direct glint without dimming the street probe.
       mat.alpha = kind === 'rail' ? 0.48 : 0.32;
-      mat.roughness = balcony ? 0.285 : 0.108;
+      mat.roughness = balcony ? 0.39 : 0.108;
       mat.metallic = balcony ? 0 : 0.19;
-      if (balcony) mat.specularIntensity = 0.24;
+      if (balcony) {
+        // Both glass layers reflect the sun over the metal frames. Weight
+        // each highlight by opacity so the frames still read at grazing angles.
+        mat.useRadianceOverAlpha = false;
+        mat.useSpecularOverAlpha = false;
+        mat.metallicF0Factor = 0.16;
+        mat.specularIntensity = 0.02;
+      }
       mat.environmentIntensity = 1.38;
       if (kind === 'rail') {
         mat.albedoTexture = image('./textures/rivera/diamantis-rail.jpg');
