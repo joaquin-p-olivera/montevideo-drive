@@ -285,7 +285,7 @@ class Exposure extends CityMaterial {
  // Short worn paint return in front of Ta-Ta, visible in the street survey.
  let paintRun: f32 = (1.-smoothstep(1.1,1.6,abs(blockMetres.x-102.8))) * (1.-smoothstep(5.2,5.5,abs(blockMetres.y+17.)));
  let paintLoss: f32 = smoothstep(.12,.53,grit);
- let curbRed: vec3f = mix(vec3f(1.),vec3f(.86,.19,.15),paintRun*(.62+.38*paintLoss));
+ let curbRed: vec3f = mix(vec3f(1.),vec3f(.86,.19,.15),paintRun*(.62+.38*paintLoss)${this._material.pluginManager?.getPlugin('Dry ground') ? '*(1.-tataWear)' : ''});
  finalDiffuse *= curbRed;
  #ifdef REFLECTION
  finalIrradiance *= curbRed;

@@ -5,7 +5,7 @@ const masonry = ['brick', 'plaster', 'wall', 'lime', 'plinth', 'columns', 'trim'
 // The two projections deliberately have different orientations and periods.
 // Preserve the source UVs for the registered cracks, slab joints and mortar.
 // Sample before the distance test so mip derivatives also work on its edge.
-export function wearLayer(kind) {
+export function wearLayer(kind, dryGround = false) {
   const street = kind === 'road' || kind === 'road_concrete';
   const walk = kind === 'sidewalk' || kind === 'retail-paving';
   const curb = kind === 'curb';
@@ -37,7 +37,7 @@ export function wearLayer(kind) {
         ? `
     let scuff: f32 = smoothstep(.19,.62,fine.r+.42*bed);
     let turn: f32 = (1.-smoothstep(5.,9.,abs(station.x-99.)))*(1.-smoothstep(6.,10.,abs(station.y+15.)));
-    tint=mix(vec3f(1.),vec3f(1.15,.24,.17),turn*(.54+.46*scuff))*(1.+.65*stone);`
+    tint=mix(vec3f(1.),vec3f(1.15,.24,.17),turn*(.54+.46*scuff)${dryGround ? '*(1.-tataWear)' : ''})*(1.+.65*stone);`
         : `
     // Stretch the low band vertically without stretching the surface pores.
     let rain: f32 = (1.-smoothstep(.12,.44,broad.r+.16*stone))*.25;
@@ -88,7 +88,10 @@ class CornerWear extends CityMaterial {
     if (stage === 'fragment')
       return {
         CUSTOM_FRAGMENT_DEFINITIONS: 'var mineralFieldSampler: sampler; var mineralField: texture_2d<f32>;',
-        CUSTOM_FRAGMENT_BEFORE_LIGHTS: wearLayer(this._material.name),
+        CUSTOM_FRAGMENT_BEFORE_LIGHTS: wearLayer(
+          this._material.name,
+          !!this._material.pluginManager?.getPlugin('Dry ground')
+        ),
       };
   }
 }

@@ -46,30 +46,44 @@ const asphalt = `
   let matrixTint: vec3f = mix(vec3f(.67,.72,.79),vec3f(.30,.345,.41),infill);
   finish = matrixTint*(1.-.78*pitch)*(1.-.12*tyre-.44*gutter+.12*grain);
 `;
+// Only the TaTa side of Rivera. Share the station and joint width across
+// the horizontal stone and its vertical face. Fade out towards the crossing.
+const course = `
+  let tata: f32 = (1.-smoothstep(4.,8.,abs(sd.x+3.)))*(1.-smoothstep(.2,.42,abs(sd.y-5.254)));
+  let seam: f32 = abs(fract(sd.x*.8+.5)-.5)*1.25;
+  let cutAge: f32 = fract(floor(sd.x*.8+.5)*.61803);
+  let widthJoint: f32 = .012+tata*(.012*cutAge-.003);
+  let joint: f32 = (1.-smoothstep(.005,widthJoint+pixel,seam))*widthJoint/(widthJoint+pixel);
+`;
 const slabs = `
   let tile: vec2f = survey*(6./1.85);
   let edge: vec2f = abs(fract(tile+.5)-.5)*(1.85/6.);
   let gap: f32 = min(edge.x,edge.y);
   let rim: f32 = 1.-smoothstep(.003,.011+pixel,gap);
-  let joint: f32 = (1.-smoothstep(.0015,.0035+pixel,gap))*.006/(.006+pixel);
+  let tileJoint: f32 = (1.-smoothstep(.0015,.0035+pixel,gap))*.006/(.006+pixel);
   let batch: vec2f = floor(tile/vec2f(10.,7.));
   let lot: f32 = fract(52.982*fract(dot(batch,vec2f(.06711,.00584))));
   let stain: f32 = 1.-smoothstep(.02,.35+.11*grain,abs(verge));
   finish=mix(vec3f(.49,.46,.405),vec3f(1.24,1.30,1.37),lot);
-  finish*=1.-.34*stain+.16*grain+.27*rim-.72*joint;
+  finish*=1.-.34*stain+.16*grain+.27*rim-.72*tileJoint;
   let cap: f32 = 1.-smoothstep(.134,.15+pixel,abs(verge)+.022*grain);
-  let seam: f32 = abs(fract(sd.x*.8+.5)-.5)*1.25;
-  let jointCap: f32 = (1.-smoothstep(.005,.012+pixel,seam))*.012/(.012+pixel);
-  finish=mix(finish,vec3f(1.76,1.68,1.59)*(1.-.86*jointCap+.13*grain),cap);
+  ${course}
+  let crown: vec3f = mix(vec3f(1.76,1.68,1.59),vec3f(1.51,1.52,1.49),tata);
+  finish=mix(finish,crown*(1.-.86*joint+.13*grain),cap);
 `;
 const kerb = `
-  let seam: f32 = abs(fract(sd.x*.8+.5)-.5)*1.25;
-  let joint: f32 = (1.-smoothstep(.005,.012+pixel,seam))*.012/(.012+pixel);
+  ${course}
+  // The original corner and block passes each paint the same return.
+  // Leave intermittent pigment at the crown instead of two solid coats.
+  let stoneAge: f32 = fract(floor(sd.x*.8)*.61803);
+  tataWear=weight*tata*(.78+.2*stoneAge);
   // promenade.js maps the vertical 15 cm face into the first twelfth of V.
   var lip: f32 = 0.;
   #ifdef ALBEDO
   lip=smoothstep(.71,.97,fragmentInputs.vAlbedoUV.y*12.+.065*grain);
-  normalW=normalize(normalW+vec3f(0.,1.,0.)*weight*lip*(1.15-.75*joint));
+  let face: f32 = smoothstep(.07,.32,fragmentInputs.vAlbedoUV.y*12.);
+  let bevel: f32 = lip+tata*face*(1.-lip)*(.31+.08*stoneAge+.05*grain);
+  normalW=normalize(normalW+vec3f(0.,1.,0.)*weight*bevel*(1.15-.75*joint));
   #endif
   let chip: f32 = smoothstep(.58,.9,grain)*lip;
   finish=vec3f(2.35,2.22,2.12)*(1.+.34*lip-.36*chip+.18*grain)*(1.-.72*joint);
@@ -104,7 +118,9 @@ export class DryGround extends CityMaterial {
     if (stage !== 'fragment') return null;
     const [finish, lo, hi] = treatments[this._material.name];
     return {
-      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `{
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+      ${finish === kerb ? 'var tataWear: f32 = 0.;' : ''}
+      {
         ${footprint}
         let pixel: f32 = max(.0005,length(fwidth(survey))*.5);
         if(weight>0.){

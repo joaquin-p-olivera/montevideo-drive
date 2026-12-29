@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NullEngine, PBRMaterial, Scene, ShaderLanguage } from '@babylonjs/core';
+import { cornerFinish } from '../../src/babylon/corner-finish.js';
 import { dampPaving } from '../../src/babylon/ground.js';
 import { DryGround, sections } from '../../src/rivera-lab/dry-ground.js';
 import { streetSurvey } from './street-survey.mjs';
@@ -27,6 +28,29 @@ test('dry finishes follow the material weather switch, including paint', () => {
       let weight;
       finish.bindForSubMesh({ updateFloat: (_, v) => (weight = v) });
       assert.equal(weight, wet ? 0 : 1);
+    }
+  }
+  engine.dispose();
+});
+
+test('only the detailed curb gives the corner paint a shared dry wear mask', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  for (const kind of ['curb', 'sidewalk', 'road']) {
+    const mat = new PBRMaterial(kind, scene);
+    cornerFinish(mat, () => ({}));
+    const corner = mat.pluginManager.getPlugin('Rivera weathering');
+    const source = (plugin, language) =>
+      plugin.getCustomCode('fragment', language).CUSTOM_FRAGMENT_BEFORE_LIGHTS;
+    assert.doesNotMatch(source(corner, ShaderLanguage.WGSL), /tataWear/);
+    const dry = new DryGround(mat);
+    assert.ok(dry.priority < corner.priority);
+    for (const language of [ShaderLanguage.GLSL, ShaderLanguage.WGSL]) {
+      const pigment = source(corner, language);
+      const weather = source(dry, language);
+      assert.equal(pigment.includes('tataWear'), kind === 'curb');
+      assert.equal(weather.includes('tataWear'), kind === 'curb');
+      if (kind === 'curb') assert.match(weather, /tataWear=weight\*tata/);
     }
   }
   engine.dispose();
