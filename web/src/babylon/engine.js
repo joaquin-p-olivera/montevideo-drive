@@ -393,7 +393,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     if (pilot?.stablePlay && engine.isWebGPU && pilot.city.tiles && g.kind === 'mark') {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      new PaintCoverage(mat);
+      new PaintCoverage(mat, settings.detailedPlay);
     }
     if (pilot?.coveredWires && g.kind === 'wire') {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
