@@ -10,7 +10,7 @@ export class Walker {
     this.physics = physics;
     this.pos = { x: 0, y: 0, z: 0 };
     this.heading = this.speed = this.verticalSpeed = 0;
-    this.vx = this.vy = this.remainder = 0;
+    this.blockedSpeed = this.vx = this.vy = this.remainder = 0;
     this.grounded = true;
     this.jumpHeld = this.jumpPending = false;
   }
@@ -21,7 +21,7 @@ export class Walker {
     Object.assign(this.pos, { x, y, z: z ?? floor });
     this.heading = heading;
     this.grounded = this.pos.z <= floor + 0.01;
-    this.vx = this.vy = this.speed = this.verticalSpeed = this.remainder = 0;
+    this.blockedSpeed = this.vx = this.vy = this.speed = this.verticalSpeed = this.remainder = 0;
     this.jumpHeld = this.jumpPending = false;
   }
 
@@ -43,6 +43,7 @@ export class Walker {
     const facing = Math.atan2(ty, tx);
 
     // Bound catch-up after tab suspension and keep fractional frames.
+    this.blockedSpeed = 0;
     this.remainder += Math.min(0.1, Math.max(0, dt));
     while (this.remainder + 1e-12 >= STEP) {
       this.remainder -= STEP;
@@ -64,8 +65,13 @@ export class Walker {
       this.grounded = state.grounded;
       this.verticalSpeed = state.verticalSpeed;
       // Feed back the actual slide so a wall cannot store hidden momentum.
-      this.vx = (this.pos.x - x) / STEP;
-      this.vy = (this.pos.y - y) / STEP;
+      const vx = (this.pos.x - x) / STEP;
+      const vy = (this.pos.y - y) / STEP;
+      // Animation reads only the velocity removed by contact, not the
+      // preceding braking input. Keep the largest impulse across substeps.
+      this.blockedSpeed = Math.max(this.blockedSpeed, Math.hypot(this.vx - vx, this.vy - vy));
+      this.vx = vx;
+      this.vy = vy;
       this.speed = Math.hypot(this.vx, this.vy);
     }
   }

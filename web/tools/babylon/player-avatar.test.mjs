@@ -1,3 +1,4 @@
+import { playerClearance } from './player-clearance.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -98,6 +99,10 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   assert.ok(bag.position.equals(rest));
   assert.equal(scene.skeletons.length, 2);
   assert.equal(sibling.mesh.isEnabled(), false);
+  for (const [profile, result] of Object.entries(playerClearance(actor, avatar))) {
+    assert.ok(result.maxPenetrationMm < 3, profile + ': toe sinks into ground');
+    assert.ok(result.contacts >= 10, profile + ': missing ground contact');
+  }
   // The same cached catalog entry must still dress the F08 pedestrians.
   const npc = await (await catalog(scene))(4);
   assert.ok(npc.entry.wear.includes('pack'));
