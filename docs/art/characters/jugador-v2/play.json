@@ -1,0 +1,30 @@
+{
+  "before": {
+    "calls": {
+      "median": 434,
+      "p95": 449
+    },
+    "activeIndices": {
+      "median": 2603931,
+      "p95": 2663448
+    },
+    "residentBytes": {
+      "median": 60422722,
+      "p95": 60950444
+    }
+  },
+  "after": {
+    "calls": {
+      "median": 434,
+      "p95": 449
+    },
+    "activeIndices": {
+      "median": 2603931,
+      "p95": 2663448
+    },
+    "residentBytes": {
+      "median": 60422722,
+      "p95": 60950444
+    }
+  }
+}
