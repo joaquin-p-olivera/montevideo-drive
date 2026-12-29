@@ -89,9 +89,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   local.diffuse.set(1, 0.778, 0.516);
   local.range = 20;
   const beam = new SpotLight('Dipped headlights', Vector3.Zero(), Vector3.Right(), 1.05, 2, scene);
-  beam.setEnabled(false);
+  // Changing the active light list invalidates lit material variants at dusk.
+  // Keep the same WebGPU layout as the hidden warmup, including during daylight.
+  const fixedLights =
+    !!settings.preparePipelines && settings.solano === undefined && scene.getEngine().isWebGPU;
+  if (!fixedLights) beam.setEnabled(false);
   beam.range = 33;
-  beam.intensity = 56;
+  beam.intensity = fixedLights ? 0 : 56;
+  if (fixedLights) local.intensity = 0;
   beam.diffuse.set(0.84, 0.91, 1);
   if (pilot.volume) {
     beam.angle = 0.94;
@@ -135,7 +140,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const high = p.lights === 'alta';
     const power = high || p.lights === 'baja' ? 1 : p.lights === 'apagada' ? 0 : nightLevel;
     spill?.(p, power, nightLevel);
-    beam.setEnabled(power > 0.001);
+    if (!fixedLights) beam.setEnabled(power > 0.001);
+    else if (power <= 0.001) beam.intensity = 0;
     if (power > 0.001) {
       beam.range = high ? 65 : 33;
       beam.angle = high ? 0.62 : pilot.volume ? 0.94 : 1.05;
@@ -152,7 +158,10 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       beam.position.copyFrom(pilot.rig.center).addInPlace(front);
       beam.position.y += 0.86;
     }
-    if (!dark) return;
+    if (!dark) {
+      if (fixedLights) local.intensity = 0;
+      return;
+    }
     const { x, z } = pilot.rig.focus;
     let nearest = Infinity,
       head;
@@ -354,7 +363,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
-      local.setEnabled(dark);
+      if (!fixedLights) local.setEnabled(dark);
       style.initialized = true;
     }
     pilot.hero.night(night);

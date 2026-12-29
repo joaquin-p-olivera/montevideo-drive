@@ -334,3 +334,37 @@ test('free-play memory samples stay bounded, keep the initial value and exclude 
   assert.equal(memory.at(-1).bindGroupResets, 200);
   assert.equal(memory.at(-1).evictedTiles, 200);
 });
+
+test('WebGPU Play warms street fixtures without turning them on during the day', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const lamp = MeshBuilder.CreateBox('Luminaires', {}, scene);
+  for (const active of [true, false]) {
+    for (const warmLights of [true, false]) {
+      lamp.setEnabled(active);
+      prepareInstances(
+        scene,
+        () => {
+          scene.onBeforeRenderObservable.notifyObservers(scene);
+          assert.equal(lamp.isEnabled(), active || warmLights);
+        },
+        warmLights
+      );
+      assert.equal(lamp.isEnabled(), active);
+    }
+  }
+});
+
+test('gaps include lighting and weather on both sides of the stall', () => {
+  const watch = freePlayWatch();
+  const state = { mode: 'drive', x: 0, y: 0 };
+  watch.sample(0, 0, 1, { hour: 12, weather: 'clear' }, state);
+  watch.sample(200, 0, 1, { hour: 22, weather: 'rain' }, state);
+  const { worst, over100 } = watch.report();
+  assert.equal(over100, 1);
+  assert.equal(worst.hour, 12);
+  assert.equal(worst.next.hour, 22);
+  assert.equal(worst.weather, 'clear');
+  assert.equal(worst.next.weather, 'rain');
+});

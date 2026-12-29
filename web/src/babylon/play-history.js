@@ -116,3 +116,41 @@ export function limitJitter(scene, camera, amplitude = () => undefined) {
     scene._getTaaJitter = read;
   });
 }
+
+// A fractional reprojection repeatedly blurs fine strokes in the old frame.
+// Use a normalized five-tap Catmull-Rom cross in motion only. The existing
+// current-frame neighbourhood and glint limits still bound the result.
+export function detailMotion(name, stage, code) {
+  const resolved = resolveMotion(name, stage, code);
+  const read = 'var h=textureSample(historySampler,historySamplerSampler,input.vUV+v.xy);';
+  if (resolved === code || !resolved.includes(read)) return resolved;
+  return resolved.replace(
+    read,
+    `
+      let sizePx=vec2f(textureDimensions(historySampler,0));
+      let oldUV=input.vUV+v.xy;
+      let oldPx=oldUV*sizePx-vec2f(0.5);
+      let velocityPx=length(v.xy*sizePx);
+      var h=textureSampleLevel(historySampler,historySamplerSampler,oldUV,0.);
+      if (velocityPx>0.1 && uniforms.factor<1. && all(oldPx>=vec2f(1.)) && all(oldPx<sizePx-vec2f(2.))) {
+        let f=fract(oldPx);
+        let inv=vec2f(1.)-f;
+        let left=-0.5*f*inv*inv;
+        let right=-0.5*inv*f*f;
+        let middle=vec2f(1.)-left-right;
+        let offset=f*(0.5+f*(2.-1.5*f))/middle;
+        let origin=floor(oldPx)+vec2f(0.5);
+        let center=(origin+offset)/sizePx;
+        let lo=(origin-vec2f(1.))/sizePx;
+        let hi=(origin+vec2f(2.))/sizePx;
+        let row=left.x*textureSampleLevel(historySampler,historySamplerSampler,vec2f(lo.x,center.y),0.)
+             +right.x*textureSampleLevel(historySampler,historySamplerSampler,vec2f(hi.x,center.y),0.);
+        let col=left.y*textureSampleLevel(historySampler,historySamplerSampler,vec2f(center.x,lo.y),0.)
+             +right.y*textureSampleLevel(historySampler,historySamplerSampler,vec2f(center.x,hi.y),0.);
+        let core=textureSampleLevel(historySampler,historySamplerSampler,center,0.);
+        let norm=middle.x+middle.y-middle.x*middle.y;
+        let filtered=(core*middle.x*middle.y+row*middle.y+col*middle.x)/norm;
+        h=mix(h,filtered,0.85*smoothstep(0.1,0.8,velocityPx));
+      }`
+  );
+}

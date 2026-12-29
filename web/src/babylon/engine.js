@@ -11,7 +11,7 @@ import { solanoDay } from './solano-day.js';
 import { prepareHidden, playBindings, pipelineProbe } from './play-preparation.js';
 import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
-import { historySample, resolveMotion, limitJitter } from './play-history.js';
+import { historySample, resolveMotion, detailMotion, limitJitter } from './play-history.js';
 import { PaintCoverage, preparePaint } from './paint-coverage.js';
 import { WireCoverage } from './wire-coverage.js';
 import { installBlock } from './rivera-block.js';
@@ -451,7 +451,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // this separately from the always-available spatial AA toggle. Avoid
   // motion-vector varyings on the two-cascade WebGPU path.
   if (pilot?.trackStatic) {
-    PostProcess.RegisterShaderCodeProcessing('TAA', { processCodeAfterIncludes: resolveMotion });
+    PostProcess.RegisterShaderCodeProcessing('TAA', {
+      processCodeAfterIncludes: settings.detailMotion ? detailMotion : resolveMotion,
+    });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
   }
   const temporal =
@@ -718,7 +720,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           const sceneReadyMs = performance.now() - start;
           const before = WebGPUCacheRenderPipeline.NumCacheMiss;
           const prime = () =>
-            prepareInstances(scene, paneStats ? () => paneStats.prime(draw, samples) : draw);
+            prepareInstances(scene, paneStats ? () => paneStats.prime(draw, samples) : draw, prepareGame);
           // Motion vectors require a second pass with previous matrices.
           const passes = motionAA ? 2 : 1;
           if (!prepareGame) {

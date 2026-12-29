@@ -26,6 +26,8 @@ export function freePlayWatch() {
         frame: frames++,
         now,
         mode: state.mode,
+        hour: work.hour,
+        weather: work.weather,
         x: Math.round(state.x),
         y: Math.round(state.y),
         callbackDelayMs: start - now,

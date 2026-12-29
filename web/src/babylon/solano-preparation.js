@@ -63,7 +63,7 @@ export function surfaceSamples(scene, materials, ground) {
   return samples;
 }
 
-export function prepareInstances(scene, draw) {
+export function prepareInstances(scene, draw, warmLights = false) {
   // Empty batches retain one zero matrix. Use their real vertex layouts
   // after actor culling and restore the culling decision before returning.
   const hidden = [];
@@ -90,6 +90,7 @@ export function prepareInstances(scene, draw) {
       }
     }
     for (const mesh of scene.meshes) {
+      if (warmLights && mesh.name === 'Luminaires') enable(mesh);
       if ((mesh.name === 'verge-grass' || mesh.name === 'npc-lamp') && mesh.hasThinInstances) enable(mesh);
     }
   });

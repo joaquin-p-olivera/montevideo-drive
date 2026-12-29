@@ -38,6 +38,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const { settings, session } = gameSession(params);
   const tracePlay = !test && params.get('diagnostico') === '1';
   settings.tracePlay = tracePlay;
+  const detail = params.get('detalle') === '1';
+  settings.detailMotion = params.get('movimiento') === '1';
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
@@ -185,6 +187,14 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
+        build: 'ge-v4',
+        detailMotion: !!settings.detailMotion && engine.motionAA,
+        cssWidth: world.clientWidth,
+        cssHeight: world.clientHeight,
+        pixelRatio: window.devicePixelRatio || 1,
+        detail,
+        temporal: engine.motionAA,
+        adaptive: !!settings.adaptive,
       };
       if (!stopped) {
         const { network, preparation } = sim.stats();
@@ -240,9 +250,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     if (settings.fixedReview) return engine.resolution(true, 1920, 1080);
     engine.resolution(
       true,
-      ...driveSize(world.clientWidth, world.clientHeight, session.height).map((n) =>
-        Math.max(1, Math.round(n * scale.ratio))
-      )
+      ...driveSize(
+        world.clientWidth,
+        world.clientHeight,
+        session.height,
+        detail ? window.devicePixelRatio || 1 : 1
+      ).map((n) => Math.max(1, Math.round(n * scale.ratio)))
     );
   }
   let inspection = 0;
@@ -382,7 +395,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         now,
         simulationMs,
         performance.now() - start - simulationMs,
-        engine.frameWork(),
+        { ...engine.frameWork(), hour: settings.hour, weather: el('weather').value },
         explore.state(),
         start
       );
