@@ -45,6 +45,11 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   settings.display = settings.reconstruct && params.get('pantalla') !== '0';
   settings.coverage = settings.reconstruct && params.get('cobertura') === '4';
   settings.stableCoverage = settings.coverage && settings.crisp && params.get('estabilidad') !== '0';
+  settings.displayEdges =
+    settings.stableCoverage &&
+    settings.display &&
+    window.devicePixelRatio > 1 &&
+    params.get('retina') !== '0';
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
@@ -192,7 +197,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
-        build: 'ge-v7.1',
+        build: 'ge-v7.2',
+        displayEdges: !!engine.displaySize() && settings.displayEdges,
         stableCoverage: settings.stableCoverage && engine.motionAA,
         presentation: engine.displaySize(),
         reconstruct: !!settings.reconstruct && engine.motionAA,

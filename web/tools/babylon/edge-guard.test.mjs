@@ -122,3 +122,15 @@ test('multisampled motion keeps a fixed seven-read edge resolve and falls back o
   for (const source of [fxaaPixelShader.shader, shader.replace('var posM: vec2f;', 'other')])
     assert.equal(coverageEdges('fxaa', 'fragment', source), crispEdges('fxaa', 'fragment', source));
 });
+
+test('display coverage keeps the seven sample budget and normalized tangent weights', () => {
+  const { shader } = fxaaPixelShaderWGSL;
+  const code = coverageEdges('fxaa', 'fragment', shader, true);
+  assert.equal(code.match(/textureSampleLevel\(/g).length, 7);
+  assert.match(code, /2\.5\*axis/);
+  const [, center, along, sides] = code.match(
+    /let tangentMean=([.\d]+)\*center\+([.\d]+)\*along\+([.\d]+)\*/
+  );
+  assert.equal(Number(center) + Number(along) + 2 * Number(sides), 1);
+  assert.match(code, /clamp\(stroke.rgb\+vec3f\(correction\),low.rgb,high.rgb\)/);
+});

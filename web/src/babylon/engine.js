@@ -606,7 +606,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   }
   let display;
   if (settings.display && motionAA && window.devicePixelRatio > 1) {
-    display = await createDisplay(canvas).catch((error) => {
+    display = await createDisplay(canvas, settings.displayEdges).catch((error) => {
       console.warn('Display reconstruction unavailable', error);
       return null;
     });

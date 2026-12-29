@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { displaySize, createDisplay, geometrySamples } from '../../src/babylon/presentation.js';
+import {
+  displaySize,
+  createDisplay,
+  geometrySamples,
+  displayShader,
+} from '../../src/babylon/presentation.js';
 import { detailMotion } from '../../src/babylon/play-history.js';
 import { taaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/taa.fragment.js';
 
@@ -48,4 +53,26 @@ test('geometry coverage is an independent trial on the temporal path', () => {
   assert.equal(geometrySamples({ msaa: false, coverage: true }, true), 4);
   assert.equal(geometrySamples({ coverage: true }, false), 1);
   assert.equal(geometrySamples({ msaa: true }, false), 4);
+});
+
+test('unit-slope cubic preserves the sample envelope and uses the existing display pass', () => {
+  const enhanced = displayShader(true);
+  const baseline = displayShader(false);
+  const reads = (code) => code.match(/texture(?:Load|SampleLevel)\(/g).length;
+  assert.equal(reads(enhanced), reads(baseline));
+  assert.equal(reads(enhanced), 8);
+  assert.match(enhanced, /clamp\(color,lo,hi\)/);
+  assert.ok(
+    enhanced.indexOf('return vec4f(mix') > 0 &&
+      enhanced.indexOf('return vec4f(mix') < enhanced.indexOf('textureSampleLevel')
+  );
+  assert.doesNotMatch(baseline, /footprint/);
+  for (let i = 0; i <= 128; i++) {
+    const f = i / 128;
+    const l = -f * (1 - f) ** 2,
+      r = -(1 - f) * f * f,
+      m = 1 + f * (1 - f);
+    assert.equal(l + m + r, 1);
+    assert.equal((f * (1 + f * (1 - f))) / m, f);
+  }
 });

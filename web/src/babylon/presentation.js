@@ -20,7 +20,7 @@ export function displaySize(w, h, cssWidth, cssHeight, dpr, maxSide) {
 
 // Cubic interpolation in each direction. Use four central texels as a
 // hard envelope: a dark wire against the sky cannot gain a white outline.
-const code = `
+export const displayShader = (unitSlope) => `
 @group(0) @binding(0) var img: texture_2d<f32>;
 @group(0) @binding(1) var linearSampler: sampler;
 struct Output {
@@ -45,10 +45,26 @@ struct Output {
   let lo = min(min(a,b),min(c,d));
   let hi = max(max(a,b),max(c,d));
   let inv = 1.-f;
+  ${
+    unitSlope
+      ? `
+  // With cubic coefficient -1, the two inner weights normalize to
+  // (1-f, f). In uniform areas the bounded result is already known.
+  let rangeRGB = hi-lo;
+  if (max(rangeRGB.r,max(rangeRGB.g,rangeRGB.b)) < 0.004) {
+    return vec4f(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),1.);
+  }
+  let footprint = f*inv;
+  let l = -footprint*inv;
+  let r = -footprint*f;
+  let m = 1.+footprint;
+  let t = f;`
+      : `
   let l = -0.5*f*inv*inv;
   let r = -0.5*inv*f*f;
   let m = 1.-l-r;
-  let t = f*(0.5+f*(2.-1.5*f))/m;
+  let t = f*(0.5+f*(2.-1.5*f))/m;`
+  }
   let core = mix(mix(a,b,t.x),mix(c,d,t.x),t.y);
   let origin = vec2f(p)+0.5;
   let center = (origin+t)/vec2f(size);
@@ -62,7 +78,7 @@ struct Output {
   return vec4f(clamp(color,lo,hi),1.);
 }`;
 
-export async function createDisplay(canvas) {
+export async function createDisplay(canvas, unitSlope = false) {
   const source = canvas.getContext('webgpu');
   const config = source?.getConfiguration?.();
   if (!config || !(config.usage & GPUTextureUsage.COPY_SRC)) return null;
@@ -72,7 +88,7 @@ export async function createDisplay(canvas) {
   out.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none';
   const context = out.getContext('webgpu');
   if (!context) return null;
-  const module = device.createShaderModule({ code });
+  const module = device.createShaderModule({ code: displayShader(unitSlope) });
   const pipeline = await device.createRenderPipelineAsync({
     layout: 'auto',
     vertex: { module, entryPoint: 'screen' },

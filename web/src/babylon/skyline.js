@@ -58,7 +58,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     image.colorGradingEnabled = settings.graded;
   }
   if (pilot.stablePlay) {
-    const sharpen = settings.stableCoverage ? coverageEdges : crispEdges;
+    const sharpen = settings.stableCoverage
+      ? (name, stage, code) => coverageEdges(name, stage, code, settings.displayEdges)
+      : crispEdges;
     PostProcess.RegisterShaderCodeProcessing('fxaa', {
       processCodeAfterIncludes: pilot.motionAA ? (settings.crisp ? sharpen : temporalEdges) : traceEdges,
     });

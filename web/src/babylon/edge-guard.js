@@ -124,7 +124,7 @@ export function crispEdges(name, stage, code) {
 // search for FXAA endpoints can pick a different side on successive frames.
 // Smooth along shallow edges, never across them. Keep the display correction
 // outside TAA history and inside the observed colour range.
-export function coverageEdges(name, stage, code) {
+export function coverageEdges(name, stage, code, displayEdges = false) {
   const start = code.indexOf('var posM: vec2f;');
   if (
     name !== 'fxaa' ||
@@ -136,6 +136,10 @@ export function coverageEdges(name, stage, code) {
     !code.includes('input.sampleCoordSE')
   )
     return crispEdges(name, stage, code);
+  // The display resolve recovers contrast on the finer grid. Avoid
+  // amplifying small phase changes here. Two bilinear reads cover the
+  // next four neighbours along a continuous shallow stroke.
+  const reach = displayEdges ? '2.5' : '2.';
   return (
     code.slice(0, start) +
     `
@@ -158,18 +162,18 @@ export function coverageEdges(name, stage, code) {
     let crossGradient=min(abs(gx),abs(gy));
     let strength=smoothstep(0.40,0.92,nearGradient/contrast);
     let shallow=1.-smoothstep(0.17,0.75,crossGradient/contrast);
-    let previous=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV-2.*axis,0.);
-    let next=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV+2.*axis,0.);
-    let tangentMean=0.30*center+0.50*along+0.10*(previous+next);
+    let previous=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV-${reach}*axis,0.);
+    let next=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV+${reach}*axis,0.);
+    let tangentMean=${displayEdges ? '0.22' : '0.30'}*center+0.50*along+${displayEdges ? '0.14' : '0.10'}*(previous+next);
     let span=abs(FxaaLuma(previous-next))/contrast;
-    let edgeTrust=(0.25+0.75*smoothstep(0.09,0.34,contrast))*strength*shallow*(1.-smoothstep(0.45,1.2,span));
+    let edgeTrust=(0.25+0.75*smoothstep(0.09,0.34,contrast))*strength*shallow*(1.-smoothstep(${displayEdges ? '0.56,1.5' : '0.45,1.2'},span));
     let stroke=mix(center,clamp(tangentMean,low,high),edgeTrust);
     let mean=0.25*FxaaLuma(north+south+west+east);
     let gain=1.52*(1.-0.91*smoothstep(0.16,0.44,contrast))*(1.-edgeTrust);
     let bound=min(0.050,0.24*contrast);
     // Restore a little slope across resolved edges, using the smoothed
     // value so isolated changes in the original center stay suppressed.
-    let slope=0.27*(FxaaLuma(stroke)-0.5*FxaaLuma(high+low));
+    let slope=${displayEdges ? '0.16' : '0.27'}*(FxaaLuma(stroke)-0.5*FxaaLuma(high+low));
     let correction=clamp((luma-mean)*gain+slope*edgeTrust,-bound,bound);
     let corrected=clamp(stroke.rgb+vec3f(correction),low.rgb,high.rgb);
     fragmentOutputs.color=vec4f(corrected,center.a);

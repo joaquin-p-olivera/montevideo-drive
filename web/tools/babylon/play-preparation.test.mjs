@@ -171,3 +171,35 @@ test('a late night toggle includes delayed frame stalls and excludes pauses with
   assert.equal(watch.report().lightChanges.length, 8);
   assert.ok(watch.report().lightChanges.every((change) => change.intervalsMs.length === 9));
 });
+
+test('cadence counts preceding uploads separately from light transitions, pauses and walking', () => {
+  const watch = freePlayWatch();
+  const frame = (t, uploadedTiles, hour = 12, mode = 'drive') =>
+    watch.sample(t, 1, 5, { hour, uploadedTiles, uploadMs: uploadedTiles * 0.25 }, { mode, x: 1, y: 2 });
+  frame(0, 2);
+  frame(33, 6);
+  frame(116, 6);
+  frame(166, 7);
+  frame(199, 7, 22);
+  for (let i = 1; i <= 8; i++) frame(199 + i * 33, 7, 22);
+  frame(497, 7, 22, 'walk');
+  frame(530, 7, 22, 'walk');
+  watch.reset();
+  frame(5000, 8);
+  const r = watch.report();
+  const c = r.cadence;
+  assert.equal(c.driveUnknown.intervals, 1);
+  assert.equal(c.driveUploading.maxMs, 83);
+  assert.equal(c.driveUploading.uploadMsTotal, 1);
+  assert.equal(c.driveUploading.over60, 1);
+  assert.equal(c.driveResident.intervals, 2);
+  assert.equal(c.driveResident.over40, 1);
+  assert.equal(c.driveResident.over60, 0);
+  assert.equal(c.lightingChange.intervals, 9);
+  assert.equal(c.other.intervals, 1);
+  assert.equal(
+    Object.values(c).reduce((n, g) => n + g.elapsedMs, 0),
+    r.elapsedMs
+  );
+  assert.equal(r.elapsedMs, 530);
+});

@@ -7,6 +7,9 @@ export function freePlayWatch() {
     elapsedMs = 0,
     over50 = 0,
     over100 = 0;
+  // Aggregate only. The old >50 counter straddles a 60 Hz refresh
+  // boundary, so separate one missed refresh from two or more.
+  const cadence = {};
   const gaps = [];
   const droneReturns = [];
   const lightChanges = [];
@@ -68,6 +71,33 @@ export function freePlayWatch() {
           if (lightChanges.length === 8) lightChanges.shift();
           lightChanges.push(lightChange);
         }
+        // Attribute the interval to the submission that preceded it.
+        // Keep abrupt changes separate without altering the overall FPS.
+        const bucket = lightChange
+          ? 'lightingChange'
+          : previous.mode !== 'drive'
+            ? 'other'
+            : previous.uploads == null
+              ? 'driveUnknown'
+              : previous.uploads > 0
+                ? 'driveUploading'
+                : 'driveResident';
+        const group = (cadence[bucket] ??= {
+          intervals: 0,
+          elapsedMs: 0,
+          over40: 0,
+          over60: 0,
+          maxMs: 0,
+          submitMsTotal: 0,
+          uploadMsTotal: 0,
+        });
+        group.intervals++;
+        group.elapsedMs += intervalMs;
+        group.submitMsTotal += previous.submitMs;
+        group.uploadMsTotal += previous.uploadMs ?? 0;
+        if (intervalMs > 40) group.over40++;
+        if (intervalMs > 60) group.over60++;
+        group.maxMs = Math.max(group.maxMs, intervalMs);
         if (lightChange) {
           lightChange.intervalsMs.push(intervalMs);
           lightChange.pipelines += current.pipelines ?? 0;
@@ -153,6 +183,7 @@ export function freePlayWatch() {
         gaps,
         droneReturns,
         lightChanges,
+        cadence,
         lastFrame: previous,
         failure,
       };
