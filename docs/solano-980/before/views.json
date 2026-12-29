@@ -1,0 +1,138 @@
+{
+  "street": {
+    "pose": [
+      -54.9,
+      146.9,
+      18.3,
+      -68.46,
+      139.44,
+      22.0
+    ],
+    "webgpu": true,
+    "width": 1920,
+    "height": 1080,
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        7,
+        3,
+        8
+      ],
+      "triangles": 14808,
+      "batches": 19
+    },
+    "network": {
+      "sectors": 57,
+      "downloads": 26,
+      "released": 2,
+      "errors": 0,
+      "loaded": 24,
+      "pending": 0
+    },
+    "textures": 204
+  },
+  "approach": {
+    "pose": [
+      -64.1,
+      152.6,
+      17.5,
+      -68.46,
+      139.44,
+      20.1
+    ],
+    "webgpu": true,
+    "width": 1920,
+    "height": 1080,
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        6,
+        4,
+        8
+      ],
+      "triangles": 14372,
+      "batches": 19
+    },
+    "network": {
+      "sectors": 57,
+      "downloads": 26,
+      "released": 2,
+      "errors": 0,
+      "loaded": 24,
+      "pending": 0
+    },
+    "textures": 204
+  },
+  "threshold": {
+    "pose": [
+      -65.43,
+      141.04,
+      17.25,
+      -68.46,
+      139.44,
+      16.86
+    ],
+    "webgpu": true,
+    "width": 1920,
+    "height": 1080,
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        6,
+        3,
+        9
+      ],
+      "triangles": 14248,
+      "batches": 17
+    },
+    "network": {
+      "sectors": 57,
+      "downloads": 28,
+      "released": 2,
+      "errors": 0,
+      "loaded": 26,
+      "pending": 0
+    },
+    "textures": 204
+  },
+  "balconies": {
+    "pose": [
+      -61,
+      145.85,
+      19,
+      -68.46,
+      139.44,
+      23.6
+    ],
+    "webgpu": true,
+    "width": 1920,
+    "height": 1080,
+    "fitted": {
+      "sites": 19,
+      "materials": 9,
+      "residentTriangles": 42786,
+      "tiers": [
+        6,
+        3,
+        9
+      ],
+      "triangles": 14248,
+      "batches": 17
+    },
+    "network": {
+      "sectors": 57,
+      "downloads": 28,
+      "released": 2,
+      "errors": 0,
+      "loaded": 26,
+      "pending": 0
+    },
+    "textures": 204
+  }
+}
