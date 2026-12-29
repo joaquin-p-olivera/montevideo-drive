@@ -131,7 +131,10 @@ function batcher(tiled = false, integral = false, stablePlay = false) {
     world.toNormalMatrix(rotation);
     // Preserve the post footprint before transforming and batching the
     // surveyed boxes. Metal is opaque, so its vertex alpha is available.
-    const width = stablePlay && kind === 'metal' && g.attributes.finishData ? postWidth(world.m) : 1;
+    const trim = stablePlay && kind === 'metal';
+    const width = trim && g.attributes.finishData ? postWidth(world.m) : 1;
+    const upright = trim && g.userData?.uprights;
+    const bar = upright ? postWidth(world.m, upright.width, upright.depth) : 1;
     // Surveyed shop shells also carry their own flat caps. Split only
     // broad upward box faces, preserving all four walls and the soffit.
     if (
@@ -179,7 +182,7 @@ function batcher(tiled = false, integral = false, stablePlay = false) {
           }
           b.positions.push(p.x - origin[0], p.y - origin[1], p.z - origin[2]);
           b.normals.push(n.x, n.y, n.z);
-          b.colors.push(c.r, c.g, c.b, width);
+          b.colors.push(c.r, c.g, c.b, upright && i >= upright.first ? bar : width);
           if (tile) {
             const top = Math.abs(n.y) > 0.6;
             b.uv.push((top || Math.abs(n.z) > 0.6 ? p.x : p.z) / tile, (top ? -p.z : p.y) / tile);

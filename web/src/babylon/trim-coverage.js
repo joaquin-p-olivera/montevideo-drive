@@ -2,9 +2,9 @@ import { CityMaterial } from './city-material.js';
 
 // Unit boxes from the facade survey. Keep flat panels, horizontal rails
 // and sloped supports on their original shading path (sentinel 1).
-export function postWidth(m) {
+export function postWidth(m, x = 1, z = 1) {
   if (m[5] < 0.3 || Math.abs(m[4]) + Math.abs(m[6]) > 0.001) return 1;
-  const width = Math.max(Math.hypot(m[0], m[2]), Math.hypot(m[8], m[10]));
+  const width = Math.max(x * Math.hypot(m[0], m[2]), z * Math.hypot(m[8], m[10]));
   return width > 0 && width <= 0.1 ? width : 1;
 }
 
