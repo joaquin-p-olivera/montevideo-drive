@@ -13,7 +13,10 @@ class FacingLight extends CityMaterial {
     return {
       CUSTOM_VERTEX_UPDATE_WORLDPOS: `
         let haloCenter: vec4f = finalWorld[3];
-        let haloOffset: vec4f = vec4f(positionUpdated.xy,0.,0.);
+        // Keep distant sources above subpixel size. Fade into the haze.
+        let eyeDistance: f32 = distance(scene.vEyePosition.xyz,haloCenter.xyz);
+        let glareSize: f32 = (1.+1.65*smoothstep(27.,140.,eyeDistance))*(1.-smoothstep(150.,275.,eyeDistance));
+        let haloOffset: vec4f = vec4f(positionUpdated.xy*glareSize,0.,0.);
         let haloShift: vec4f = transpose(scene.view)*haloOffset;
         worldPos = haloCenter + vec4f(haloShift.xyz,0.);
       `,
@@ -53,6 +56,6 @@ export function lampHalo(scene, transforms) {
   new FacingLight(mat, 'Face the eye', 172, {}, true, true);
   return (level) => {
     mesh.setEnabled(level > 0.001);
-    mat.emissiveColor.set(1.45 * level, 0.81 * level, 0.32 * level);
+    mat.emissiveColor.set(2.18 * level, 1.08 * level, 0.43 * level);
   };
 }

@@ -10,10 +10,10 @@ export function daylightBalance(sun, { cloudy, storm, wet, bounce }) {
   const clear = day * (1 - cover);
   const pavement = wet ? 0.77 : 1;
   // The east-facing camera sees the anti-solar belt above the falling sun's shadow.
-  const horizon = tint(tint([0.57, 0.76, 0.98], [0.99, 0.46, 0.285], low), [0.54, 0.63, 0.74], cover);
+  const horizon = tint(tint([0.57, 0.76, 0.98], [0.94, 0.55, 0.414], low), [0.54, 0.63, 0.74], cover);
   // Keep a second row of trees visible through dry cloud. Rain still
   // shortens the sight line and a damp road retains a shallow veil.
-  const density = storm ? 0.0069 : cloudy ? 0.00365 : 0.00248 - 0.00023 * low + (wet ? 0.00031 : 0);
+  const density = storm ? 0.0069 : cloudy ? 0.00365 : 0.00235 - 0.00051 * low + (wet ? 0.00031 : 0);
   const key = tint([1.02, 0.988, 0.947], [1.74, 0.68, 0.235], low);
   const sky = tint([0.41, 0.68, 1.27], [0.79, 0.87, 0.98], cover);
   const returnLight = tint([0.54, 0.46, 0.425], [0.46, 0.43, 0.39], cover);

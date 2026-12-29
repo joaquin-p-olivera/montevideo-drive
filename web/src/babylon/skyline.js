@@ -234,7 +234,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const cloudy = !!style.cloudy && !storm;
     const sun = (currentSun = solar(h, storm, cloudy));
     const { day, lamps } = sun;
-    pilot.architecture?.illuminate(lamps);
+    pilot.architecture?.illuminate(lamps, settings.detailedPlay);
     const shops = settings.detailedPlay ? shopLight(sun, style) : lamps;
     pilot.store?.illuminate(settings.detailedPlay ? shops * 2.5 : shops);
     if (film?.trees) pilot.riveraModels?.illuminate(sun);
@@ -276,11 +276,20 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     // Preserve the source occupancy mask. Glass railings never emit light.
     materials.get('warm-room')?.emissiveColor.set(0.24 * lamps, 0.14 * lamps, 0.067 * lamps);
     materials.get('cool-room')?.emissiveColor.set(0.32 * lamps, 0.35 * lamps, 0.39 * lamps);
+    if (settings.detailedPlay) {
+      // These shelves use vertex radiance. Lift only the occupied interior,
+      // leaving the mullions and the sidewalk under the normal street lights.
+      materials
+        .get('retail-room')
+        ?.albedoColor.set(1.15 + 3.4 * shops, 1.19 + 3.9 * shops, 1.25 + 4.3 * shops);
+      materials.get('strip')?.emissiveColor.set(1.2 + 4.1 * shops, 1.15 + 3.94 * shops, 1.02 + 3.7 * shops);
+      materials.get('retail-logo')?.emissiveColor.setAll(0.36 + 0.82 * shops);
+    }
     for (const [mat, base, residential, k] of windows) {
       // Fluorescent display cases stay neutral against tungsten room light.
-      const retail = settings.detailedPlay && mat.name === 'display';
+      const retail = settings.detailedPlay && (mat.name === 'display' || mat.name === 'shop-recess');
       const glow = residential ? lamps : shops;
-      const emission = glow * k * (retail ? 3.6 : 1);
+      const emission = glow * k * (retail ? 3.95 : 1);
       mat.emissiveColor.set(
         base.r * (1 - glow) + emission,
         base.g * (1 - glow) + emission * (retail ? 1.08 : 0.88),

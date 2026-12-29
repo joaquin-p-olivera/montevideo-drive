@@ -132,3 +132,15 @@ test('limit high-sun wash on dry roads without dimming wet reflections or the ni
   assert.equal(sample(12, 'wet').balance.roadDirect, 0.69);
   assert.equal(sample(22).balance.roadDirect, 0.69);
 });
+
+test('clear evening has an amber horizon with cool fill and early window light', () => {
+  const noon = sample(12).balance;
+  const evening = sample(18.5).balance;
+  const overcast = sample(18.5, 'cloudy').balance;
+  assert.ok(noon.horizon[2] > noon.horizon[0]);
+  assert.ok(evening.horizon[0] > 2 * evening.horizon[2]);
+  assert.ok(overcast.horizon[0] < overcast.horizon[2]);
+  assert.ok(evening.sunColor[0] > 4 * evening.sunColor[2]);
+  assert.ok(evening.skyColor[2] > 2 * evening.skyColor[0]);
+  assert.ok(shopLight(solar(18.5), weatherFlags('clear')) > 0.3);
+});
