@@ -1,5 +1,7 @@
 # Rivera · Qué se puede usar en el juego
 
+[Auditoría peatonal de Buceo y entrega a GE](collisions/README.md)
+
 [F0-106 · #508](https://github.com/joaquin-p-olivera/montevideo-drive/issues/508) · [F0-107 · #510](https://github.com/joaquin-p-olivera/montevideo-drive/issues/510) · [Generadores](../../../../../art/technical/rivera/integration/) · Base 15e3189 con la variante B
 
 **[Frente 980 en el juego · antes y después](game/README.md)**. Play y Showcase usan la versión B en la ruta de front-plaster. Conserva el origen, comparte el atlas con el frente de ladrillo y reduce triángulos en los tres niveles.
