@@ -4,7 +4,7 @@ import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
 import { rooms } from '../rivera-lab/block-assets.js';
-import { route } from './stress.js';
+import { route, routeKeys } from './stress.js';
 import { detailedPlay, filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
@@ -283,7 +283,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       el('camera').textContent = 'Vista · C';
       el('speed').firstElementChild.textContent =
         (bus.model === 'electric'
-          ? 'BYD 711'
+          ? 'BYD 711 ' + (bus.v < 0 ? 'R' : 'D') + ' · ' + Math.round(bus.transmission.power) + ' kW'
           : 'Torino ' +
             (bus.v < 0 ? 'R' : 'D' + (bus.transmission.gear + 1)) +
             ' · ' +
@@ -705,10 +705,9 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         if (index !== -1) throw Error('Expected a driving sample');
         sim.reset(level);
         if (start && !drive.restore(start)) throw Error('Obstructed study start');
-        const turn = new Set(['KeyD']),
-          forward = new Set(['KeyW']);
+        const forward = new Set(['KeyW']);
         for (let i = 0; i < Math.round(seconds * 60); i++)
-          sim.step(1 / 60, !start && i >= 104 && i < 188 ? turn : forward);
+          sim.step(1 / 60, start ? forward : routeKeys(i, drive.model));
         nav.update(0);
         await sim.ready();
         present();

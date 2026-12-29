@@ -9,4 +9,5 @@ export const blockAssets = {
   entrances: ['bronze'],
   trees: ['tree-273', 'tree-297'],
   bins: ['clean', 'marked', 'steel'],
+  stops: ['pole', 'metal', 'timber'],
 };

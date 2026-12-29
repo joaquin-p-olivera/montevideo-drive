@@ -1,3 +1,4 @@
+import { routeKeys } from '../../src/babylon/stress.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,15 +16,14 @@ const { axles } = carContact(CAR_TYPES.sedan);
 const start = { x: -113.4, y: 187.66, heading: 0.559, axles };
 const up = new Set(['ArrowUp']),
   gas = new Set(['KeyW']);
-const right = new Set(['KeyD']),
-  brake = new Set(['Space']);
+const brake = new Set(['Space']);
 const reverse = new Set(['KeyS']);
 
 test('Rivera to Verdi on the real road triangles with the production car and camera', () => {
   const drive = createDrive(city, ground, start);
   const initial = drive.pose();
   for (let i = 0; i < 520; i++) {
-    drive.step(1 / 60, i < 104 ? gas : i < 188 ? right : gas);
+    drive.step(1 / 60, routeKeys(i));
     const { x, y, z, heading, pitch, roll, collided } = drive.state();
     assert.equal(collided, false);
     assert.ok(Number.isFinite(ground.roadAt(x, y)), 'off road at tick ' + i);
@@ -37,7 +37,7 @@ test('Rivera to Verdi on the real road triangles with the production car and cam
   const { x, y, heading, distance } = drive.state();
   assert.ok(Math.hypot(x + 33.72234, y - 116.12997) < 3);
   assert.ok(Math.abs(heading + 0.931) < 0.02 && distance > 115);
-  drive.step(1, brake);
+  for (let i = 0; i < 3; i++) drive.step(1, brake);
   assert.equal(drive.state().speed, 0);
   drive.reset();
   assert.equal(drive.state().distance, 0);
@@ -68,6 +68,7 @@ test('swept contacts stop the player at buildings and live vehicle positions', (
   drive.step(1, gas);
   assert.ok(drive.state().collided && drive.state().x < body.x - 4.5);
   body.y += 10;
+  drive.step(1, gas);
   drive.step(1, gas);
   drive.step(1, gas);
   const { x, speed, collided } = drive.state();

@@ -158,7 +158,6 @@ test('published GLBs have clear lanes and continuous wheel contact at sector sea
         throttle: 0.25,
         steerIn: 0,
         brake: false,
-        boost: false,
       });
       assert.equal(next.contacts, 4);
       assert.equal(carBlocked(car, next.x, next.y, next.heading), false);

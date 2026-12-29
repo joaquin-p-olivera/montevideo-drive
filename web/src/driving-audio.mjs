@@ -1,3 +1,4 @@
+import { electricVoice } from './byd-audio.mjs';
 import { dieselVoice } from './torino-audio.mjs';
 import { StepClock, stepSurface } from './footsteps.mjs';
 
@@ -102,7 +103,7 @@ export function synth(ctx) {
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(ctx.destination);
-  let diesel;
+  let diesel, electric;
   function voice(source) {
     const gain = ctx.createGain();
     gain.gain.value = 0;
@@ -238,8 +239,10 @@ export function synth(ctx) {
       hit(entering ? 720 : 2150, 0.32, 0.105, 0.245, true);
     },
     mix(motor, traffic, bus) {
-      if (bus) diesel ??= dieselVoice(ctx, master);
-      diesel?.(bus);
+      if (bus?.electric) electric ??= electricVoice(ctx, master);
+      else if (bus) diesel ??= dieselVoice(ctx, master);
+      diesel?.(bus?.electric ? undefined : bus);
+      electric?.(bus?.electric ? bus : undefined);
       // Four cylinders, two firings per crank revolution.
       const t = ctx.currentTime;
       const { load, rpm } = response.update(motor, t);

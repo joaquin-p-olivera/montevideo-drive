@@ -1,4 +1,5 @@
-import { Mesh, PBRMaterial, Quaternion } from '@babylonjs/core';
+import { dashArrows, dashHeadlamp } from './torino-lights.js';
+import { Mesh, PBRMaterial, Quaternion, VertexData, StandardMaterial } from '@babylonjs/core';
 import * as Geo from '../geometry/index.js';
 
 // Local +X forward and +Z to the doors. The column is fixed and the
@@ -66,5 +67,56 @@ export function busCab(scene, parent, geometry) {
     ]);
   }
   const dash = part('dashboard', panel);
-  return { rim, dash };
+  const rest = rim.rotationQuaternion.clone();
+  const spin = Quaternion.Identity();
+  function steer(angle) {
+    Quaternion.RotationYawPitchRollToRef(0, 0, 16 * angle, spin);
+    rest.multiplyToRef(spin, rim.rotationQuaternion);
+  }
+  return { rim, dash, steer };
+}
+
+// Update a small instrument screen independently of the destination atlas.
+export function electricDash(scene, parent, texture) {
+  const screen = new Mesh('711 instrumentos', scene);
+  screen.parent = parent;
+  const mat = (screen.material = new StandardMaterial(screen.name, scene));
+  mat.disableLighting = true;
+  mat.backFaceCulling = false;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const map = (mat.emissiveTexture = texture(canvas));
+  const data = new VertexData();
+  data.positions = [5.17, 1.393, -0.89, 5.17, 1.393, -0.41, 5.18, 1.535, -0.89, 5.18, 1.535, -0.41];
+  data.uvs = [0, 0, 1, 0, 0, 1, 1, 1];
+  data.indices = [0, 2, 1, 1, 2, 3];
+  data.normals = Array(4).fill([-1, 0, 0]).flat();
+  data.applyToMesh(screen);
+  let last;
+  return (driver, light) => {
+    const v = Math.round(Math.abs(driver.v) * 3.6),
+      kw = Math.round(driver.transmission?.power ?? 0);
+    const { flashing, mode } = driver.doors.lighting ?? {};
+    const gear = driver.v < 0 ? 'R' : driver.doors.manual || driver.v > 0 ? 'D' : 'N';
+    const key = [v, kw, gear, flashing, mode, !!light].join();
+    if (key === last) return;
+    last = key;
+    const ctx = map.getContext();
+    ctx.fillStyle = '#071525';
+    ctx.fillRect(0, 0, 512, 192);
+    ctx.textAlign = 'center';
+    dashArrows(ctx, flashing, 122, 31, 0.5);
+    dashHeadlamp(ctx, mode, light, 29, 0.59);
+    ctx.fillStyle = '#ecf9ff';
+    ctx.font = 'bold 84px monospace';
+    ctx.fillText(v, 256, 124);
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText(gear, 67, 116);
+    ctx.fillText('km/h', 408, 116);
+    ctx.fillStyle = kw < 0 ? '#6ef7b3' : '#82d8ff';
+    ctx.fillText(kw + ' kW', 256, 168);
+    ctx.fillRect(256, 179, Math.max(-234, kw), 7);
+    map.update(true);
+  };
 }

@@ -477,7 +477,15 @@ async function car(add, ground, enhanced, pilot) {
   if (pilot) {
     if (pilot.integral) pilot.detailBody = model;
     add('wheel', model.running.wheel, m);
-    pilot.start = { shape, x, y, heading: 0.559, axles: model.axles, radius: model.running.radius };
+    pilot.start = {
+      shape,
+      model: pilot.vehicle,
+      x,
+      y,
+      heading: 0.559,
+      axles: model.axles,
+      radius: model.running.radius,
+    };
   }
   for (const key of ['paint', 'body', 'front', 'rear', 'glass']) add('car-' + key, model[key], m);
   for (const wheel of model.fixedWheels ?? []) add('car-body', wheel, m);
@@ -603,7 +611,7 @@ export async function district(enhanced = false, pilot = null) {
         ...(integral ? coast : palmInstances(riveraPalms(details, ground, props.palms))),
       ]
     : [];
-  const streets = integral ? streetLayers(props, ground) : null;
+  const streets = integral ? streetLayers(props, ground, pilot.blockSites) : null;
   if (streets) Object.assign(pilot.facades, streets.stats);
   const parts = [
     ...details,

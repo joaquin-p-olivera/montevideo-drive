@@ -33,6 +33,22 @@ function sole(mesh) {
   return height;
 }
 
+test('Play can omit the daypack and shoulder straps on the fallback without changing passengers', () => {
+  const jacket = (options) => createAvatar(options).mesh.getObjectByName('windbreaker').geometry;
+  const plain = jacket({ backpack: false });
+  const original = jacket();
+  assert.ok(plain.index.count < original.index.count);
+  assert.equal(jacket({ backpack: true }).index.count, original.index.count);
+  const back = (geometry) => {
+    const positions = geometry.attributes.position;
+    let x = Infinity;
+    for (let i = 0; i < positions.count; i++) x = Math.min(x, positions.getX(i));
+    return x;
+  };
+  assert.ok(back(plain) > -0.15);
+  assert.ok(back(original) < -0.25);
+});
+
 test('avatar uses game axes, coherent mesh batches and existing shadow passes', () => {
   const { mesh, walker, tick } = setup();
   walker.heading = Math.PI / 2;

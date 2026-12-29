@@ -5,7 +5,7 @@ import { createDrive } from '../../src/babylon/drive.js';
 import { decodeCity, Ground } from '../../src/data.js';
 import { roadSampler } from '../../src/wheel-contact.js';
 
-const gas = new Set(['KeyW', 'ShiftLeft']),
+const gas = new Set(['KeyW']),
   reverse = new Set(['KeyS']);
 const asset = (name) => readFileSync(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
 const city = decodeCity(JSON.parse(asset('city.json')), asset('city.b64.txt'));
@@ -15,7 +15,7 @@ test('the full map can cross the original Rivera boundary on surveyed pavement',
   ground.roadAt = roadSampler(city.arrays);
   const start = { x: -113.4, y: 187.66, heading: 0.559 };
   const drive = createDrive(city, ground, start, true);
-  for (let i = 0; i < 90; i++) drive.step(0.1, gas);
+  for (let i = 0; i < 110; i++) drive.step(0.1, gas);
   const { x, y, collided, edge } = drive.state();
   assert.ok(Math.hypot(x + 108, y - 191) > 190 && !edge && !collided);
   assert.ok(Number.isFinite(ground.roadAt(x, y)));

@@ -170,7 +170,7 @@ for (const pilot of ['JS', 'Rapier']) {
       close(car.v, 0);
       assert.equal(car.blocked(car.pos.x, car.pos.y), false);
       input.axis = (keys) => (keys[0] === 'KeyS' ? -1 : 0);
-      for (let i = 0; i < 60; i++) car.update(1 / 60, input);
+      for (let i = 0; i < 120; i++) car.update(1 / 60, input);
       assert.ok(car.v < -3 && car.pos.x < 4);
     } finally {
       car.drive?.dispose();

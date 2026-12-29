@@ -10,6 +10,7 @@ const distances = {
   balconies: [22, 54, 156],
   trees: [26, 62, 210],
   bins: [14, 36, 105],
+  stops: [24, 62, 195],
 };
 
 // Use a wider exit radius so the same pane and frame stay together when

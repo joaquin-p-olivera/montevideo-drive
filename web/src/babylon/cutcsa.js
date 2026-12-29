@@ -3,7 +3,7 @@ import { reflectorSkin, wheelSkin } from './bus-trim.js';
 import { foldingDoors, finishPaint, beamSpill } from './bus-fittings.js';
 import { busDoors } from '../bus-doors.js';
 import { busAtlas, serviceDisplay } from './bus-atlas.js';
-import { busCab, busEye } from './bus-cab.js';
+import { electricDash, busCab, busEye } from './bus-cab.js';
 import { nose, flank } from '../cutcsa-shell.js';
 import { Color3, Mesh, PBRMaterial, Quaternion, TransformNode, VertexData } from '@babylonjs/core';
 import { Levels } from '../geometry/index.js';
@@ -112,7 +112,8 @@ function lettering(scene, texture, variant) {
       sticker([1536, 256, 512, 256], -4.007, 0.835, 0.672, 0.344);
     }
   }
-  decal([0, 640, 1024, 384], (u, v) => [5.238 + 0.048 * v, 1.363 + 0.164 * v, -0.883 + 0.466 * u]);
+  if (!electric)
+    decal([0, 640, 1024, 384], (u, v) => [5.238 + 0.048 * v, 1.363 + 0.164 * v, -0.883 + 0.466 * u]);
   decal([1536, 640, 512, 384], (u, v) => [5.26 + 0.042 * v, 1.347 + 0.166 * v, -0.346 + 0.221 * u]);
   decal([1024, 640, 512, 384], (u, v) => [5.201, 1.343 + 0.125 * v, 0.19 + 0.16 * u]);
   VertexData.ComputeNormals(data.positions, data.indices, data.normals, { useRightHandedSystem: true });
@@ -164,7 +165,7 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
       mat.metallic = 0.31;
       mat.roughness = 0.42;
     }
-    if (name === 'bus-front' && texture) {
+    if ((name === 'bus-front' || name === 'bus-main') && texture) {
       const { lens, filament } = reflectorSkin();
       mat.albedoTexture = texture(lens);
       mat.emissiveTexture = texture(filament);
@@ -204,7 +205,8 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
     for (const part of source.children) {
       const mesh = new Mesh(root.name + ' ' + part.name, scene);
       const vertices = geometry([[part.geometry]]);
-      if (part.name === 'bus-front') vertices.uvs = part.geometry.attributes.uv.array;
+      if (part.name === 'bus-front' || part.name === 'bus-main')
+        vertices.uvs = part.geometry.attributes.uv.array;
       if (part.name === 'bus-body') {
         vertices.uvs = [];
         const p = vertices.positions;
@@ -236,7 +238,7 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
       group,
       occupant,
       roll(distance) {
-        roll(distance);
+        roll(distance, driver.transmission?.steer);
         wheels.thinInstanceBufferUpdated('matrix');
       },
     };
@@ -247,10 +249,12 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
   if (texture) {
     const panels = lettering(scene, texture, driver.model);
     panels.parent = close.group;
-    if (driver.model === 'diesel') display = serviceDisplay(panels.material, true);
+    display = serviceDisplay(panels.material, true, driver.model === 'electric' ? 3 : 1);
   }
   const animate = foldingDoors(scene, close.group, driver, materials.get('bus-glass'), texture);
   const cockpit = busCab(scene, close.group, geometry);
+  const electric = driver.model === 'electric';
+  const dash = electric && texture ? electricDash(scene, close.group, texture) : null;
   if (asset) {
     const glazing = materials.get('bus-glass');
     glazing.roughness = 0.235;
@@ -291,6 +295,23 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
         ) < 0.53);
     close.occupant.setEnabled(near && !inside);
     materials.get('bus-glass').alpha = inside ? 0.12 : driver.model === 'electric' ? 0.87 : 0.765;
+    if (electric) {
+      const lights = driver.doors.lighting;
+      const high = lights?.mode === 'alta' ? 1 : 0;
+      materials.get('bus-main').emissiveColor.set(9 * high, 8.4 * high, 7.3 * high);
+      const reverse = driver.v < -0.05 ? 2.3 : 0;
+      materials.get('bus-reverse').emissiveColor.set(reverse, reverse, reverse);
+      for (const side of [-1, 1]) {
+        const intensity = lights && (lights.flashing === side || lights.flashing === 2) ? lights.filament : 0;
+        materials
+          .get(side === 1 ? 'bus-left' : 'bus-right')
+          .emissiveColor.set(13 * intensity, 3.1 * intensity, 0.032 * intensity);
+      }
+      if (distance < 22) {
+        dash?.(driver, power);
+        cockpit.steer(driver.transmission?.steer ?? 0);
+      }
+    }
     cockpit.dash.setEnabled(distance < 22);
     cockpit.rim.setEnabled(distance < 22);
     (near ? close : far).roll(driver.distance);

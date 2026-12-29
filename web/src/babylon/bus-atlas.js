@@ -1,4 +1,4 @@
-import { services } from '../torino-drive.mjs';
+import { services } from '../bus-drive.mjs';
 
 // Fixed-pitch modules. Reserve the left field for the route and
 // condense long names without changing the physical size of the diodes.
@@ -113,12 +113,7 @@ export function busAtlas(ctx, e) {
     ctx.stroke();
   }
   const number = e ? '711' : '027';
-  if (e)
-    matrix(ctx, 0, 0, 1024, 192, 116, 22, [
-      ['141', 3, 4, 2, 2],
-      ['ADUANA', 43, 4, 2, 2],
-    ]);
-  else destination(ctx, 1);
+  destination(ctx, e ? 3 : 1);
   label(704, 192, 320, 160, ink, 'bold 132px sans-serif', number);
   matrix(ctx, 0, 352, 512, 160, 44, 18, [[e ? '141' : '60', 5, 2, 2, 2]]);
   label(
@@ -210,42 +205,53 @@ export function busAtlas(ctx, e) {
     ctx.fillStyle = i % 2 ? ink : red;
     ctx.fillRect(i * 512 + 4, 545, 16, 53);
   }
-  // Dashboard and validator. Stationary preview, no live telemetry.
-  ctx.fillStyle = '#08121c';
-  ctx.fillRect(0, 640, 1024, 384);
-  for (const x of [197, 827]) {
-    dot(x, 831, 174, '#59788b');
-    dot(x, 831, 169, '#101d28');
-    for (let j = 0; j <= 40; j++) {
-      const a = Math.PI * (0.78 + (1.44 * j) / 40),
-        p = (r) => [x + r * Math.cos(a), 831 + r * Math.sin(a)];
-      stroke(j > 35 ? red : '#abd5ee', j % 5 ? 2 : 5, [p(156), p(j % 5 ? 145 : 133)]);
-      if (j % 5 === 0) {
-        const [u, v] = p(109);
-        label(u - 32, v - 16, 64, 32, snow, 'bold 28px sans-serif', String(x < 500 ? j * 3 : j * 2.5));
+  // Static intermediate dashboard, validator and service console. The BYD uses a live instrument screen.
+  if (!e) {
+    ctx.fillStyle = '#08121c';
+    ctx.fillRect(0, 640, 1024, 384);
+    for (const x of [197, 827]) {
+      dot(x, 831, 174, '#59788b');
+      dot(x, 831, 169, '#101d28');
+      for (let j = 0; j <= 40; j++) {
+        const a = Math.PI * (0.78 + (1.44 * j) / 40),
+          p = (r) => [x + r * Math.cos(a), 831 + r * Math.sin(a)];
+        stroke(j > 35 ? red : '#abd5ee', j % 5 ? 2 : 5, [p(156), p(j % 5 ? 145 : 133)]);
+        if (j % 5 === 0) {
+          const [u, v] = p(109);
+          label(u - 32, v - 16, 64, 32, snow, 'bold 28px sans-serif', String(x < 500 ? j * 3 : j * 2.5));
+        }
       }
+      stroke('#ef5543', 7, [
+        [x, 831],
+        [x - 101, 907],
+      ]);
+      dot(x, 831, 17, '#668098');
+      label(x - 70, 879, 140, 51, snow, '25px sans-serif', x < 500 ? 'km/h' : '×100 rpm');
     }
-    stroke('#ef5543', 7, [
-      [x, 831],
-      [x - 101, 907],
-    ]);
-    dot(x, 831, 17, '#668098');
-    label(x - 70, 879, 140, 51, snow, '25px sans-serif', x < 500 ? 'km/h' : e ? 'kW' : '×100 rpm');
+    label(387, 702, 250, 44, '#6fdaff', 'bold 33px monospace', 'TORINO');
+    label(413, 766, 198, 114, snow, 'bold 88px monospace', '0');
+    label(393, 893, 235, 40, '#5fe39e', 'bold 28px monospace', 'N    READY');
   }
-  label(387, 702, 250, 44, '#6fdaff', 'bold 33px monospace', e ? 'BYD' : 'TORINO');
-  label(413, 766, 198, 114, snow, 'bold 88px monospace', '0');
-  label(393, 893, 235, 40, '#5fe39e', 'bold 28px monospace', 'N    READY');
   label(1024, 640, 512, 384, snow, 'bold 69px sans-serif', 'STM', '#0a385d');
   label(1040, 866, 480, 91, snow, '40px sans-serif', 'Acerque su tarjeta', '#19669b');
-  label(1536, 640, 512, 384, snow, 'bold 52px sans-serif', e ? '141   ADUANA' : '60   PZA INDEP.', '#122335');
+  label(
+    1536,
+    640,
+    512,
+    384,
+    snow,
+    'bold 52px sans-serif',
+    e ? '141   CIUDADELA' : '60   PZA INDEP.',
+    '#122335'
+  );
   label(1554, 869, 476, 85, '#8fcce9', '35px monospace', 'SERVICIO  ' + number);
 }
 
 // Update the same atlas UVs for the imported and intermediate meshes.
 // Only the intermediate mesh has a rear route number and dashboard screen.
-export function serviceDisplay(material, intermediate = false) {
-  let displayed = 1;
-  return (index = 1) => {
+export function serviceDisplay(material, intermediate = false, initial = 1) {
+  let displayed = initial;
+  return (index = initial) => {
     if (displayed === index) return;
     displayed = index;
     const map = material.albedoTexture,

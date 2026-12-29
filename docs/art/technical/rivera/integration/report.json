@@ -169,7 +169,11 @@
     },
     "stops": {
       "models": 3,
-      "showcase": [],
+      "showcase": [
+        "metal",
+        "pole",
+        "timber"
+      ],
       "glb_bytes": 471580,
       "png_bytes": 1264797,
       "mixed_bytes": 722569
@@ -209,10 +213,10 @@
       "mixed_bytes": 740401
     }
   },
-  "published_glb_bytes": 6066528,
+  "published_glb_bytes": 6538108,
   "mixed_trial": {
-    "models": 54,
-    "images": 20,
+    "models": 63,
+    "images": 23,
     "ktx2": [
       "apartments/paint.ktx2",
       "balconies/paint.ktx2",
@@ -223,13 +227,16 @@
       "entrances/surface.ktx2",
       "interiors/paint.ktx2",
       "paint.ktx2",
+      "stops/normal.ktx2",
+      "stops/paint.ktx2",
+      "stops/surface.ktx2",
       "trees/bark.ktx2",
       "windows/paint.ktx2",
       "windows/surface.ktx2"
     ],
-    "png_bytes": 9870279,
-    "mixed_bytes": 5521999,
-    "glb_bytes": 6075816
+    "png_bytes": 11135076,
+    "mixed_bytes": 6244568,
+    "glb_bytes": 6550324
   },
   "sites": [
     {
@@ -403,6 +410,136 @@
       "tip": 10.1,
       "fork": 3.53,
       "clearance": 6.1484518765957095
+    },
+    {
+      "family": "stops",
+      "model": "metal",
+      "x": -477.3,
+      "y": -27.04,
+      "z": 26.02,
+      "yaw": -1.003,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "metal",
+      "x": -396.41,
+      "y": 5.48,
+      "z": 24.11,
+      "yaw": 2.132,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "metal",
+      "x": -310.83,
+      "y": 75.84,
+      "z": 22.58,
+      "yaw": -1.008,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "pole",
+      "x": -124.89,
+      "y": 176.66,
+      "z": 16.14,
+      "yaw": 2.135,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "metal",
+      "x": -124.98,
+      "y": 223.54,
+      "z": 13.53,
+      "yaw": 0.641,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "pole",
+      "x": -307.64,
+      "y": 472.42,
+      "z": 16.63,
+      "yaw": 0.641,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "timber",
+      "x": -81.99,
+      "y": 219.28,
+      "z": 13.58,
+      "yaw": -1.036,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "pole",
+      "x": 90.63,
+      "y": 231.22,
+      "z": 7.49,
+      "yaw": 1.063,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "pole",
+      "x": 250.24,
+      "y": 277.98,
+      "z": 8.58,
+      "yaw": 2.049,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "stops",
+      "model": "timber",
+      "x": 409.62,
+      "y": 360.69,
+      "z": 15.12,
+      "yaw": 2.056,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "family": "bins",

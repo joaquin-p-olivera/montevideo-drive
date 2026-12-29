@@ -11,7 +11,16 @@ export function vehicleBody(x, y, heading, model = 'sedan', driver = null) {
   // Include bumper overhang, omit mirrors.
   const half = L / 2 + 0.07,
     width = W / 2 + 0.02;
-  return { x, y, heading, half, width, radius: Math.hypot(half, width), driver, mass: masses[type] };
+  return {
+    x,
+    y,
+    heading,
+    half,
+    width,
+    radius: Math.hypot(half, width),
+    driver,
+    mass: type === 'bus' && driver?.model === 'electric' ? 13500 : masses[type],
+  };
 }
 const sedan = vehicleBody(0, 0, 0);
 

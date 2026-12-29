@@ -1,3 +1,4 @@
+import { blockStops } from '../../src/rivera-lab/stop-sites.js';
 import { releaseUnusedMaps } from '../../src/babylon/kit-textures.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -162,4 +163,61 @@ test('release unused glTF wrappers without disposing a shared atlas or environme
   };
   releaseUnusedMaps(kit);
   assert.equal(disposed, 1);
+});
+
+test('Buceo keeps all eleven stop anchors, including the open Asturias shelter, exactly once', async () => {
+  const { stops } = JSON.parse(await readFile(new URL('../../public/assets/props.json', import.meta.url)));
+  const sites = [];
+  assert.equal(blockStops(stops, null), stops);
+  const remaining = blockStops([...stops].reverse(), sites);
+  assert.equal(sites.length, 10);
+  assert.deepEqual(remaining, [stops[9]]);
+  const expected = [
+    'metal',
+    'metal',
+    'metal',
+    'pole',
+    'metal',
+    'pole',
+    'timber',
+    'pole',
+    'pole',
+    null,
+    'timber',
+  ];
+  for (const [index, [x, y, z, yaw]] of stops.entries()) {
+    const matches = sites.filter((s) => s.x === x && s.y === y);
+    assert.equal(matches.length, expected[index] ? 1 : 0);
+    if (!matches.length) continue;
+    const site = matches[0];
+    assert.equal(site.model, expected[index]);
+    assert.ok(blockAssets.stops.includes(site.model));
+    assert.deepEqual([site.z, site.yaw], [z, yaw]);
+    const m = blockTransform(site).asArray();
+    assert.ok(Math.abs(m[0] - Math.cos(yaw)) < 1e-5 && Math.abs(m[2] + Math.sin(yaw)) < 1e-5);
+  }
+});
+
+test('Confirmed stop positions override ambiguous exports and unconfirmed sites never invent wood', () => {
+  const sites = [];
+  const ad = [1, 2, 3, 4, 3];
+  assert.deepEqual(
+    blockStops(
+      [
+        [-124.89, 176.66, 1, 0, 2],
+        [-124.98, 223.54, 1, 0],
+        [-81.99, 219.28, 1, 0, 0],
+        [1, 2, 3, 4],
+        [5, 6, 7, 8, 2],
+        [9, 10, 11, 12, 99],
+        ad,
+      ],
+      sites
+    ),
+    [ad]
+  );
+  assert.deepEqual(
+    sites.map((s) => s.model),
+    ['pole', 'metal', 'timber', 'pole', 'metal', 'pole']
+  );
 });

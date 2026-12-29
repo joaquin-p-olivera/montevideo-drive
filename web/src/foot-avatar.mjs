@@ -80,7 +80,7 @@ function part(parent, name, x, y, z, pieces) {
   return mesh;
 }
 
-function jacket(hips) {
+function jacket(hips, backpack) {
   const pieces = [
     [
       shell,
@@ -125,6 +125,19 @@ function jacket(hips) {
     ],
     [gold, block(0.099, 0.506, 0, 0.012, 0.033, 0.012)],
     [skin, oval(0, 0.556, 0, 0.062, 0.09, 0.065)],
+  ];
+  for (const d of [-1, 1]) {
+    pieces.push([
+      seam,
+      piping(0.005, [0.092, 0.108, 0.127 * d], [0.105, 0.15, 0.088 * d], [0.11, 0.194, 0.055 * d]),
+    ]);
+  }
+  if (backpack) addDaypack(pieces);
+  return part(hips, 'windbreaker', 0, 0, 0, pieces);
+}
+
+function addDaypack(pieces) {
+  pieces.push(
     // Curved daypack, storm flap, bottom reinforcement and front pocket.
     [
       ink,
@@ -191,8 +204,8 @@ function jacket(hips) {
         [-0.26, 0.341, 0.012],
         [-0.258, 0.345, 0.04]
       ),
-    ],
-  ];
+    ]
+  );
   for (const d of [-1, 1]) {
     pieces.push(
       [
@@ -211,11 +224,9 @@ function jacket(hips) {
       [ocean, piping(0.011, [0.113, 0.44, 0.123 * d], [0.134, 0.365, 0.112 * d], [0.12, 0.295, 0.11 * d])],
       [ink, block(-0.231, 0.323, 0.089 * d, 0.022, 0.102, 0.028)],
       [gold, block(-0.245, 0.312, 0.089 * d, 0.012, 0.021, 0.033)],
-      [ink, block(-0.252, 0.312, 0.089 * d, 0.006, 0.009, 0.018)],
-      [seam, piping(0.005, [0.092, 0.108, 0.127 * d], [0.105, 0.15, 0.088 * d], [0.11, 0.194, 0.055 * d])]
+      [ink, block(-0.252, 0.312, 0.089 * d, 0.006, 0.009, 0.018)]
     );
   }
-  return part(hips, 'windbreaker', 0, 0, 0, pieces);
 }
 
 function portrait(torso) {
@@ -531,11 +542,11 @@ function articulate(limb, hipY, run, flight, breath) {
   lower.rotation.x = d * (0.045 + run * 0.115);
 }
 
-export function createAvatar() {
+export function createAvatar({ backpack = true } = {}) {
   const mesh = new Geo.Assembly();
   mesh.name = 'rambla-runner';
   const hips = part(mesh, 'hips', 0, 0.986, 0, [[pants, oval(-0.013, 0, 0, 0.126, 0.12, 0.185, 16)]]);
-  const torso = jacket(hips);
+  const torso = jacket(hips, backpack);
   const { head, tail } = portrait(torso);
   const left = limbs(hips, torso, -1),
     right = limbs(hips, torso, 1);

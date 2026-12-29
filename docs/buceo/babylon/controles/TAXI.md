@@ -4,7 +4,7 @@ En la versión de escritorio, abrí **Menú → Vehículo → Taxi · Citroën C
 
 [Video de la prueba con audio](taxi-1057.mp4) · [Teclas y modos de iluminación](README.md)
 
-[Comparar el motor anterior y el actual](motor-comparacion.mp3). Cada tramo dura diez segundos. La versión anterior suena primero y la nueva empieza a los 10,6 s. Ambas usan la misma aceleración con el pedal a fondo hasta el límite de 68,4 km/h. En la nueva versión, al cesar la aceleración bajan la carga y las revoluciones.
+[Comparar el motor anterior y el actual](motor-comparacion.mp3). Cada tramo dura diez segundos. La versión anterior suena primero y la nueva empieza a los 10,6 s. Ambas usan la misma aceleración con el pedal a fondo hasta el límite anterior de 68,4 km/h. En la nueva versión, al cesar la aceleración bajan la carga y las revoluciones.
 
 ![Freno e intermitentes con las ópticas separadas](taxi-freno.jpg)
 

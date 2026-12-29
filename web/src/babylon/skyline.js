@@ -138,12 +138,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const coach = bus?.doors.lighting;
     if (coach) {
       const { x, y, heading } = bus.body;
+      const electric = bus.model === 'electric';
       p = {
         x,
         y,
         heading,
         pitch: bus.mesh.rotation.z,
         lights: coach.mode,
+        electric,
         flashing: coach.flashing,
         filament: coach.filament,
         braking: bus.braking,
@@ -175,7 +177,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         const pos = bus.mesh.position;
         beam.position.set(
           pos.x + 116 + 5.94 * Math.cos(p.heading),
-          pos.y - 15 + 0.97 + 5.94 * p.pitch,
+          pos.y - 15 + (p.electric ? 0.7 : 0.97) + 5.94 * p.pitch,
           pos.z + 188 - 5.94 * Math.sin(p.heading)
         );
       } else {

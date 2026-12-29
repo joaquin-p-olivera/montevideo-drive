@@ -7,15 +7,15 @@ import { busDoors } from '../src/bus-doors.js';
 import { vehicleBody } from '../src/vehicle-contact.mjs';
 import { buildGraph } from '../src/traffic.js';
 import { Levels } from '../src/geometry/index.js';
-import { services } from '../src/torino-drive.mjs';
+import { services } from '../src/bus-drive.mjs';
 const graph = buildGraph(
   JSON.parse(readFileSync(new URL('../public/assets/props.json', import.meta.url))).network
 );
-function setup() {
+function setup(model = 'diesel') {
   const bus = {
-    model: 'diesel',
-    body: vehicleBody(0, 0, 0, 'bus'),
-    doors: busDoors('diesel'),
+    model,
+    body: vehicleBody(0, 0, 0, 'bus', { model }),
+    doors: busDoors(model),
     mesh: new Levels(),
     v: 0,
   };
@@ -134,3 +134,104 @@ test('Torino indicators, independent destination, cancel on straightening and he
   ctrl.exit();
   assert.equal(bus.doors.lighting, undefined);
 });
+
+test('BYD direct drive, power limit, recovery, full stop and reverse', () => {
+  const { bus, run, ctrl, world } = setup('electric');
+  const t = bus.transmission;
+  assert.equal(bus.body.mass, 13500);
+  assert.equal(t.gear, undefined);
+  assert.equal(t.rpm, 0);
+  world.ground.heightAt = (x) => 10 + 0.04 * x;
+  run(1);
+  assert.equal(bus.v, 0);
+  world.ground.heightAt = () => 10;
+  run(4, 'KeyW');
+  assert.ok(bus.v > 5 && bus.v < 8);
+  const low = t.rpm;
+  run(5, 'KeyW');
+  assert.ok(t.rpm > low && t.power > 225 && t.power <= 230.01);
+  run(28, 'KeyW');
+  const top = bus.v;
+  assert.ok(top > 28 && top < 120 / 3.6);
+  run(1);
+  assert.ok(t.power < 0 && t.power >= -115.01 && bus.v < top);
+  run(1, 'Space');
+  assert.ok(bus.braking && bus.v < top - 5);
+  run(5, 'Space');
+  assert.equal(bus.v, 0);
+  assert.equal(t.power, 0);
+  run(0.3, 'KeyS');
+  assert.equal(bus.v, 0);
+  run(4, 'KeyS');
+  assert.ok(bus.v < 0 && bus.v >= -4.4);
+  run(2, 'Space');
+  ctrl.key('KeyG');
+  assert.equal(bus.transmission.electric, true);
+  assert.equal(bus.transmission.rpm, 0);
+  assert.equal(bus.service, 3);
+});
+
+test('BYD board presets, lighting, three doors and driving cameras stay independent', () => {
+  const { bus, ctrl, run } = setup('electric');
+  const lights = bus.doors.lighting;
+  const seen = new Set();
+  for (let i = 0; i < 8; i++) {
+    ctrl.key('KeyZ');
+    seen.add(bus.service);
+    ctrl.key('KeyG');
+    assert.doesNotMatch(ctrl.hint(), /ocupado|no disponible/);
+  }
+  assert.equal(seen.size, 8);
+  ctrl.key('KeyY');
+  assert.equal(bus.service, 2);
+  for (const [code, signal] of [
+    ['KeyQ', 1],
+    ['KeyE', -1],
+    ['KeyB', 2],
+  ]) {
+    assert.ok(ctrl.key(code));
+    run(0.15, 'KeyW');
+    assert.equal(lights.flashing, signal);
+  }
+  for (const mode of ['baja', 'alta', 'apagada', 'auto']) {
+    ctrl.key('KeyL');
+    assert.equal(lights.mode, mode);
+  }
+  for (const door of [1, 2, 3]) ctrl.key('Digit' + door);
+  assert.ok(bus.doors.leaves.every((l) => l.open));
+  ctrl.key('KeyC');
+  run(0.2, 'KeyW', 'KeyA');
+  assert.ok(bus.transmission.cabin && lights.cabin && bus.transmission.steer > 0);
+  assert.equal(lights.signal, 2);
+  assert.equal(bus.service, 2);
+  const before = { ...bus.body };
+  ctrl.key('KeyZ');
+  assert.equal(bus.service, 3);
+  ctrl.key('KeyG');
+  assert.match(ctrl.hint(), /Detenete/);
+  assert.deepEqual(bus.body, before);
+  assert.equal(lights.signal, 2);
+  const cameras = new Set();
+  for (let i = 0; i < 4; i++) {
+    cameras.add(ctrl.view().eye.join());
+    ctrl.key('KeyC');
+  }
+  assert.equal(cameras.size, 4);
+});
+
+for (const [model, kmh] of [
+  ['diesel', 100],
+  ['electric', 120],
+]) {
+  test(model + ' reaches and holds its governor on a level road', () => {
+    const { bus, run } = setup(model);
+    bus.body.x = -1100;
+    for (let i = 0; i < 65; i++) {
+      run(1, 'KeyW');
+      assert.ok(bus.v <= kmh / 3.6);
+    }
+    assert.equal(bus.v, kmh / 3.6);
+    run(1);
+    assert.ok(bus.v < kmh / 3.6);
+  });
+}
