@@ -1,3 +1,4 @@
+import { publishKits } from './solano-ktx2.mjs';
 import { blockAssets } from '../../src/rivera-lab/block-assets.js';
 import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import { publishCast } from './diversity-assets.mjs';
@@ -29,16 +30,11 @@ await publishCast('public/babylon/diversity');
 // Publish the approved, versioned TA kit without the offline viewer or generators.
 const shop = 'public/models/buceo/solano';
 await mkdir(shop, { recursive: true });
-for (const file of [
-  'paint.png',
-  'surface.png',
-  ...['coffee', 'books'].flatMap((name) => [0, 1, 2].map((lod) => name + '-' + lod + '.glb')),
-])
-  await copyFile('../art/technical/rivera/' + file, shop + '/' + file);
+const modelsToPack = [];
 
 // Derive the texture list from the shipped models, including any PBR maps
 // shared across the three tiers. Fail here instead of shipping a broken kit.
-for (const [family, models] of Object.entries({ ...blockAssets, '': ['open-coffee'] })) {
+for (const [family, models] of Object.entries({ ...blockAssets, '': ['coffee', 'books', 'open-coffee'] })) {
   const files = new Set();
   for (const model of models) {
     for (const level of [0, 1, 2]) {
@@ -46,6 +42,7 @@ for (const [family, models] of Object.entries({ ...blockAssets, '': ['open-coffe
       const data = await readFile('../art/technical/rivera/' + family + '/' + name);
       const json = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
       files.add(name);
+      modelsToPack.push(family ? family + '/' + name : name);
       for (const { uri } of json.images) {
         if (!/^[\w-]+\.png$/.test(uri)) throw Error('Unexpected texture path in ' + name);
         files.add(uri);
@@ -56,3 +53,5 @@ for (const [family, models] of Object.entries({ ...blockAssets, '': ['open-coffe
   for (const file of files)
     await copyFile('../art/technical/rivera/' + family + '/' + file, shop + '/' + family + '/' + file);
 }
+
+await publishKits(modelsToPack, '../art/technical/rivera', 'public/babylon/solano-ktx2');

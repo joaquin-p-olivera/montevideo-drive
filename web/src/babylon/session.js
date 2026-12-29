@@ -23,17 +23,6 @@ export function temporalPlay(params, settings) {
   return !!settings.stablePlay && settings.aa && !settings.msaa && params.get('pair') !== 'temporal';
 }
 
-// Regular Play has the glTF loader through the urban cast bundle. Keep
-// compatibility startup and the independent review scenes on their own paths.
-export function usesPlayFrontage(params, { stablePlay, webgl, urban }) {
-  return (
-    !!stablePlay &&
-    !webgl &&
-    !!urban &&
-    !['solano', 'pair', 'corridor', 'frontage'].some((key) => params.has(key))
-  );
-}
-
 export function gameSession(params, storage = () => localStorage) {
   const testing = params.has('test');
   const save = createGameSave(params, {

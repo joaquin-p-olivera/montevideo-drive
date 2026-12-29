@@ -515,7 +515,6 @@ export async function district(enhanced = false, pilot = null) {
   ]);
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
-  const fullBlock = pilot?.singleFront ? null : pilot?.blockSites;
   const details = solanoDetails(
     city,
     ground,
@@ -525,9 +524,8 @@ export async function district(enhanced = false, pilot = null) {
     pilot?.riveraBlock || pilot?.solano,
     pilot?.streetStudy || pilot?.solano,
     pilot?.storefront,
-    fullBlock,
-    enhanced && !!pilot?.integral,
-    pilot?.blockSites
+    pilot?.blockSites,
+    enhanced && !!pilot?.integral
   );
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
@@ -590,8 +588,11 @@ export async function district(enhanced = false, pilot = null) {
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const stands = pruneTrees(props.trees, signals.items);
-  blockTrees(stands, fullBlock);
-  if (pilot?.showcase) pilot.riveraStands = stands;
+  // Only Showcase suppresses the original ash trees via the Rivera inventory.
+  if (pilot?.showcase) {
+    blockTrees(stands, pilot.blockSites);
+    pilot.riveraStands = stands;
+  }
   const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
   if (buildings) Object.assign(pilot.facades, buildings.stats);
@@ -630,7 +631,8 @@ export async function district(enhanced = false, pilot = null) {
       pilot.instances.push(pilot.grass.mesh);
       if (city.hedgeSprays) pilot.instances.push(city.hedgeSprays);
     }
-    if (integral) pilot.instances.push(...buildContainers(blockContainers(props.containers, fullBlock)));
+    if (integral)
+      pilot.instances.push(...buildContainers(blockContainers(props.containers, pilot.blockSites)));
     for (const mesh of parts) {
       if (mesh.name.startsWith('More Buceo ') || trees.includes(mesh)) pilot.instances.push(mesh);
     }

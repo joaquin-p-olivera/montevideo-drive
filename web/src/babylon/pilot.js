@@ -9,7 +9,6 @@ import { neighborhood } from './neighborhood.js';
 import { babylon, prepareGPU } from './engine.js';
 
 export async function buceo(canvas, settings) {
-  const { singleFront } = settings;
   const pilot = {
     session: settings.session,
     stablePlay: settings.stablePlay,
@@ -19,8 +18,7 @@ export async function buceo(canvas, settings) {
     volume: settings.volume,
     showcase: settings.showcase,
     storefront: settings.storefront ? { tenant: settings.storefront, room: settings.interior } : null,
-    blockSites: settings.integratedBlock || singleFront ? [] : null,
-    singleFront,
+    blockSites: settings.integratedBlock ? [] : null,
     deepFronts: !!settings.architecture,
     streetStudy: !!settings.streetStudy,
     districtStudy: !!settings.districtStudy,
@@ -58,7 +56,7 @@ export async function buceo(canvas, settings) {
       pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y);
       centerSun(pilot.light, pilot.rig.shadowFocus, pilot.shadowResolution);
     }
-    pilot.sky?.update(player, clock);
+    pilot.sky?.update(player, clock, control?.current());
   };
   const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device);
   control = busControl(pilot.actors.traffic, {
@@ -79,7 +77,6 @@ export async function buceo(canvas, settings) {
     (pilot.city.tiles ?? []).reduce((n, g) => n + (g.roof + g.mark) / 3, 0);
   const stats = () => ({
     ...engine.stats(),
-    ...(singleFront ? { front980: pilot.fitted?.stats() ?? null } : {}),
     ...(pilot.showcase ? { showcase: true, riveraModels: pilot.riveraModels?.stats() ?? null } : {}),
     ...(pilot.film ? { film: pilot.film } : {}),
     ...(pilot.wardrobe?.commuter?.stats ? { civilian: pilot.wardrobe.commuter.stats() } : {}),

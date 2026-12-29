@@ -48,20 +48,6 @@ test('unsupported GPU counters are unavailable and reports exclude save data', (
   assert.equal(data.player, undefined);
 });
 
-test('the Play frontage reports its own counters without claiming a full Showcase block', () => {
-  const front980 = { sites: 1, materials: 1, tiers: [1, 0, 0], triangles: 1584, batches: 1 };
-  const sim = { stats: () => ({ front980 }), explore: { state: () => ({ mode: 'walk' }) } };
-  const settings = { session: { cap: 30 } };
-  assert.equal('front980' in snapshot(sim, settings), false);
-  settings.singleFront = true;
-  const report = snapshot(sim, settings);
-  assert.deepEqual(report.front980, front980);
-  assert.equal('fitted' in report, false);
-  assert.equal('modelsLoaded' in report, false);
-  sim.stats = () => ({});
-  assert.equal(snapshot(sim, settings).front980, null);
-});
-
 test('Showcase measurements identify the fitted block and flag missing interiors', () => {
   const fitted = { sites: 19, materials: 9, tiers: [1, 6, 12], triangles: 13000, batches: 19 };
   const stats = { fitted, storefront: { room: 'cafe' } };

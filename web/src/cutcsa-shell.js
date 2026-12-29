@@ -347,7 +347,12 @@ export function cutcsaShell({ near, electric: e, patch: grid, add, box, steps })
         ? [-5.53, ...gaps[2], -2.39, ...gaps[1], 2.29, ...gaps[0]]
         : [-5.53, -4.19, -2.39, -0.66, 0.66, 2.29, 4.21, 5.53]
       : s > 0
-        ? [-5.53, -4.65, -3.56, -2.83, -1.17, 0.53, 2.25, 4.27, 5.53]
+        ? [
+            -5.53,
+            ...gaps[1],
+            ...Array.from({ length: 4 }, (_, i) => lerp(gaps[1][1], gaps[0][0], (i + 1) / 5)),
+            ...gaps[0],
+          ]
         : [-5.53, -4.24, -2.54, -0.84, 0.86, 2.57, 4.27, 5.53];
     for (let i = 0; i < openings.length - 1; i++) {
       const a = openings[i],

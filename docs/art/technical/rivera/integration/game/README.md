@@ -13,7 +13,7 @@ Capturas del juego en play.html con Rivera Showcase, bloque activo, GT, WebGPU, 
 
 ## Alcance
 
-Se reemplaza el contenido de los tres archivos apartments/front-plaster. Se conservan el nombre que usa la máscara de contacto, la transformación, el material Shell y las texturas compartidas con 856. El piloto verifica la geometría, los UV y el material de B contra la entrega, admitiendo únicamente el nombre de nodo distinto. Solo cambiaron esos tres GLB entre las dos compilaciones del juego. Play normal sigue usando el frente procedural. La decisión de habilitar esta ruta por defecto corresponde a PE y GE.
+Se reemplaza el contenido de los tres archivos apartments/front-plaster. Se conservan el nombre que usa la máscara de contacto, la transformación, el material Shell y las texturas compartidas con 856. El piloto verifica la geometría, los UV y el material de B contra la entrega, admitiendo únicamente el nombre de nodo distinto. Solo cambiaron esos tres GLB entre las dos compilaciones del juego. En esta comparación histórica Play usaba el frente procedural. [F0-108](../ktx2/README.md) activa el frente B también en Play.
 
 | Nivel | Triángulos A → B | Bytes publicados A → B |
 |---|---:|---:|

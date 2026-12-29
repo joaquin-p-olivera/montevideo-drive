@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { loadCity, Ground } from '../../src/data.js';
-import { flattenSetbacks } from '../../src/ground-repair.js';
-import { usesPlayFrontage } from '../../src/babylon/session.js';
 import { solanoDetails } from '../../src/solano.js';
 import { TrafficLights } from '../../src/traffic.js';
 import { inventory } from '../../src/babylon/rivera-models.js';
@@ -64,30 +62,6 @@ test('fit two street fronts and cut only the selected bays on the surveyed block
     assert.ok(site.scale.every((v) => v > 0));
     assert.ok(Math.abs(m[12] - 116 - site.x) < 1e-4 && Math.abs(m[14] - 188 + site.y) < 1e-4);
   }
-  // Exercise the same placement with the rest of the block disabled, as in Play.
-  const single = [];
-  const sample = await loadCity('../../public/assets');
-  const terrain = new Ground(sample);
-  solanoDetails(sample, terrain, undefined, undefined, false, false, false, null, null, true, single);
-  assert.deepEqual(single, [sites.find((s) => s.id === 980)]);
-  const [front] = single;
-  assert.equal(front.model, 'front-plaster');
-  assert.equal(front.family, 'apartments');
-  assert.ok(Math.abs(front.scale[0] * 9.38 - 9.377) < 0.001);
-  assert.ok(Math.abs(front.z + front.scale[1] * 12.16 - sample.buildings[980][0] - 13.28) < 0.001);
-
-  // Measure both jambs and the middle of the 6 cm sill after the terrain correction.
-  flattenSetbacks(sample, terrain);
-  const matrix = blockTransform(front).asArray();
-  for (const u of [-1.02, -0.14, 0.74]) {
-    for (const depth of [-0.95, 0.14]) {
-      const x = matrix[12] - 116 + matrix[0] * u + matrix[8] * depth;
-      const y = 188 - matrix[14] - matrix[2] * u - matrix[10] * depth;
-      const grade = terrain.heightAt(x, y);
-      assert.ok(front.z <= grade && grade <= front.z + 0.06 * front.scale[1], 'sill meets grade');
-    }
-  }
-
   const props = JSON.parse(await readFile(new URL('../../public/assets/props.json', import.meta.url)));
   const ground = new Ground(city);
   const signals = new TrafficLights(props.lights, city.arrays, ground);
@@ -188,35 +162,4 @@ test('release unused glTF wrappers without disposing a shared atlas or environme
   };
   releaseUnusedMaps(kit);
   assert.equal(disposed, 1);
-});
-
-test('regular WebGPU Play loads the frontage without a switch and preserves fallback paths', () => {
-  const play = { stablePlay: true, webgl: false, urban: {} };
-  const launch = (query, settings = play) => usesPlayFrontage(new URLSearchParams(query), settings);
-  assert.equal(launch(''), true);
-  assert.equal(launch('quality=medium&vehicle=gt'), true);
-  assert.equal(launch('', { ...play, webgl: true }), false);
-  assert.equal(launch('', { ...play, urban: null }), false);
-  assert.equal(launch('', { ...play, stablePlay: false }), false);
-  for (const study of ['solano=1', 'pair=temporal', 'corridor=rivera', 'frontage=1']) {
-    assert.equal(launch(study), false, study);
-  }
-});
-
-test('front 980 uses the three shared-atlas meshes at the apartment distances', async () => {
-  for (const [lod, distance, triangles] of [
-    [0, 31, 1584],
-    [1, 32, 870],
-    [2, 78, 388],
-  ]) {
-    assert.equal(detailAt('apartments', distance), lod);
-    const path = '../../../art/technical/rivera/apartments/front-plaster-' + lod + '.glb';
-    const bytes = await readFile(new URL(path, import.meta.url));
-    const doc = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
-    const [mesh] = doc.meshes;
-    assert.equal(mesh.primitives.length, 1);
-    assert.equal(doc.accessors[mesh.primitives[0].indices].count / 3, triangles);
-    assert.deepEqual(doc.images.map(({ uri }) => uri).sort(), ['normal.png', 'paint.png', 'surface.png']);
-  }
-  assert.equal(detailAt('apartments', 260), 3);
 });

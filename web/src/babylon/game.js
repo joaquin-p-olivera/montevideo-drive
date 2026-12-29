@@ -13,7 +13,7 @@ import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
 import { profiles } from './profiles.js';
 import { vehicles } from './vehicles.js';
-import { gameSession, temporalPlay, usesPlayFrontage, weatherFlags } from './session.js';
+import { gameSession, temporalPlay, weatherFlags } from './session.js';
 import { drivingAudio } from '../driving-audio.mjs';
 
 const el = (id) => document.getElementById(id);
@@ -43,11 +43,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
   settings.architecture = settings.showcase && params.get('architecture') !== '0';
-  const tenant = params.get('storefront');
-  if (settings.architecture && loadCivilian && tenant !== 'off')
-    settings.storefront = tenant === 'books' ? 'books' : 'coffee';
-  settings.integratedBlock = settings.architecture && !!loadCivilian && params.get('block') !== '0';
-  const room = params.get('interior');
+  // Use the authored Solano assets in Play without enabling Showcase lighting.
+  const solanoKits = settings.stablePlay || (settings.architecture && !!loadCivilian);
+  const tenant = settings.stablePlay ? 'coffee' : params.get('storefront');
+  if (solanoKits && tenant !== 'off') settings.storefront = tenant === 'books' ? 'books' : 'coffee';
+  settings.integratedBlock = solanoKits && (settings.stablePlay || params.get('block') !== '0');
+  const room = settings.stablePlay ? 'cafe' : params.get('interior');
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = temporalPlay(params, settings);
@@ -79,7 +80,6 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     session.population = {};
   }
   settings.urban = urban;
-  settings.singleFront = usesPlayFrontage(params, settings);
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
@@ -262,7 +262,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   };
   const lamps = el('lamps');
   function dashboard() {
-    const { mode, flashing, signal } = drive.lights;
+    const { mode, flashing, signal } = sim.control.current()?.doors.lighting ?? drive.lights;
     const label =
       (flashing === 1 || flashing === 2 ? '◀︎ ' : '') +
       (signal === 2 ? 'Balizas · ' : '') +
@@ -277,7 +277,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     const bus = sim.control.current();
     if (bus) {
       drive.car.audible = false;
-      lamps.hidden = true;
+      lamps.hidden = !bus.doors.lighting;
+      dashboard();
       el('camera').textContent = 'Vista · C';
       el('speed').firstElementChild.textContent =
         (bus.model === 'electric'
@@ -325,7 +326,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     sim.step(dt, keys);
     dashboard();
     nav.update(dt);
-    sound?.update(explore.listener(), dt, !!drive.lights.flashing, sim.control.current());
+    const bus = sim.control.current();
+    sound?.update(explore.listener(), dt, !!(bus ? bus.doors.lighting : drive.lights)?.flashing, bus);
     elapsed += dt;
     if (elapsed >= 5) {
       checkpoint();

@@ -74,7 +74,7 @@ test('Eight board presets with legible glyphs, independent of the approach and t
     createLinearGradient: () => ({ addColorStop: noop }),
   };
   for (let i = 0; i < 8; i++) {
-    ctrl.key('KeyB');
+    ctrl.key('KeyZ');
     const index = bus.service;
     const [line, name] = services[index];
     seen.add(line + ' ' + name);
@@ -88,8 +88,49 @@ test('Eight board presets with legible glyphs, independent of the approach and t
   assert.equal(seen.size, 8);
   run(2, 'KeyW');
   const before = { ...bus.body };
-  ctrl.key('KeyB');
+  ctrl.key('KeyZ');
   ctrl.key('KeyG');
   assert.deepEqual(bus.body, before);
   assert.match(ctrl.hint(), /Detenete/);
+});
+
+test('Torino indicators, independent destination, cancel on straightening and headlight cycle', () => {
+  const { ctrl, bus, run } = setup();
+  const { lighting } = bus.doors;
+  const initial = bus.service;
+  for (const [key, signal] of [
+    ['KeyQ', 1],
+    ['KeyE', -1],
+    ['KeyB', 2],
+  ]) {
+    assert.ok(ctrl.key(key));
+    run(0.15, 'KeyW');
+    assert.equal(lighting.flashing, signal);
+    assert.equal(lighting.filament, 1);
+    run(0.3, 'KeyW');
+    assert.equal(lighting.flashing, 0);
+    assert.equal(lighting.signal, signal);
+    assert.equal(bus.service, initial);
+  }
+  ctrl.key('KeyZ');
+  assert.notEqual(bus.service, initial);
+  assert.equal(lighting.signal, 2);
+  ctrl.key('KeyC');
+  run(0.4, 'KeyA', 'KeyW');
+  assert.ok(lighting.cabin);
+  run(1, 'KeyA', 'KeyW');
+  run(0.8, 'KeyW');
+  assert.equal(lighting.signal, 2);
+  ctrl.key('KeyB');
+  assert.equal(lighting.signal, 0);
+  ctrl.key('KeyQ');
+  run(1, 'KeyA', 'KeyW');
+  run(0.8, 'KeyW');
+  assert.equal(lighting.signal, 0);
+  for (const mode of ['baja', 'alta', 'apagada', 'auto']) {
+    ctrl.key('KeyL');
+    assert.equal(lighting.mode, mode);
+  }
+  ctrl.exit();
+  assert.equal(bus.doors.lighting, undefined);
 });

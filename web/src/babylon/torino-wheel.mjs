@@ -2,8 +2,8 @@
 // The column and stalks stay fixed. Fall back to an intact body if the
 // mesh is replaced without updating this binding.
 export function extractSteering(data) {
-  const start = 49425,
-    end = 49879;
+  const start = 46332,
+    end = 46786;
   const inside = (i) => i >= start && i < end;
   const indices = data.indices.filter(inside);
   if (indices.length !== 583 * 3) return;

@@ -145,7 +145,6 @@ export function snapshot(sim, settings) {
   return {
     graphics,
     motionAA: !!state.motionAA,
-    ...(settings.singleFront ? { front980: state.front980 ?? null } : {}),
     ...(settings.solano !== undefined
       ? {
           preparation: state.preparation,

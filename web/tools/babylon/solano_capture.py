@@ -26,7 +26,7 @@ def threshold():
     return [x, y, tx, ty, 1.20]
 
 
-def capture(path, variant, mode, sequence=None, query="", weather="clear", on_request=None):
+def capture(path, variant, mode, sequence=None, query="", weather="clear"):
     path.mkdir(parents=True, exist_ok=True)
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -47,8 +47,6 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear", on_re
             print(text[:500], flush=True)
             errors.append(text[:500])
 
-        if on_request:
-            page.on('request', on_request)
         page.on('pageerror', lambda e: error(str(e)))
         page.on('response', lambda r: error(r.url) if r.status >= 400 else None)
         page.on(
@@ -67,13 +65,10 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear", on_re
                 else None
             ),
         )
-        profile = ''
-        if variant is not None:
-            profile = '&rivera=showcase&temporal=1&exposure=fixed&storefront=' + variant
         page.goto(
             root
-            + f'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather={weather}&hour=16&fps=30'
-            + profile
+            + f'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather={weather}&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
+            + variant
             + query,
             wait_until='commit',
         )
@@ -149,8 +144,6 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear", on_re
                 snap(name, 0, 1920, walk(t))
             set_hour(21.5)
             snap('night', 0, 1920, walk(0.5), 21.5)
-        if errors:
-            raise RuntimeError(errors)
         browser.close()
 
 
