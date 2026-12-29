@@ -17,7 +17,7 @@
         "front-brick",
         "front-plaster"
       ],
-      "glb_bytes": 5177872,
+      "glb_bytes": 5099844,
       "png_bytes": 3323430,
       "mixed_bytes": 1680116
     },
@@ -209,7 +209,7 @@
       "mixed_bytes": 740401
     }
   },
-  "published_glb_bytes": 6144556,
+  "published_glb_bytes": 6066528,
   "mixed_trial": {
     "models": 54,
     "images": 20,
@@ -229,7 +229,7 @@
     ],
     "png_bytes": 9870279,
     "mixed_bytes": 5521999,
-    "glb_bytes": 6153840
+    "glb_bytes": 6075816
   },
   "sites": [
     {

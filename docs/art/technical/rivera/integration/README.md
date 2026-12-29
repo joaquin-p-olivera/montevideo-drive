@@ -1,18 +1,18 @@
 # Rivera · Qué se puede usar en el juego
 
-[F0-106 · #508](https://github.com/joaquin-p-olivera/montevideo-drive/issues/508) · [Generadores](../../../../../art/technical/rivera/integration/) · Base de código y datos 36664eb · 28 de diciembre de 2026
+[F0-106 · #508](https://github.com/joaquin-p-olivera/montevideo-drive/issues/508) · [F0-107 · #510](https://github.com/joaquin-p-olivera/montevideo-drive/issues/510) · [Generadores](../../../../../art/technical/rivera/integration/) · Base 15e3189 con la variante B
 
-**Primera prueba propuesta para PE y GE**. Reemplazar solo el frente de revoque del índice local 980 en Showcase por la versión B de esta página. Usa el mismo atlas que el frente de ladrillo, conserva el origen y reduce triángulos en los tres niveles. Mantener el control A disponible hasta validar la inserción. La publicación de Play sigue intacta.
+**[Frente 980 en el juego · antes y después](game/README.md)**. Showcase usa la versión B en la ruta de front-plaster. Conserva el origen, comparte el atlas con el frente de ladrillo y reduce triángulos en los tres niveles. Play normal conserva la fachada procedural.
 
 ## Inventario verificado
 
-- [399 GLB](models.csv) en 26 grupos por carpeta, con 133 modelos y tres niveles por modelo. Suman 32.115.364 bytes. Cada fila muestra ruta lógica, nivel, bytes, triángulos, primitivas, materiales y mapas. Para obtener la ruta del archivo, añadir -LOD.glb al modelo con el número del nivel.
+- [399 GLB](models.csv) en 26 grupos por carpeta, con 133 modelos y tres niveles por modelo. Suman 32.037.336 bytes. Cada fila muestra ruta lógica, nivel, bytes, triángulos, primitivas, materiales y mapas. Para obtener la ruta del archivo, añadir -LOD.glb al modelo con el número del nivel.
 - [66 PNG](maps.csv) incluyen 65 mapas referenciados y una máscara de autoría en wear. Los GLB usan 40.445.127 bytes de PNG únicos. Hay 40 alternativas KTX2 en el catálogo. Si el lector elige esas alternativas, los mapas suman 19.741.513 bytes. [Detalle de calidad](../ktx2/metrics.json). Las variantes de asfalto 4K son [ensayos externos](../ktx2/showcase.md) y quedan fuera de estas cifras.
 - [19 posiciones estáticas y un anclaje comercial](report.json) reconstruidos con los datos locales y funciones de la cuadra. Los conteos de sitios se repiten en los tres niveles del CSV. No sumarlos entre niveles. Las primitivas son una referencia de costo, no una medición de las llamadas de todo el juego.
 
 | Ruta en models.csv | Modelos | GLB | Bytes GLB | Uso |
 |---|---:|---:|---:|---|
-| block | 11 | 33 | 3.553.500 | Cuadra de Showcase con ubicaciones concretas |
+| block | 11 | 33 | 3.475.472 | Cuadra de Showcase con ubicaciones concretas |
 | store-option | 7 | 21 | 2.591.056 | Combinaciones alternativas en un solo vano |
 | library | 115 | 345 | 25.970.808 | Fuera del paquete web de Solano |
 
@@ -26,7 +26,7 @@ El [build de Babylon](../../../../../web/tools/babylon/build.mjs) copia [54 GLB]
 
 | Grupo | Selección comprobada | Siguiente decisión |
 |---|---|---|
-| apartments | front-plaster 980 y front-brick 856 | Probar B en 980. En 856 mantener el local PuntoColor debajo de los siete pisos. |
+| apartments | front-plaster 980 y front-brick 856 | B activa en 980 para Showcase. En 856 mantener el local PuntoColor debajo de los siete pisos. |
 | windows, balconies, entrances | iron-1 ×3 y balcón iron en 978, aluminium-2 ×3 en 879, acceso bronze en 870 | Conservar corte del vano y evitar doble carpintería. |
 | trees | tree-273 y tree-297 | Conservar poda y gálibo. tree-172 queda en biblioteca. |
 | bins | clean ×3, marked ×2, steel ×2 antes de eventos | El [evento de calle](../../../../../web/src/babylon/street-event.js) puede retirar un contenedor para animarlo. basket y worn siguen fuera. |
@@ -50,11 +50,11 @@ DE confirmó en M-508-DE el frente oeste entre Verdi y Rivera, índice local 980
 
 | Variante | Fachada | Acceso |
 |---|---|---|
-| [A · front-plaster publicado](apartments/stats.json) | ![A](apartments/street.jpg) | ![A portal](apartments/entry.jpg) |
+| [A · front-plaster anterior](apartments/stats.json) | ![A](apartments/street.jpg) | ![A portal](apartments/entry.jpg) |
 | [B · front-980 con atlas compartido](shared/stats.json) | ![B](shared/street.jpg) | ![B portal](shared/entry.jpg) |
 | [C · front-980 con atlas residencial](residential/stats.json) | ![C](residential/street.jpg) | ![C portal](residential/entry.jpg) |
 
-Visor aislado Babylon.js a 1600 × 900 en Chromium y SwiftShader. Las tomas usan la misma cámara y luz, a 16 y 5 m. Se muestra geometría local sin la transformación del terreno. El piloto regenera A y exige igualdad binaria con el original antes de preparar los GLB opcionales. B y C usan la misma geometría, sin nombres inventados. Las superficies vidriadas son opacas y simuladas en el atlas. Pendiente cotejo fotográfico en pose y validación del encuentro con la vereda dentro del juego.
+Visor aislado Babylon.js a 1600 × 900 en Chromium y SwiftShader. Las tomas usan la misma cámara y luz, a 16 y 5 m. Se muestra geometría local sin la transformación del terreno. El piloto regenera A como control y verifica la igualdad de B con el modelo publicado salvo el nombre del nodo. B y C usan la misma geometría, sin nombres inventados. Las superficies vidriadas son opacas y simuladas en el atlas. El cotejo fotográfico desde idéntica pose queda pendiente.
 
 | Nivel | Triángulos A → B o C | Bytes GLB con extensión A → B o C |
 |---|---:|---:|
@@ -66,10 +66,10 @@ Una llamada por nivel en el pase principal aislado. B reutiliza los tres mapas d
 
 ### Orden de prueba y reversión
 
-1. **PE**. Comparar A y B con igual formato de textura. En el ensayo alternar únicamente el nombre de modelo para el frente apartments del índice 980 en [solano.js](../../../../../web/src/solano.js). Mantener escala, giro, cota, anclaje y bandas de 32, 78 y 260 m. A y B usan apartments/Shell. Para C habría que separar la familia de material y definir las mismas bandas en rivera-block.js. No sobrescribir mapas de apartments con los de residential.
-2. **GE**. Repetir el mismo recorrido de conducción y acceso a pie en M2, 1080p, misma hora, tránsito y calidad. Separar primera carga y caché caliente. Comparar p95 de cuadro con 33,3 ms para 30 FPS, pausas, memoria y errores de carga. Registrar las transiciones y eliminar duplicados antes de probar Play. Si hay regresión, volver a front-plaster y su ruta original.
+1. **PE**. Para la comparación se mantiene apartments/front-plaster en [solano.js](../../../../../web/src/solano.js). Las versiones A y B usan apartments/Shell y las mismas bandas de 32, 78 y 260 m. Mantener giro, escala, cota y anclaje. C queda aislada para evitar mezclar atlas.
+2. **GE**. Repetir el mismo recorrido de conducción y acceso a pie en M2, 1080p, misma hora, tránsito y calidad. Separar primera carga y caché caliente. Comparar p95 de cuadro con 33,3 ms para 30 FPS, pausas, memoria y errores de carga. Registrar las transiciones y eliminar duplicados antes de probar Play. Si hay regresión, restaurar los tres GLB de 15e3189 y reconstruir el paquete.
 3. **DE y DA**. Contrastar orientación, alineación, rejas y cerramientos desde la calle. Validar por tramo antes de extender a 856 o 879. No propagar el índice local a otros sectores.
-4. **Compresión por separado**. La exportación mixta de los 54 GLB suma 6.153.840 bytes de modelos y 5.521.999 de mapas elegidos, frente a 6.144.556 y 9.870.279. Son 12 KTX2 y 8 PNG activos más los respaldos. El filtro actual del build acepta solo URI PNG. PE debe publicar la salida alternativa después de validar las fuentes y verificar decodificador local, ausencia de doble descarga y retorno al paquete PNG. Los bytes no incluyen decodificador ni equivalen a memoria GPU.
+4. **Compresión por separado**. La exportación mixta de los 54 GLB suma 6.075.816 bytes de modelos y 5.521.999 de mapas elegidos, frente a 6.066.528 y 9.870.279. Son 12 KTX2 y 8 PNG activos más los respaldos. El filtro actual del build acepta solo URI PNG. PE debe publicar la salida alternativa después de validar las fuentes y verificar decodificador local, ausencia de doble descarga y retorno al paquete PNG. Los bytes no incluyen decodificador ni equivalen a memoria GPU.
 
 ## Reproducción
 
