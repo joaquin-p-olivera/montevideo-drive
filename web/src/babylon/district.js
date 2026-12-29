@@ -48,6 +48,8 @@ import { faceUp } from '../street-projection.mjs';
 import { buildBalconies } from '../balcony-instances.js';
 import { preparePlates } from '../car-finishes.js';
 import { containerSites } from '../rivera-lab/container-sites.js';
+import { fitStreetProps, fitSupports } from '../rivera-lab/support-sites.js';
+import { streetIndex } from '../rivera-lab/supports.js';
 import { displayAtlas, displayBays } from '../rivera-lab/display.js';
 import { treeTextures } from '../tree-textures.js';
 
@@ -528,6 +530,7 @@ export async function district(enhanced = false, pilot = null) {
     treeTextures(),
   ]);
   props.containers = containerSites(props.containers);
+  fitStreetProps(props);
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
   if (pilot?.integral && pilot.stablePlay && city.tiles)
@@ -559,7 +562,7 @@ export async function district(enhanced = false, pilot = null) {
     );
     pilot.pathRange = [start, city.arrays.sidewalk_pos.length / 3];
     city.coastBodies = coastBodies(coast);
-    pilot.palms = riveraPalms(details, ground, props.palms);
+    pilot.palms = fitSupports('palm', riveraPalms(details, ground, props.palms));
     const surveyed = await mappedFronts(city, ground, details, props, add);
     pilot.facades = pilot.neighborhood(
       city,
@@ -604,7 +607,8 @@ export async function district(enhanced = false, pilot = null) {
   }
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
-  const stands = pruneTrees(props.trees, signals.items);
+  const stands = fitSupports('tree', pruneTrees(props.trees, signals.items));
+  if (integral) city.streetIndex = streetIndex(props, stands, pilot.palms, signals.items);
   // Only Showcase suppresses the original ash trees via the Rivera inventory.
   if (pilot?.showcase) {
     blockTrees(stands, pilot.blockSites);
@@ -617,7 +621,7 @@ export async function district(enhanced = false, pilot = null) {
     ? [
         ...(buildings?.parts ??
           buildBalconies(city, verdiWalls(details)).children.filter((m) => m.isInstancedMesh)),
-        ...(integral ? coast : palmInstances(riveraPalms(details, ground, props.palms))),
+        ...(integral ? coast : palmInstances(fitSupports('palm', riveraPalms(details, ground, props.palms)))),
       ]
     : [];
   const streets = integral ? streetLayers(props, ground, pilot.blockSites) : null;

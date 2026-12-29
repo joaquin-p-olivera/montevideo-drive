@@ -411,6 +411,10 @@ export function seasonalCrown(kind, season, x, y) {
   return neutralCrown;
 }
 
+export function trunkScale(height, spread) {
+  return Math.min(0.9 + height * 0.13, spread * 1.1);
+}
+
 export function treeInstances(
   trees,
   speciesColors,
@@ -431,7 +435,7 @@ export function treeInstances(
   const groups = new Map();
   for (const [i, tree] of trees.entries()) {
     const [x, y, z, h, r, kind] = tree;
-    const girth = Math.min(0.9 + h * 0.13, r * 1.1);
+    const girth = trunkScale(h, r);
     q.setFromAxisAngle(UP, (x * 2.399 + y * 0.17) % (Math.PI * 2));
     m.compose(toModel(x, y, z - 0.2), q, new Geo.Point(girth, h, girth));
     trunk.setMatrixAt(i, m);

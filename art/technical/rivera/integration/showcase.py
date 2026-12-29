@@ -39,7 +39,26 @@ CURBS = {
 }
 
 
+SUPPORTS = {
+    "name-49": [288.68, 68.93, 11.8, 299.44, 60.78, 8.29],
+    "name-4": [-400, 63, 28, -390, 55.5, 25.2],
+    "tree-1644": [-150.92, 163.39, 20.6, -151.79, 151.95, 19.27],
+    "palm-69": [-404, -326, 20.5, -416, -326, 18.4],
+    "bus-0": [-482.92, -36.5, 29.71, -477.65, -26.43, 27.37],
+    "lamp-136": [-107.58, 70.76, 23.57, -114.46, 79.54, 21.53],
+    "tree-75": [154.04, 162.63, 10.74, 145.97, 170.41, 8.74],
+    "name-6": [-505.76, 199.67, 30.25, -516.71, 193.82, 28.29],
+    "name-29": [-315.61, -368.04, 12.32, -321.89, -358.44, 10.66],
+    "name-35": [-93.3, 370.21, 13.56, -89.2, 359.78, 11.07],
+    "name-46": [490.74, 46.24, 16.6, 501.46, 54.09, 13.57],
+    "name-47": [225, 65, 10.2, 223, 77, 8.1],
+    "name-48": [261.3, 81.99, 9.71, 251.78, 89.38, 7.38],
+    "name-51": [-195.91, 165.05, 21.56, -206.67, 169.92, 19.27],
+}
+
+
 def capture(out, mode):
+    supports = mode in ("supports-before", "supports-after")
     curbs = mode in ("curb-before", "curb-after")
     stops = mode in ("before", "after")
     play = mode == "play"
@@ -78,7 +97,7 @@ def capture(out, mode):
             ),
         )
         url = host + "play.html"
-        if stops or curbs:
+        if stops or curbs or supports:
             url += "?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&exposure=fixed"
         elif not play:
             url += "?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront=coffee&block=1"
@@ -96,7 +115,8 @@ def capture(out, mode):
             page.add_style_tag(content="body>*:not(#world){display:none!important}")
             page.set_viewport_size({"width": 1600, "height": 900})
             page.evaluate("window.dispatchEvent(new Event('resize'))")
-            for name, pose in (CURBS if curbs else STOPS if stops else CAMERAS).items():
+            cameras = SUPPORTS if supports else CURBS if curbs else STOPS if stops else CAMERAS
+            for name, pose in cameras.items():
                 state = page.evaluate("a=>study.view(a)", pose)
                 assert (
                     state["webgpu"]
@@ -121,7 +141,7 @@ def capture(out, mode):
         assert not errors and files, errors
         assert (
             sum(f.endswith(".ktx2") for f in files)
-            == (14 if curbs else {"before": 11, "after": 14, "play": 14, "mixed": 15, "png": 0}[mode])
+            == (14 if curbs or supports else {"before": 11, "after": 14, "play": 14, "mixed": 15, "png": 0}[mode])
         )
         assert all(f[:-5] + ".png" not in files for f in files if f.endswith(".ktx2"))
         report = {
