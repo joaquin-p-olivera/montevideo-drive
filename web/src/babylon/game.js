@@ -41,6 +41,9 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const detail = params.get('detalle') === '1';
   settings.detailMotion = params.get('movimiento') === '1';
   settings.crisp = settings.detailMotion && params.get('nitidez') !== '0';
+  settings.reconstruct = settings.detailMotion && params.get('reconstruccion') !== '0';
+  settings.display = settings.reconstruct && params.get('pantalla') !== '0';
+  settings.coverage = settings.reconstruct && params.get('cobertura') === '4';
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
@@ -188,7 +191,9 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
-        build: 'ge-v6',
+        build: 'ge-v7',
+        presentation: engine.displaySize(),
+        reconstruct: !!settings.reconstruct && engine.motionAA,
         crisp: !!settings.crisp && engine.motionAA,
         detailMotion: !!settings.detailMotion && engine.motionAA,
         cssWidth: world.clientWidth,
@@ -199,8 +204,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         adaptive: !!settings.adaptive,
       };
       if (!stopped) {
-        const { network, preparation } = sim.stats();
-        Object.assign(report.play, { network, preparation });
+        const { network, preparation, prePassSamples } = sim.stats();
+        Object.assign(report.play, { network, preparation, prePassSamples });
       }
     }
     const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
@@ -526,8 +531,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     button.textContent = name;
     if (key === 'msaa' && engine.motionAA) {
       button.disabled = true;
-      button.textContent = 'MSAA 4× · requiere desactivar TAA';
-      button.ariaPressed = 'false';
+      button.textContent = settings.coverage ? 'MSAA 4× + TAA · prueba' : 'MSAA 4× · requiere desactivar TAA';
+      button.ariaPressed = String(!!settings.coverage);
     } else button.ariaPressed = String(settings[key]);
     button.onclick = () => {
       settings[key] = !settings[key];

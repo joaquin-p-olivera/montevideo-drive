@@ -1,3 +1,4 @@
+import { createDisplay } from './presentation.js';
 import { initialSectors } from './streaming.js';
 import { firstView } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
@@ -461,7 +462,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // motion-vector varyings on the two-cascade WebGPU path.
   if (pilot?.trackStatic) {
     PostProcess.RegisterShaderCodeProcessing('TAA', {
-      processCodeAfterIncludes: settings.detailMotion ? detailMotion : resolveMotion,
+      processCodeAfterIncludes: settings.detailMotion
+        ? (name, stage, code) => detailMotion(name, stage, code, settings.reconstruct)
+        : resolveMotion,
     });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
   }
@@ -599,6 +602,17 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     camera.setTarget(Vector3.FromArray(aim));
     camera.fov = fov;
   }
+  let display;
+  if (settings.display && motionAA && window.devicePixelRatio > 1) {
+    display = await createDisplay(canvas).catch((error) => {
+      console.warn('Display reconstruction unavailable', error);
+      return null;
+    });
+    if (display) scene.onDisposeObservable.addOnce(display.close);
+  }
+  // Pipeline warmup can record draws without submitting them. Only
+  // present real frames, after Babylon has submitted its own commands.
+  let warming = false;
   let latePipelines;
   function draw() {
     latePipelines?.begin();
@@ -611,10 +625,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     engine.beginFrame();
     scene.render();
     engine.endFrame();
+    if (!warming) display?.draw();
     bindings?.afterFrame();
   }
   return {
     motionAA,
+    displaySize: () => display?.stats() ?? null,
     hour: (h) => pilot.sky?.hour(h),
     gpu(value) {
       if (!engine.getCaps().timerQuery) return null;
@@ -624,6 +640,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     resolution(fixed, w = 1920, h = 1080) {
       if (fixed) engine.setSize(w, h);
       else engine.resize();
+      display?.resize();
     },
     style(options) {
       if (!reflection) return;
@@ -730,6 +747,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         });
         await Promise.race([scene.whenReadyAsync(), failure]);
         if (warm) {
+          warming = true;
           const sceneReadyMs = performance.now() - start;
           const before = WebGPUCacheRenderPipeline.NumCacheMiss;
           const prime = () =>
@@ -752,6 +770,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           };
         }
       } finally {
+        warming = false;
         // The engine retains effects independently of the disposable samples.
         for (const mesh of samples) mesh.dispose(false, false);
         scene.onReadyTimeoutObservable.remove(expired);

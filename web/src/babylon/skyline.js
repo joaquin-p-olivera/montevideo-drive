@@ -1,3 +1,4 @@
+import { geometrySamples } from './presentation.js';
 import { traceEdges, temporalEdges, crispEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
@@ -426,8 +427,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     post.sharpenEnabled = !!s.sharp;
     // Multisample only the geometry pass. The prepass owns the depth
     // attachment when AO or SSR is active. Never jitter the driving camera.
-    const samples = s.msaa && !pilot.motionAA ? 4 : 1;
-    const prepass = s.ao || s.ssr;
+    const samples = geometrySamples(s, pilot.motionAA);
+
+    const prepass = s.ao || s.ssr || pilot.motionAA;
     const lensSamples = prepass ? 1 : samples;
     if (post.samples !== lensSamples) post.samples = lensSamples;
     if (ao.textureSamples !== samples) ao.textureSamples = samples;
