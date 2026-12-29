@@ -28,11 +28,12 @@ export function createDrive(city, ground, start, integral = false) {
   bounded.roofAt = (x, y) => (inside(x, y, 0) ? ground.roofAt(x, y) : Infinity);
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
   const shape = integral ? vehicleShape(start.shape) : 'sedan';
-  const car = new DrivingState(bounded, shape);
-  car.axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
+  const model = start.model ?? start.shape ?? 'gt';
+  const axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
+  const car = new DrivingState(bounded, shape, axles, model);
   car.vehicleShape = vehicleBody(0, 0, 0, shape);
   const lights = new VehicleLights();
-  const suspension = new ChassisMotion(car.axles);
+  const suspension = new ChassisMotion(car.axles, model);
   const input = {
     keys: new Set(),
     consumeLook() {},
@@ -88,7 +89,7 @@ export function createDrive(city, ground, start, integral = false) {
       const speed = car.v,
         heading = car.heading;
       collided = car.update(tick, input) || collided;
-      suspension.update(tick, speed, car.v, car.heading - heading);
+      suspension.update(tick, speed, car.v, car.heading - heading, car);
       distance += Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
       follow(tick);
       elapsed -= tick;
@@ -106,6 +107,7 @@ export function createDrive(city, ground, start, integral = false) {
       flashing: lights.flashing,
       filament: lights.filament,
       steer: car.steer,
+      wheelAngle: car.wheelAngle,
       pitch: car.pitch,
       roll: car.roll,
       distance,
@@ -113,6 +115,7 @@ export function createDrive(city, ground, start, integral = false) {
       braking,
       bodyPitch: suspension.pitch,
       bodyRoll: suspension.roll,
+      bodyLift: suspension.lift,
       edge: !inside(x, y, 15),
     };
   }
@@ -133,11 +136,12 @@ export function createDrive(city, ground, start, integral = false) {
       car.place(x, y, heading);
       return false;
     }
+    suspension.reset();
     camera = undefined;
     car.update(0, input);
     follow(0);
     return true;
   }
   reset();
-  return { car, lights, input, step, reset, restore, state, pose, setVehicles };
+  return { model, car, lights, input, step, reset, restore, state, pose, setVehicles };
 }

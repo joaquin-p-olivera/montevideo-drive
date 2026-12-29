@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { Mesh, Scene, NullEngine } from '@babylonjs/core';
 import { createDrive } from '../../src/babylon/drive.js';
 import { profiles } from '../../src/babylon/profiles.js';
-import { route } from '../../src/babylon/stress.js';
+import { route, routeKeys } from '../../src/babylon/stress.js';
 import { createActors } from '../../src/babylon/actors.js';
 import { decodeCity, Ground } from '../../src/data.js';
 import { TrafficLights } from '../../src/traffic.js';
@@ -82,14 +82,12 @@ test('WebGPU actors use the local GLBs, walkways, signals and directed traffic',
   }
   const drive = createDrive(city, ground, { x: -113.429369435, y: 187.6618306634, heading: 0.559 });
   drive.setVehicles(vehicles);
-  const accelerate = new Set(['KeyW']),
-    turn = new Set(['KeyD']);
   for (const level of [0, 1, 2]) {
     actors.reset();
     drive.reset();
     actors.update(0, drive.state(), level);
     for (let tick = 0; tick < 520; tick++) {
-      drive.step(1 / 60, tick >= 104 && tick < 188 ? turn : accelerate);
+      drive.step(1 / 60, routeKeys(tick));
       const state = drive.state();
       actors.update(1 / 60, state, level);
       assert.ok(!state.collided, 'Contact at tick ' + tick + ' on level ' + level);

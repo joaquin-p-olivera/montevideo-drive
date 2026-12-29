@@ -17,10 +17,10 @@ export function approach(index) {
   const turn = line === '141' || line === '144';
   return turn ? (index % 2 ? 'Solano López → Rivera' : 'Rivera → Solano López') : 'Rivera';
 }
-const torino = { wheelbase: 5.69, rearOffset: 2.03 };
-const byd = { wheelbase: 6, rearOffset: 3 };
+const torino = { limit: 100 / 3.6, wheelbase: 5.69, rearOffset: 2.03 };
+const byd = { limit: 120 / 3.6, wheelbase: 6, rearOffset: 3 };
 const radius = 0.514;
-const gears = [5.72, 3.29, 2.04, 1.34, 1, 0.8],
+const gears = [5.72, 3.29, 2.04, 1.34, 1, 0.64],
   finalDrive = 5.86;
 const move = (value, target, rate) => value + Math.max(-rate, Math.min(rate, target - value));
 export function transmission(model) {
@@ -122,7 +122,7 @@ function dieselPull(t, speed, gas, reverse, h, mass) {
   t.load = move(t.load, gas ? clutch : 0, h * 3.8);
   const demand = Math.min(2430, Math.max(660 + 500 * t.load, locked));
   t.rpm += (demand - t.rpm) * (1 - Math.exp(-h * 6));
-  const torque = 710 * Math.max(0.48, 1 - ((t.rpm - 1430) / 1450) ** 2);
+  const torque = 920 * Math.max(0.48, 1 - ((t.rpm - 1430) / 1450) ** 2);
   const pull = Math.min(1.73, (torque * ratio * 0.88) / (mass * radius)) * t.load * (reverse ? -1 : 1);
   return pull;
 }
@@ -130,8 +130,8 @@ function dieselPull(t, speed, gas, reverse, h, mass) {
 // Estimated combined axle output. Limit force at launch, power above base
 // speed, then roll off torque into the governor instead of shifting gears.
 function electricPull(t, speed, gas, reverse, h, mass) {
-  const limit = reverse ? 4.4 : 22.22;
-  const demand = gas ? Math.min(1, Math.max(0, (limit - speed) / 1.8)) : 0;
+  const limit = reverse ? 4.4 : byd.limit;
+  const demand = gas ? Math.min(1, Math.max(0, (limit - speed) / 1.8 + (reverse ? 0 : 0.8))) : 0;
   t.load = move(t.load, demand, h * (gas ? 1.95 : 6));
   const force = Math.min(26000, 230000 / Math.max(1, speed)) * t.load;
   // Lift-off regeneration fades at walking speed. The brake pedal blends
@@ -173,11 +173,11 @@ export function driveBus(bus, world, dt, keys) {
       (world.ground.heightAt(x + 3 * c, y + 3 * s) - world.ground.heightAt(x - 3 * c, y - 3 * s)) / 6;
     const pedal = t.brake * (keys.has('Space') ? 6.1 : 4.2);
     const retardation = t.electric ? Math.max(pedal, t.regen) : pedal + (!gas ? 0.245 : 0);
-    const resist = 0.136 + 0.00046 * v * v + retardation;
+    const resist = 0.112 + 0.00021 * v * v + retardation;
     const next = move(v + (pull - 9.81 * grade) * h, 0, h * resist);
     // Hold the electric bus on an incline until torque overcomes gravity.
     const hold = speed < 0.05 && (!gas || (t.electric && (reverse ? next > 0 : next < 0)));
-    const vel = hold ? 0 : Math.min(22.22, Math.max(-4.4, next));
+    const vel = hold ? 0 : Math.min(t.electric ? byd.limit : torino.limit, Math.max(-4.4, next));
     const ds = vel * h;
     // Bicycle model referenced to the rear axle. Translate the body origin around it.
     const turn = (ds * Math.tan(t.steer)) / wheelbase;

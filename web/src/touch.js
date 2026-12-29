@@ -27,7 +27,7 @@ export function setupTouch(input, getMode) {
       <button data-key="KeyE" data-show="drone">▲</button>
       <button data-key="KeyQ" data-show="drone">▼</button>
       <button data-key="Space" data-show="car">Freno</button>
-      <button data-key="ShiftLeft" data-show="car drone">Rápido</button>
+      <button data-key="ShiftLeft" data-show="drone">Rápido</button>
     </div>`;
   document.body.appendChild(root);
   const stick = root.querySelector('.stick'),

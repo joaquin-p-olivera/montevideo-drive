@@ -152,12 +152,12 @@ test('BYD direct drive, power limit, recovery, full stop and reverse', () => {
   assert.ok(t.rpm > low && t.power > 225 && t.power <= 230.01);
   run(28, 'KeyW');
   const top = bus.v;
-  assert.ok(top > 20 && top <= 22.22);
+  assert.ok(top > 28 && top < 120 / 3.6);
   run(1);
   assert.ok(t.power < 0 && t.power >= -115.01 && bus.v < top);
   run(1, 'Space');
   assert.ok(bus.braking && bus.v < top - 5);
-  run(4, 'Space');
+  run(5, 'Space');
   assert.equal(bus.v, 0);
   assert.equal(t.power, 0);
   run(0.3, 'KeyS');
@@ -218,3 +218,20 @@ test('BYD board presets, lighting, three doors and driving cameras stay independ
   }
   assert.equal(cameras.size, 4);
 });
+
+for (const [model, kmh] of [
+  ['diesel', 100],
+  ['electric', 120],
+]) {
+  test(model + ' reaches and holds its governor on a level road', () => {
+    const { bus, run } = setup(model);
+    bus.body.x = -1100;
+    for (let i = 0; i < 65; i++) {
+      run(1, 'KeyW');
+      assert.ok(bus.v <= kmh / 3.6);
+    }
+    assert.equal(bus.v, kmh / 3.6);
+    run(1);
+    assert.ok(bus.v < kmh / 3.6);
+  });
+}

@@ -4,14 +4,24 @@ import { summarize } from './measurement.js';
 
 // Same input at the same simulation tick, independent of monitor frequency.
 const forward = new Set(['KeyW']),
-  right = new Set(['KeyD']);
+  right = new Set(['KeyD']),
+  exit = new Set(['KeyD', 'KeyW']);
+
+// Recorded inputs for the Rivera turn. The GT can get back on the gas
+// before straightening. Slower cars arrive at the intersection later.
+export function routeKeys(tick, model = 'gt') {
+  if (model === 'gt') return tick < 118 || tick >= 228 ? forward : tick < 210 ? right : exit;
+  if (model === 'taxi') return tick < 147 || tick >= 258 ? forward : right;
+  return tick < 136 || tick >= 248 ? forward : right;
+}
+
 export function route(sim) {
   let tick = 0;
   return (seconds) => {
     const end = Math.min(520, Math.round(seconds * 60));
     if (end < tick) throw Error('Route must advance monotonically');
     while (tick < end) {
-      sim.step(1 / 60, tick < 104 || tick >= 188 ? forward : right);
+      sim.step(1 / 60, routeKeys(tick, sim.drive.model));
       tick++;
     }
     sim.engine.setPose(sim.drive.pose());
