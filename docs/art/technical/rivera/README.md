@@ -1,5 +1,7 @@
 # Rivera · F0-50 · Shopfront study
 
+[Auditoría de integración · inventario y piloto de Solano](integration/README.md)
+
 [Source and models](../../../../art/technical/rivera/) · [Viewer counters](stats.json) · [Issue 360](https://github.com/joaquin-p-olivera/montevideo-drive/issues/360)
 
 Two fictional tenants share a recessed entrance, a display case, painted metalwork, a worn stone base and a sign tray. La Orilla has three bays and a right entrance. El Ceibo has two bays, a left entrance and a deeper striped awning. The shop names, painted signs, procedural maps and meshes were created for this study under the [project MIT license](../../../../LICENSE). Lettering uses rasterized DejaVu Serif Bold and Sans Bold from [DejaVu Fonts](https://dejavu-fonts.github.io/License.html). No font files, photographs or third-party models are included.

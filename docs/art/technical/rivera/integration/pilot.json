@@ -1,0 +1,91 @@
+{
+  "site": {
+    "id": 980,
+    "family": "apartments",
+    "model": "front-plaster",
+    "scale": [
+      0.9996908047823645,
+      1.0898178310186428,
+      0.53
+    ],
+    "x": -68.46538025238003,
+    "y": 139.4414042638509,
+    "z": 15.677815174813304,
+    "yaw": 2.076903091484393
+  },
+  "models": {
+    "apartments/front-plaster-0.glb": {
+      "bytes": 210148,
+      "triangles": 2220,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    },
+    "apartments/front-plaster-1.glb": {
+      "bytes": 95084,
+      "triangles": 996,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    },
+    "apartments/front-plaster-2.glb": {
+      "bytes": 44320,
+      "triangles": 456,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    },
+    "apartments/front-980-0.glb": {
+      "bytes": 150356,
+      "triangles": 1584,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    },
+    "apartments/front-980-1.glb": {
+      "bytes": 83236,
+      "triangles": 870,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    },
+    "apartments/front-980-2.glb": {
+      "bytes": 37920,
+      "triangles": 388,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    },
+    "residential/front-980-0.glb": {
+      "bytes": 150356,
+      "triangles": 1584,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    },
+    "residential/front-980-1.glb": {
+      "bytes": 83236,
+      "triangles": 870,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    },
+    "residential/front-980-2.glb": {
+      "bytes": 37920,
+      "triangles": 388,
+      "primitives": 1,
+      "materials": 1,
+      "maps": "paint.png|surface.png|normal.png"
+    }
+  },
+  "package": {
+    "models": 9,
+    "images": 6,
+    "ktx2": [
+      "apartments/paint.ktx2",
+      "residential/paint.ktx2"
+    ],
+    "png_bytes": 6307993,
+    "mixed_bytes": 3231471
+  }
+}
