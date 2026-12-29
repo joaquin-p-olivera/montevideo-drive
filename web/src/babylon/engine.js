@@ -482,7 +482,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     temporal.factor = 0.28;
     if (motionAA) {
       temporal.reprojectHistory = true;
-      limitJitter(scene, camera, () => history?.jitter);
+      // MSAA already supplies subpixel coverage. Keep a small, fixed
+      // temporal footprint so stopping does not widen it on parked objects.
+      limitJitter(scene, camera, () => (settings.stableCoverage ? 0.1 : history?.jitter));
     }
     temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;

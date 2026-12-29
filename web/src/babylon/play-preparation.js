@@ -104,9 +104,12 @@ export function pipelineProbe(scene, counters, queue) {
       draws = undefined;
     },
     read() {
-      if (!counters.NumPipelineCreationLastFrame || sampled >= 12) return;
-      sampled++;
+      if (!counters.NumPipelineCreationLastFrame) return;
       const result = { draws: draws ?? [] };
+      // Keep tagging late draws even after the budget of asynchronous
+      // completion probes. Dusk can occur minutes after starting to drive.
+      if (sampled >= 12) return result;
+      sampled++;
       if (queue?.onSubmittedWorkDone) {
         const start = performance.now();
         queue.onSubmittedWorkDone().then(

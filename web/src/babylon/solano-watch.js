@@ -9,7 +9,8 @@ export function freePlayWatch() {
     over100 = 0;
   const gaps = [];
   const droneReturns = [];
-  let lastReturn;
+  const lightChanges = [];
+  let lastReturn, lightChange;
   // The optional heap estimate is sampled sparsely, outside normal Play.
   // Retain the start and at most the last 30 minutes of active play.
   const memory = [];
@@ -17,7 +18,7 @@ export function freePlayWatch() {
   const pipelines = { created: 0, frames: 0, examples: [] };
   return {
     reset() {
-      previous = previousWork = lastPipeline = lastReturn = undefined;
+      previous = previousWork = lastPipeline = lastReturn = lightChange = undefined;
     },
     sample(now, simulationMs, submitMs, work, state, start = now) {
       const delta = (key) =>
@@ -52,6 +53,28 @@ export function freePlayWatch() {
         // The interval follows the previous submission. Keep the following
         // callback too: a blocked main thread can start it late.
         const intervalMs = now - previous.now;
+        // Keep the transition plus the next eight intervals. A delayed
+        // stall may arrive several callbacks after the first night draw.
+        // Never remove these intervals from the overall FPS or gap totals.
+        if (Math.abs(previous.hour - current.hour) >= 1) {
+          lightChange = {
+            frame: current.frame,
+            from: previous.hour,
+            to: current.hour,
+            intervalsMs: [],
+            pipelines: 0,
+            draws: [],
+          };
+          if (lightChanges.length === 8) lightChanges.shift();
+          lightChanges.push(lightChange);
+        }
+        if (lightChange) {
+          lightChange.intervalsMs.push(intervalMs);
+          lightChange.pipelines += current.pipelines ?? 0;
+          if (current.pipelineDetail?.draws && lightChange.draws.length < 12)
+            lightChange.draws.push(...current.pipelineDetail.draws.slice(0, 12 - lightChange.draws.length));
+          if (lightChange.intervalsMs.length === 9) lightChange = undefined;
+        }
         // A key event can switch camera and upload resources between RAFs.
         // Report both surrounding intervals, including smooth returns.
         if (lastReturn) {
@@ -129,6 +152,7 @@ export function freePlayWatch() {
         worst,
         gaps,
         droneReturns,
+        lightChanges,
         lastFrame: previous,
         failure,
       };

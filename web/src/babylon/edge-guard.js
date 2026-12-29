@@ -119,3 +119,60 @@ export function crispEdges(name, stage, code) {
       )
   );
 }
+
+// Four coverage samples have already integrated the silhouette. A second
+// search for FXAA endpoints can pick a different side on successive frames.
+// Smooth along shallow edges, never across them. Keep the display correction
+// outside TAA history and inside the observed colour range.
+export function coverageEdges(name, stage, code) {
+  const start = code.indexOf('var posM: vec2f;');
+  if (
+    name !== 'fxaa' ||
+    stage !== 'fragment' ||
+    start < 0 ||
+    !code.includes('fn FxaaLuma(') ||
+    !code.includes('textureSamplerSampler,input.vUV,0.0)') ||
+    !code.includes('uniform texelSize: vec2f;') ||
+    !code.includes('input.sampleCoordSE')
+  )
+    return crispEdges(name, stage, code);
+  return (
+    code.slice(0, start) +
+    `
+    let center=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV,0.);
+    let north=textureSampleLevel(textureSampler,textureSamplerSampler,input.sampleCoordN,0.);
+    let south=textureSampleLevel(textureSampler,textureSamplerSampler,input.sampleCoordS,0.);
+    let west=textureSampleLevel(textureSampler,textureSamplerSampler,input.sampleCoordW,0.);
+    let east=textureSampleLevel(textureSampler,textureSamplerSampler,input.sampleCoordE,0.);
+    let low=min(center,min(min(west,east),min(north,south)));
+    let high=max(center,max(max(west,east),max(north,south)));
+    let contrast=FxaaLuma(high-low);
+    if (contrast<0.006) {fragmentOutputs.color=center;return fragmentOutputs;}
+    let luma=FxaaLuma(center);
+    let gx=FxaaLuma(east-west);
+    let gy=FxaaLuma(south-north);
+    let horizontal=abs(gy)>abs(gx);
+    let axis=select(vec2f(0.,uniforms.texelSize.y),vec2f(uniforms.texelSize.x,0.),horizontal);
+    let along=select(north+south,west+east,horizontal)*0.5;
+    let nearGradient=max(abs(gx),abs(gy));
+    let crossGradient=min(abs(gx),abs(gy));
+    let strength=smoothstep(0.40,0.92,nearGradient/contrast);
+    let shallow=1.-smoothstep(0.17,0.75,crossGradient/contrast);
+    let previous=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV-2.*axis,0.);
+    let next=textureSampleLevel(textureSampler,textureSamplerSampler,input.vUV+2.*axis,0.);
+    let tangentMean=0.30*center+0.50*along+0.10*(previous+next);
+    let span=abs(FxaaLuma(previous-next))/contrast;
+    let edgeTrust=(0.25+0.75*smoothstep(0.09,0.34,contrast))*strength*shallow*(1.-smoothstep(0.45,1.2,span));
+    let stroke=mix(center,clamp(tangentMean,low,high),edgeTrust);
+    let mean=0.25*FxaaLuma(north+south+west+east);
+    let gain=1.52*(1.-0.91*smoothstep(0.16,0.44,contrast))*(1.-edgeTrust);
+    let bound=min(0.050,0.24*contrast);
+    // Restore a little slope across resolved edges, using the smoothed
+    // value so isolated changes in the original center stay suppressed.
+    let slope=0.27*(FxaaLuma(stroke)-0.5*FxaaLuma(high+low));
+    let correction=clamp((luma-mean)*gain+slope*edgeTrust,-bound,bound);
+    let corrected=clamp(stroke.rgb+vec3f(correction),low.rgb,high.rgb);
+    fragmentOutputs.color=vec4f(corrected,center.a);
+  }`
+  );
+}

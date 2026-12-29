@@ -134,6 +134,40 @@ test('diagnostic tags late draws, bounds completion probes and relates a delayed
     probe.read();
     watch.sample(900 + i * 200, 1, 3, { pipelines: 0 }, { x: 0, y: 0 });
   }
+  probe.begin();
+  begin();
+  counters.NumCacheMiss++;
+  end({ name: 'Luminaires' });
+  assert.deepEqual(probe.read(), { draws: [{ mesh: 'Luminaires', misses: 1 }] });
   assert.equal(requests, 12);
   assert.equal(watch.report().gaps[1].recentPipeline, undefined);
+});
+
+test('a late night toggle includes delayed frame stalls and excludes pauses without modifying totals', () => {
+  const watch = freePlayWatch();
+  const sample = (t, h, p = 0) =>
+    watch.sample(
+      t,
+      1,
+      2,
+      { hour: h, pipelines: p, pipelineDetail: p ? { draws: [{ mesh: 'light', misses: p }] } : undefined },
+      { x: 0, y: 0, mode: 'drive' }
+    );
+  for (let i = 0; i < 14; i++) sample(i * 33, 12, 1);
+  sample(462, 22, 4);
+  sample(579, 22);
+  sample(629, 22);
+  sample(1229, 22);
+  watch.reset();
+  sample(8000, 12);
+  const r = watch.report();
+  assert.equal(r.over100, 2);
+  assert.equal(r.elapsedMs, 1229);
+  assert.equal(r.lightChanges.length, 1);
+  assert.deepEqual(r.lightChanges[0].intervalsMs, [33, 117, 50, 600]);
+  assert.equal(r.lightChanges[0].pipelines, 4);
+  assert.equal(r.lightChanges[0].draws[0].mesh, 'light');
+  for (let i = 0; i < 120; i++) sample(8033 + i * 33, Math.floor(i / 12) % 2 ? 12 : 22);
+  assert.equal(watch.report().lightChanges.length, 8);
+  assert.ok(watch.report().lightChanges.every((change) => change.intervalsMs.length === 9));
 });

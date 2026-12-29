@@ -1,5 +1,5 @@
 import { geometrySamples } from './presentation.js';
-import { traceEdges, temporalEdges, crispEdges } from './edge-guard.js';
+import { traceEdges, temporalEdges, crispEdges, coverageEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
@@ -58,8 +58,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     image.colorGradingEnabled = settings.graded;
   }
   if (pilot.stablePlay) {
+    const sharpen = settings.stableCoverage ? coverageEdges : crispEdges;
     PostProcess.RegisterShaderCodeProcessing('fxaa', {
-      processCodeAfterIncludes: pilot.motionAA ? (settings.crisp ? crispEdges : temporalEdges) : traceEdges,
+      processCodeAfterIncludes: pilot.motionAA ? (settings.crisp ? sharpen : temporalEdges) : traceEdges,
     });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('fxaa', null));
   }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fxaaPixelShader } from '@babylonjs/core/Shaders/fxaa.fragment.js';
 import { fxaaPixelShaderWGSL } from '@babylonjs/core/ShadersWGSL/fxaa.fragment.js';
-import { traceEdges, temporalEdges, crispEdges } from '../../src/babylon/edge-guard.js';
+import { traceEdges, temporalEdges, crispEdges, coverageEdges } from '../../src/babylon/edge-guard.js';
 
 test('FXAA detects shaded edges without adding samples to the span search', () => {
   for (const { shader } of [fxaaPixelShader, fxaaPixelShaderWGSL]) {
@@ -108,4 +108,17 @@ test('detail recovery stays after temporal accumulation with a bounded early exi
   assert.equal(crispEdges('TAA', 'fragment', shader), shader);
   const changed = shader.replace('fragmentOutputs.color=rgbyM;', 'changed');
   assert.equal(crispEdges('fxaa', 'fragment', changed), temporalEdges('fxaa', 'fragment', changed));
+});
+
+test('multisampled motion keeps a fixed seven-read edge resolve and falls back on unsupported shaders', () => {
+  const { shader } = fxaaPixelShaderWGSL;
+  const result = coverageEdges('fxaa', 'fragment', shader);
+  assert.equal(result.match(/textureSampleLevel\(/g).length, 7);
+  assert.match(result, /tangentMean/);
+  assert.match(result, /clamp\(stroke.rgb\+vec3f\(correction\),low.rgb,high.rgb\)/);
+  assert.doesNotMatch(result, /pixelOffsetGood|posM|let wide=/);
+  assert.equal(coverageEdges('fxaa', 'vertex', shader), shader);
+  assert.equal(coverageEdges('TAA', 'fragment', shader), shader);
+  for (const source of [fxaaPixelShader.shader, shader.replace('var posM: vec2f;', 'other')])
+    assert.equal(coverageEdges('fxaa', 'fragment', source), crispEdges('fxaa', 'fragment', source));
 });
