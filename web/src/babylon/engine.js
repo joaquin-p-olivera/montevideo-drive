@@ -685,7 +685,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     },
     wet(on) {
       wet = on;
-      if (integral) dampPaving(materials, on);
+      if (integral) dampPaving(materials, on, settings.detailedPlay);
       if (rain) return rain(on, planar);
       for (const { mat, s } of roads) {
         mat.roughness = on ? s.roughness : 0.89;
