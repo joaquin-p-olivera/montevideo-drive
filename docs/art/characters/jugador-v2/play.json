@@ -15,12 +15,12 @@
   },
   "after": {
     "calls": {
-      "median": 434,
-      "p95": 449
+      "median": 432,
+      "p95": 447
     },
     "activeIndices": {
-      "median": 2603931,
-      "p95": 2663448
+      "median": 2596635,
+      "p95": 2656152
     },
     "residentBytes": {
       "median": 60422722,

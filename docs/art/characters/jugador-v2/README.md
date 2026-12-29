@@ -10,26 +10,32 @@ El avatar F08 se controla desde Play normal. Bajá con **F** frente a Rivera. Pr
 
 La pose sigue el rumbo del controlador con un límite de velocidad angular. Antes, al hacer media vuelta, la jugadora seguía de perfil cuando ya caminaba hacia la cámara. Ahora alterna el apoyo de las piernas mientras gira y orienta la cabeza hacia el nuevo rumbo. El cuerpo se inclina al acelerar y al frenar. Al parar, cambia despacio el peso entre ambas piernas.
 
-La transición al trote mezcla la marcha y la carrera de Rocketbox. En el aire se suspende el avance del ciclo de pisadas y se recorre una parte del clip de carrera según la velocidad vertical. Al tocar el suelo, la velocidad de caída regula cuánto bajan las caderas. La flexión alcanza el máximo unos 85 ms después del contacto. La mochila sigue el torso con un pequeño rebote y las puntas del pelo se mueven con inercia. La raíz del pelo conserva su posición en la malla.
+La transición al trote mezcla la marcha y la carrera de Rocketbox. En el aire se suspende el avance del ciclo de pisadas y se recorre una parte del clip de carrera según la velocidad vertical. Al tocar el suelo, la velocidad de caída regula cuánto bajan las caderas. La flexión alcanza el máximo unos 85 ms después del contacto. Las puntas del pelo se mueven con inercia. La raíz del pelo conserva su posición en la malla.
+
+## Mochila opcional
+
+La jugadora sale del auto sin mochila ni correas, también cuando Play usa el modelo de respaldo. Las peatonas F08 conservan el vestuario del catálogo. Para equipar a la jugadora con la mochila y su animación de rebote se puede usar `cast.loadPlayer({ backpack: true })` al cargar el modelo. Por ahora la opción está disponible solo en el código.
+
+En los dos comparativos, la izquierda muestra #513 con mochila y la derecha muestra v2 sin ella. El video de dos ángulos muestra v2 en ambas cámaras.
 
 ## Resultados
 
 | Medición | Base con #513 | Jugador v2 |
 | --- | ---: | ---: |
 | Media vuelta hasta quedar a 10° del rumbo | 650 ms | 367 ms |
-| CPU del avatar por paso, mediana | 0,115 ms | 0,121 ms |
-| CPU del avatar por paso, p95 | 0,223 ms | 0,221 ms |
-| Triángulos con mochila | 9.492 | 9.492 |
+| CPU del avatar por paso, mediana | 0,119 ms | 0,113 ms |
+| CPU del avatar por paso, p95 | 0,221 ms | 0,203 ms |
+| Triángulos de la jugadora | 9.492 | 8.276 |
 | Huesos | 80 | 80 |
-| Llamadas de dibujo de Play, mediana / p95 | 434 / 449 | 434 / 449 |
+| Llamadas de dibujo de Play, mediana / p95 | 434 / 449 | 432 / 447 |
 
-Se redujo en 283 ms el tiempo para orientar el cuerpo, con 0,006 ms más de CPU en la mediana de esta prueba. La variación entre ejecuciones impide concluir que haya una mejora de CPU. Las llamadas de dibujo y el estado del jugador coincidieron en los 135 pares de cuadros. Estos datos no permiten estimar los FPS en una MacBook Air M2.
+La jugadora completó la media vuelta 283 ms antes. Al sacar la mochila se ahorraron 1.216 triángulos y dos llamadas de dibujo por cuadro. El estado de la jugadora coincidió en los 135 cuadros de las tres tomas. La variación entre ejecuciones impide concluir que haya una mejora de CPU. Estos datos no permiten estimar los FPS en una MacBook Air M2.
 
 [Mediciones de CPU](cpu.json) · [Contadores de Play](play.json) · [Detalle del aterrizaje](salto.jpg)
 
 ## Compatibilidad con GE
 
-En una copia local combiné v2 con #506 (`49c1e1c`) y #507 (`6b8c5a5`). [Abrí Play sin parámetros](play.jpg), bajé del auto con **F** y volví a subir. La escena usó WebGPU por software. Tras incorporarse el Torino a main repetí la compilación y las 96 pruebas con `f20611b` y ambos PR de GE. No cambié el controlador, la física, la cámara ni la cola de carga.
+En una copia local combiné v2 con main (`473c463`), #506 (`49c1e1c`) y #507 (`6b8c5a5`). Pasaron la compilación y las 97 pruebas. [Abrí Play sin parámetros](play.jpg), bajé del auto con **F** y volví a subir. La escena usó WebGPU por software. No cambié el controlador, la física, la cámara ni la cola de carga.
 
 ## Cómo se midió
 

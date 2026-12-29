@@ -3,24 +3,24 @@
     "runs": [
       {
         "updates": 5400,
-        "medianUs": 115,
-        "p95Us": 223,
+        "medianUs": 122,
+        "p95Us": 221,
         "reversalMs": 650,
         "bones": 80,
         "triangles": 9492
       },
       {
         "updates": 5400,
-        "medianUs": 116,
-        "p95Us": 219,
+        "medianUs": 119,
+        "p95Us": 270,
         "reversalMs": 650,
         "bones": 80,
         "triangles": 9492
       },
       {
         "updates": 5400,
-        "medianUs": 95,
-        "p95Us": 238,
+        "medianUs": 90,
+        "p95Us": 166,
         "reversalMs": 650,
         "bones": 80,
         "triangles": 9492
@@ -28,8 +28,8 @@
     ],
     "medians": {
       "updates": 5400,
-      "medianUs": 115,
-      "p95Us": 223,
+      "medianUs": 119,
+      "p95Us": 221,
       "reversalMs": 650,
       "bones": 80,
       "triangles": 9492
@@ -39,36 +39,36 @@
     "runs": [
       {
         "updates": 5400,
-        "medianUs": 137,
-        "p95Us": 287,
+        "medianUs": 113,
+        "p95Us": 203,
         "reversalMs": 367,
         "bones": 80,
-        "triangles": 9492
+        "triangles": 8276
       },
       {
         "updates": 5400,
-        "medianUs": 90,
-        "p95Us": 165,
+        "medianUs": 102,
+        "p95Us": 188,
         "reversalMs": 367,
         "bones": 80,
-        "triangles": 9492
+        "triangles": 8276
       },
       {
         "updates": 5400,
-        "medianUs": 121,
-        "p95Us": 221,
+        "medianUs": 125,
+        "p95Us": 276,
         "reversalMs": 367,
         "bones": 80,
-        "triangles": 9492
+        "triangles": 8276
       }
     ],
     "medians": {
       "updates": 5400,
-      "medianUs": 121,
-      "p95Us": 221,
+      "medianUs": 113,
+      "p95Us": 203,
       "reversalMs": 367,
       "bones": 80,
-      "triangles": 9492
+      "triangles": 8276
     }
   }
 }

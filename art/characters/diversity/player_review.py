@@ -111,8 +111,8 @@ def compare(dest):
     for title, filename, start, stop in [('Giros y apoyos', 'giros', 0, 65),
                                          ('Carrera y salto', 'salto', 65, COUNT),
                                          ('Movimiento v2', 'angulos', 0, COUNT)]:
-        panels = [(0, 'before', 'ANTES    /    #513', '#c0d2e1'),
-                  (562, 'after', 'DESPUÉS    /    Movimiento v2', color)]
+        panels = [(0, 'before', 'ANTES    /    #513 con mochila', '#c0d2e1'),
+                  (562, 'after', 'DESPUÉS    /    v2 sin mochila', color)]
         if filename == 'angulos':
             panels = [(0, 'after', '01    /    Vista lateral del salto', '#c0d2e1'),
                       (562, 'rear', '02    /    Vista trasera del salto', color)]
