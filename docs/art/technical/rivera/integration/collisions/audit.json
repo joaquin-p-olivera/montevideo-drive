@@ -1159,5 +1159,245 @@
         }
       ]
     }
+  ],
+  "furnitureRuns": [
+    {
+      "engine": "js",
+      "enabled": false,
+      "groups": {
+        "container": {
+          "items": 56,
+          "standable": 55,
+          "starts": 214,
+          "crossed": 205,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 10,
+          "untested": [
+            {
+              "index": 29,
+              "x": 143.52,
+              "y": 163.42,
+              "roofAt": 19
+            }
+          ]
+        },
+        "kitContainers": {
+          "items": 7,
+          "standable": 7,
+          "starts": 28,
+          "crossed": 26,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 0,
+          "untested": []
+        },
+        "basket": {
+          "items": 29,
+          "standable": 29,
+          "starts": 91,
+          "crossed": 90,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 25,
+          "untested": []
+        },
+        "bench": {
+          "items": 52,
+          "standable": 52,
+          "starts": 168,
+          "crossed": 166,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 40,
+          "untested": []
+        }
+      }
+    },
+    {
+      "engine": "js",
+      "enabled": true,
+      "groups": {
+        "container": {
+          "items": 56,
+          "standable": 0,
+          "starts": 214,
+          "crossed": 0,
+          "minGap": 0.317,
+          "deflected": [],
+          "unavailable": 10,
+          "untested": [
+            {
+              "index": 29,
+              "x": 143.52,
+              "y": 163.42,
+              "roofAt": 19
+            }
+          ]
+        },
+        "kitContainers": {
+          "items": 7,
+          "standable": 0,
+          "starts": 28,
+          "crossed": 0,
+          "minGap": 0.317,
+          "deflected": [],
+          "unavailable": 0,
+          "untested": []
+        },
+        "basket": {
+          "items": 29,
+          "standable": 0,
+          "starts": 91,
+          "crossed": 0,
+          "minGap": 0.312,
+          "deflected": [
+            [
+              13,
+              "y",
+              -1,
+              0.375,
+              0.512,
+              0.313
+            ]
+          ],
+          "unavailable": 25,
+          "untested": []
+        },
+        "bench": {
+          "items": 52,
+          "standable": 0,
+          "starts": 168,
+          "crossed": 0,
+          "minGap": 0.31,
+          "deflected": [],
+          "unavailable": 40,
+          "untested": []
+        }
+      }
+    },
+    {
+      "engine": "rapier",
+      "enabled": false,
+      "groups": {
+        "container": {
+          "items": 56,
+          "standable": 55,
+          "starts": 214,
+          "crossed": 205,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 10,
+          "untested": [
+            {
+              "index": 29,
+              "x": 143.52,
+              "y": 163.42,
+              "roofAt": 19
+            }
+          ]
+        },
+        "kitContainers": {
+          "items": 7,
+          "standable": 7,
+          "starts": 28,
+          "crossed": 26,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 0,
+          "untested": []
+        },
+        "basket": {
+          "items": 29,
+          "standable": 29,
+          "starts": 91,
+          "crossed": 90,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 25,
+          "untested": []
+        },
+        "bench": {
+          "items": 52,
+          "standable": 52,
+          "starts": 168,
+          "crossed": 166,
+          "minGap": 0,
+          "deflected": [],
+          "unavailable": 40,
+          "untested": []
+        }
+      }
+    },
+    {
+      "engine": "rapier",
+      "enabled": true,
+      "groups": {
+        "container": {
+          "items": 56,
+          "standable": 0,
+          "starts": 214,
+          "crossed": 0,
+          "minGap": 0.314,
+          "deflected": [],
+          "unavailable": 10,
+          "untested": [
+            {
+              "index": 29,
+              "x": 143.52,
+              "y": 163.42,
+              "roofAt": 19
+            }
+          ]
+        },
+        "kitContainers": {
+          "items": 7,
+          "standable": 0,
+          "starts": 28,
+          "crossed": 0,
+          "minGap": 0.314,
+          "deflected": [],
+          "unavailable": 0,
+          "untested": []
+        },
+        "basket": {
+          "items": 29,
+          "standable": 0,
+          "starts": 91,
+          "crossed": 0,
+          "minGap": 0.314,
+          "deflected": [
+            [
+              11,
+              "x",
+              1,
+              0.278,
+              -0.559,
+              0.314
+            ],
+            [
+              13,
+              "y",
+              -1,
+              0.374,
+              0.514,
+              0.314
+            ]
+          ],
+          "unavailable": 25,
+          "untested": []
+        },
+        "bench": {
+          "items": 52,
+          "standable": 0,
+          "starts": 168,
+          "crossed": 0,
+          "minGap": 0.314,
+          "deflected": [],
+          "unavailable": 40,
+          "untested": []
+        }
+      }
+    }
   ]
 }
