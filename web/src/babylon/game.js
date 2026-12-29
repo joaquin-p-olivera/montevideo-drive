@@ -13,7 +13,7 @@ import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
 import { profiles } from './profiles.js';
 import { vehicles } from './vehicles.js';
-import { gameSession, temporalPlay, weatherFlags } from './session.js';
+import { gameSession, temporalPlay, usesPlayFrontage, weatherFlags } from './session.js';
 import { drivingAudio } from '../driving-audio.mjs';
 
 const el = (id) => document.getElementById(id);
@@ -79,6 +79,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     session.population = {};
   }
   settings.urban = urban;
+  settings.singleFront = usesPlayFrontage(params, settings);
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =

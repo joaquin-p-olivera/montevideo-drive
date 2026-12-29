@@ -23,6 +23,17 @@ export function temporalPlay(params, settings) {
   return !!settings.stablePlay && settings.aa && !settings.msaa && params.get('pair') !== 'temporal';
 }
 
+// Regular Play has the glTF loader through the urban cast bundle. Keep
+// compatibility startup and the independent review scenes on their own paths.
+export function usesPlayFrontage(params, { stablePlay, webgl, urban }) {
+  return (
+    !!stablePlay &&
+    !webgl &&
+    !!urban &&
+    !['solano', 'pair', 'corridor', 'frontage'].some((key) => params.has(key))
+  );
+}
+
 export function gameSession(params, storage = () => localStorage) {
   const testing = params.has('test');
   const save = createGameSave(params, {
@@ -78,12 +89,6 @@ export function gameSession(params, storage = () => localStorage) {
   };
   const settings = {
     integral: true,
-    // A per-launch review switch. Keep the saved profile and other experiments independent.
-    front980:
-      params.get('front980') === '1' &&
-      params.get('civilian') !== '0' &&
-      params.get('stability') !== '0' &&
-      !['rivera', 'solano', 'pair', 'corridor', 'frontage'].some((key) => params.has(key)),
     session,
     vehicle: selectedVehicle(params.get('vehicle') ?? options?.vehicle ?? save.saved?.vehicle),
     hour: Number.isFinite(hour) && hour >= 0 && hour < 24 ? hour : 12,

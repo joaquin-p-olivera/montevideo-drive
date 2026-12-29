@@ -67,7 +67,7 @@ def run(folder, hd=False, play=False, control=False):
                     raise RuntimeError(("Unexpected Play resources", requests))
                 print(name, sorted(requests), flush=True)
             if play and control and key in state:
-                raise RuntimeError("Default Play opted in unexpectedly")
+                raise RuntimeError("Unexpected fitted facade in the baseline build")
             if play and not control and state[key] != {
                 "sites": 1,
                 "materials": 1,
@@ -92,8 +92,7 @@ def run(folder, hd=False, play=False, control=False):
         (folder / "views.json").write_text(json.dumps(results, indent=2) + "\n")
 
     if play:
-        query = "" if control else "&front980=1"
-        solano_capture.capture(folder, None, "block", views, query, on_request=record)
+        solano_capture.capture(folder, None, "block", views, on_request=record)
     else:
         solano_capture.capture(folder, "coffee", "block", views, "&block=1")
 
@@ -138,15 +137,16 @@ if __name__ == "__main__":
     parser.add_argument("--hd", action="store_true", help="Compare four 1080p Showcase cameras")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compare", action="store_true")
-    mode.add_argument("--play", action="store_true", help="Check the isolated Play opt-in at 1080p")
+    mode.add_argument("--play", action="store_true", help="Capture regular Play at 1080p and optionally compare against --web")
     args = parser.parse_args()
     if args.compare:
         compare(args.folder, args.hd)
+    elif args.play:
+        run(args.folder / "after", play=True)
+        if args.web:
+            solano_capture.WEB = args.web.resolve()
+            run(args.folder / "before", play=True, control=True)
     else:
         if args.web:
             solano_capture.WEB = args.web.resolve()
-        if args.play:
-            run(args.folder / "after", play=True)
-            run(args.folder / "before", play=True, control=True)
-        else:
-            run(args.folder, args.hd)
+        run(args.folder, args.hd)

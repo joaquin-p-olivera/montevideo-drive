@@ -53,7 +53,7 @@ test('the Play frontage reports its own counters without claiming a full Showcas
   const sim = { stats: () => ({ front980 }), explore: { state: () => ({ mode: 'walk' }) } };
   const settings = { session: { cap: 30 } };
   assert.equal('front980' in snapshot(sim, settings), false);
-  settings.front980 = true;
+  settings.singleFront = true;
   const report = snapshot(sim, settings);
   assert.deepEqual(report.front980, front980);
   assert.equal('fitted' in report, false);

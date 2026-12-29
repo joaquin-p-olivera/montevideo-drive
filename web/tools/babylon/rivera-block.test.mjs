@@ -4,7 +4,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { loadCity, Ground } from '../../src/data.js';
 import { flattenSetbacks } from '../../src/ground-repair.js';
-import { gameSession } from '../../src/babylon/session.js';
+import { usesPlayFrontage } from '../../src/babylon/session.js';
 import { solanoDetails } from '../../src/solano.js';
 import { TrafficLights } from '../../src/traffic.js';
 import { inventory } from '../../src/babylon/rivera-models.js';
@@ -190,27 +190,16 @@ test('release unused glTF wrappers without disposing a shared atlas or environme
   assert.equal(disposed, 1);
 });
 
-test('the single front is session-local and stays out of unrelated studies', () => {
-  const memory = new Map();
-  const storage = () => ({
-    getItem: (key) => memory.get(key),
-    setItem: (key, value) => memory.set(key, value),
-  });
-  const launch = (query) => gameSession(new URLSearchParams(query), storage);
-  const review = launch('front980=1');
-  assert.equal(review.settings.front980, true);
-  review.session.remember();
-  assert.equal(launch('').settings.front980, false);
-  for (const other of [
-    'civilian=0',
-    'stability=0',
-    'rivera=showcase',
-    'solano=1',
-    'pair=temporal',
-    'corridor=rivera',
-    'frontage=1',
-  ]) {
-    assert.equal(launch('front980=1&' + other).settings.front980, false, other);
+test('regular WebGPU Play loads the frontage without a switch and preserves fallback paths', () => {
+  const play = { stablePlay: true, webgl: false, urban: {} };
+  const launch = (query, settings = play) => usesPlayFrontage(new URLSearchParams(query), settings);
+  assert.equal(launch(''), true);
+  assert.equal(launch('quality=medium&vehicle=gt'), true);
+  assert.equal(launch('', { ...play, webgl: true }), false);
+  assert.equal(launch('', { ...play, urban: null }), false);
+  assert.equal(launch('', { ...play, stablePlay: false }), false);
+  for (const study of ['solano=1', 'pair=temporal', 'corridor=rivera', 'frontage=1']) {
+    assert.equal(launch(study), false, study);
   }
 });
 

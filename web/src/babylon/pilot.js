@@ -9,7 +9,7 @@ import { neighborhood } from './neighborhood.js';
 import { babylon, prepareGPU } from './engine.js';
 
 export async function buceo(canvas, settings) {
-  const singleFront = settings.front980 && settings.stablePlay && !settings.webgl;
+  const { singleFront } = settings;
   const pilot = {
     session: settings.session,
     stablePlay: settings.stablePlay,
