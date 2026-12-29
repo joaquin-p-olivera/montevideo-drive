@@ -120,6 +120,8 @@ Las capturas anteriores conservan el cartel 105 GEANT. El servicio inicial ahora
 
 [Frente](byd-frente.jpg) · [Ópticas](byd-opticas.jpg) · [Cola](byd-trasera.jpg) · [Lado conductor](byd-lateral.jpg) · [Lateral de puertas](electrico.jpg) · [Puesto de conducción](cabina-byd.jpg)
 
+El 711 circula sin el nombre ni el logotipo de la empresa en los laterales y la parte trasera. Conserva el emblema de BYD y la pintura original.
+
 Cartel 141 ADUANA, parabrisas continuo, seis ópticas circulares, carrocería celeste, arco rojo frontal, franja baja y zócalo azul. Tres puertas dobles, leyendas en la parte superior y carenado de techo para las baterías.
 
 ## Referencias y alcance
