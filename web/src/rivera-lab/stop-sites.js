@@ -5,16 +5,22 @@ const confirmed = [
   [-81.99, 219.28, 'timber'],
 ];
 
+export function stopModel([x, y, , , type]) {
+  const near = (u, v) => Math.hypot(x - u, y - v) < 0.25;
+  if (near(147.58, 353.43)) return 'asturias';
+  const match = confirmed.find(([u, v]) => near(u, v));
+  if (match) return match[2];
+  // The Buceo exporter reserves 1 for reported wood. 2 also covers unspecified shelters.
+  if (type === 3) return 'advertising';
+  return type === 1 ? 'timber' : type === 2 ? 'metal' : 'pole';
+}
+
 export function blockStops(stops, sites) {
   if (!sites || !stops) return stops;
-  return stops.filter(([x, y, z, yaw, type]) => {
-    const near = (u, v) => Math.hypot(x - u, y - v) < 0.25;
-    // Keep the open-sided Asturias shelter and any advertising panels.
-    if (near(147.58, 353.43)) return true;
-    const match = confirmed.find(([u, v]) => near(u, v));
-    if (!match && type === 3) return true;
-    // The Buceo exporter reserves 1 for reported wood. 2 also covers unspecified shelters.
-    const model = match?.[2] ?? (type === 1 ? 'timber' : type === 2 ? 'metal' : 'pole');
+  return stops.filter((stop) => {
+    const model = stopModel(stop);
+    if (model === 'asturias' || model === 'advertising') return true;
+    const [x, y, z, yaw] = stop;
     sites.push({ family: 'stops', model, x, y, z, yaw, scale: [1, 1, 1] });
     return false;
   });
