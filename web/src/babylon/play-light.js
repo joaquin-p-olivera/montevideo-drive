@@ -9,29 +9,30 @@ export function daylightBalance(sun, { cloudy, storm, wet, bounce }) {
   const low = oblique * (1 - cover);
   const clear = day * (1 - cover);
   const pavement = wet ? 0.77 : 1;
-  const horizon = tint([0.55 + 0.18 * low, 0.64 + 0.03 * low, 0.73 - 0.12 * low], [0.4, 0.46, 0.51], cover);
+  // The east-facing camera sees the anti-solar belt above the falling sun's shadow.
+  const horizon = tint(tint([0.57, 0.76, 0.98], [0.99, 0.46, 0.285], low), [0.54, 0.63, 0.74], cover);
   // Keep a second row of trees visible through dry cloud. Rain still
   // shortens the sight line and a damp road retains a shallow veil.
-  const density = storm ? 0.0069 : cloudy ? 0.00365 : 0.00214 + 0.00056 * low + (wet ? 0.00031 : 0);
-  const key = tint([1.05, 0.965, 0.85], [1.25, 0.762, 0.47], low);
-  const sky = tint([0.52, 0.72, 1], [0.79, 0.87, 0.98], cover);
-  const returnLight = tint([0.66, 0.51, 0.37], [0.46, 0.43, 0.39], cover);
+  const density = storm ? 0.0069 : cloudy ? 0.00365 : 0.00248 - 0.00023 * low + (wet ? 0.00031 : 0);
+  const key = tint([1.02, 0.988, 0.947], [1.74, 0.68, 0.235], low);
+  const sky = tint([0.41, 0.68, 1.27], [0.79, 0.87, 0.98], cover);
+  const returnLight = tint([0.54, 0.46, 0.425], [0.46, 0.43, 0.39], cover);
   // Broad dry aggregate scatters a high sun. Limit the direct contribution
   // on the carriageway independently of lane paint and wet reflections.
   const highSun = Math.max(0, sun.elevation) ** 3 * (wet ? 0 : clear);
   return {
-    roadDirect: 0.69 * (1 - 0.34 * highSun),
+    roadDirect: 0.69 * (1 - 0.26 * highSun),
     horizon: tint([0.018, 0.029, 0.054], horizon, day),
     density: mix(storm ? 0.0105 : 0.0052, density, day) + 0.0004 * dusk,
     sunColor: tint([0.44, 0.56, 0.83], tint(key, [0.92, 0.95, 1], cover), day),
-    sunPower: sun.sun * (1.04 + 0.18 * clear - 0.31 * lamps),
+    sunPower: sun.sun * (1.045 + 0.37 * clear - 0.31 * lamps),
     skyColor: tint([0.46, 0.59, 0.89], sky, day),
-    skyPower: mix(0.21, 0.52 + 0.66 * cover - 0.1 * low, day),
+    skyPower: mix(0.21, 0.47 + 0.71 * cover + 0.13 * low, day),
     groundColor: tint([0.18, 0.17, 0.2], returnLight, day).map((v) => v * (bounce ? pavement : 0.5)),
     environment: sun.sky * (0.83 + 0.13 * day - 0.17 * low - 0.1 * cover * day),
     // Separate a soft overcast penumbra from the sharp contact at a foot.
-    sourceSize: 0.009 + 0.009 * low + 0.021 * cover + 0.006 * lamps,
-    shadowLift: 0.057 + 0.31 * cover + 0.27 * lamps,
+    sourceSize: 0.0045 + 0.006 * low + 0.021 * cover + 0.006 * lamps,
+    shadowLift: 0.016 + 0.31 * cover + 0.27 * lamps,
   };
 }
 
@@ -54,20 +55,20 @@ export function lightStreet(scene, light, fill, shadow, balance) {
 export function gradeStreet(image, post, sun, { cloudy, storm, wet }) {
   const { day, lamps, dusk, oblique } = sun;
   const gray = cloudy || storm ? day : 0;
-  const exposure = 1.43 - 0.35 * day + 0.07 * oblique + 0.105 * gray + 0.095 * dusk;
+  const exposure = 1.52 - 0.32 * day + 0.12 * oblique + 0.105 * gray + 0.095 * dusk;
   image.exposure = exposure;
-  image.contrast = 1.055 + 0.122 * day - 0.032 * gray - 0.022 * oblique;
+  image.contrast = 1.098 + 0.126 * day - 0.045 * gray - 0.04 * oblique;
   image.vignetteWeight = 0.34 - 0.13 * day;
-  image.colorGradingTexture.level = 0.47 + 0.26 * day - 0.16 * gray;
+  image.colorGradingTexture.level = 0.32 + 0.095 * day - 0.08 * gray;
   const curves = image.colorCurves;
   curves.shadowsHue = 217;
-  curves.shadowsDensity = 14 + 5 * oblique;
-  curves.shadowsExposure = 5 + 2 * day;
+  curves.shadowsDensity = 19 + 14 * oblique;
+  curves.shadowsExposure = 5 + 4 * day;
   curves.highlightsHue = 37;
-  curves.highlightsDensity = 8 + 12 * oblique - 4 * gray;
-  curves.highlightsExposure = -12 - 12 * day + 6 * gray;
-  curves.globalSaturation = -3 - 3 * gray + 3 * oblique;
-  post.bloomWeight = 0.092 + 0.028 * dusk + 0.017 * lamps - (wet ? 0.018 : 0);
+  curves.highlightsDensity = 3 + 19 * oblique - 2 * gray;
+  curves.highlightsExposure = -9 - 6 * day + 3 * gray;
+  curves.globalSaturation = 8 - 8 * gray + 4 * oblique;
+  post.bloomWeight = 0.077 + 0.064 * dusk + 0.13 * lamps - (wet ? 0.018 : 0);
   return exposure;
 }
 
@@ -98,7 +99,7 @@ export function blendStreet(out, day, night, { lamps, cover }) {
 // Shops come on before the street fixtures. Easing by solar height keeps
 // dawn and dusk symmetric and avoids a row of simultaneous hard switches.
 export function shopLight({ elevation, lamps }, { cloudy, storm }) {
-  const t = Math.min(1, Math.max(0, (0.36 - elevation) / 0.32));
+  const t = Math.min(1, Math.max(0, (0.51 - elevation) / 0.47));
   const base = storm ? 0.21 : cloudy ? 0.12 : 0;
   return mix(base, 1, lamps + (1 - lamps) * 0.56 * t * t * (3 - 2 * t));
 }

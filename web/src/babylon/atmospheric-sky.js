@@ -100,7 +100,19 @@ export class AtmosphericSky extends CityMaterial {
         // Match distant masonry and the sky on the horizon, leaving the
         // solar disc and cloud lighting above the humid layer.
         let coast: vec4f = uniforms.coastHorizon;
-        let layer: f32 = coast.a*(1.-smoothstep(.0,.135,altitude));
+        // Separate the warm horizon from the cool upper vault. The
+        // photographic channels control both cloud shadow and sunlit edges.
+        let belt: f32 = exp(-40.*(altitude-.126)*(altitude-.126));
+        let clearDay: f32 = coast.a*day*(1.-overcast);
+        let vault: vec3f = mix(vec3f(.082,.31,.81),vec3f(.046,.108,.34),high);
+        let evening: vec3f = mix(vec3f(.29,.26,.56),vec3f(1.12,.38,.22),belt);
+        let highAir: vec3f = mix(vault,evening,state.w)+sunlight*(disc+haze+forward*.36);
+        let cotton: vec3f = mix(vec3f(1.86,1.98,2.25),vec3f(.31,.47,.76),field.g);
+        let ember: vec3f = mix(vec3f(.22,.17,.34),vec3f(1.54,.52,.23),clamp(.23+.91*field.b+.46*belt-.51*field.g,0.,1.));
+        let cloudLight: vec3f = mix(cotton,ember,state.w)+silver;
+        let broken: f32 = smoothstep(.19,.93,cloudCover);
+        surfaceAlbedo=mix(surfaceAlbedo,mix(highAir,cloudLight,broken),clearDay*.91);
+        let layer: f32 = coast.a*(1.-smoothstep(.0,.19,altitude));
         surfaceAlbedo=mix(surfaceAlbedo,coast.rgb+sunlight*(disc+haze*.55),layer);
         `
             : ''
