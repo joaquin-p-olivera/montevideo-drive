@@ -440,8 +440,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const rain = enhanced ? rainfall(scene, roads, center, down, texture, pilot) : null;
   const paneStats = integral ? shopMirror(scene, pilot, materials.get('shop-glass'), () => planar) : null;
   // Babylon requires TAA to precede every other camera pass. Evaluate
-  // this separately from the always-available spatial AA toggle. Avoid
-  // motion-vector varyings on the two-cascade WebGPU path.
+  // this separately from the always-available spatial AA toggle. The
+  // cascade budget leaves two slots for motion vectors in Play.
   if (pilot?.trackStatic) {
     PostProcess.RegisterShaderCodeProcessing('TAA', { processCodeAfterIncludes: resolveMotion });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
