@@ -1,3 +1,4 @@
+import { trafficKernel } from '../src/traffic-kernel.mjs';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { streetRules, allowsTravel, orientParked, blocksBusStop } from '../src/street-rules.js';
@@ -30,7 +31,7 @@ for (const [direction, a, b] of [
 console.log(rows.filter((r) => r.name).length, 'named segments of', network.length);
 const graph = buildGraph(network);
 assert.ok(graph.routes.length > 0);
-const simulator = { rnd: () => 0.4 };
+const simulator = { graph, kernel: trafficKernel(graph), rnd: () => 0.4 };
 for (const { edge, forward } of graph.routes) {
   const car = { edge, forward };
   for (let i = 0; i < 20; i++) {
