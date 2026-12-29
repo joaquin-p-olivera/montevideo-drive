@@ -1,4 +1,4 @@
-import { loadWalkKit, replaceWalk, walkSites } from '../rivera-lab/walk-kit.js';
+import { loadWalkKit, replaceWalk, walkUV, walkSites } from '../rivera-lab/walk-kit.js';
 import { pavementShade } from './solano-skin.js';
 import { postWidth } from './trim-coverage.js';
 import { wireRibbon } from './wire-coverage.js';
@@ -98,7 +98,7 @@ class Channel {
   }
 }
 
-function batcher(tiled = false, integral = false, stablePlay = false) {
+function batcher(tiled = false, integral = false, stablePlay = false, walkKit = null) {
   const groups = new Map();
   function add(kind, g, m = id, tint = white, map = null, r = 0, tile = 0) {
     // Bucket triangles by their first vertex. Keep long edges intact and
@@ -185,7 +185,8 @@ function batcher(tiled = false, integral = false, stablePlay = false) {
           b.positions.push(p.x - origin[0], p.y - origin[1], p.z - origin[2]);
           b.normals.push(n.x, n.y, n.z);
           b.colors.push(c.r, c.g, c.b, width);
-          if (tile) {
+          if (walkKit && kind === 'sidewalk') b.uv.push(...walkUV(p.x, p.z));
+          else if (tile) {
             const top = Math.abs(n.y) > 0.6;
             b.uv.push((top || Math.abs(n.z) > 0.6 ? p.x : p.z) / tile, (top ? -p.z : p.y) / tile);
           } else b.uv.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0);
@@ -305,7 +306,7 @@ function cityLayers(city, ground, add, enhanced, pilot, walkKit) {
               if (!cut) continue;
               bedPaving(city.plane, city.grid, cut.insert);
               add('sidewalk', cut.border, id, white, null, 0, 1.85);
-              add('walk-insert', cut.insert, id, white, walkKit.map);
+              add('sidewalk', cut.insert, id, white, null, 0, 1.85);
             }
         }
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
@@ -560,7 +561,7 @@ export async function district(enhanced = false, pilot = null) {
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const integral = !!pilot?.integral;
-  const { add, finish } = batcher(!!pilot, integral, pilot?.stablePlay);
+  const { add, finish } = batcher(!!pilot, integral, pilot?.stablePlay, walkKit);
   const coast = [];
   if (integral) {
     city.rambla = props.rambla;

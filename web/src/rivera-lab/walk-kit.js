@@ -7,16 +7,24 @@ import { sections } from './dry-ground.js';
 export const walkSites = [
   { section: 0, station: -4.3, offset: 6.54, model: 'broken' },
   { section: 0, station: -14.5, offset: 6.54, model: 'slab' },
-  { section: 1, station: 46.3, offset: 3.96, model: 'patch' },
+  { section: 1, station: 46.303387, offset: 3.975, model: 'patch' },
 ];
 export const walkModels = {
-  plain: 'sidewalks/plain-0',
+  plain: 'sidewalks/plain-1',
   broken: 'wear/broken-0',
   slab: 'wear/slab-1',
   patch: 'wear/patch-1',
 };
 
+// The district prepares the source before the ground material is built.
+// Reuse the decoded atlas for both passes. Other modes don't initiate a load.
+let source;
+export function walkSource() {
+  return source;
+}
+
 export async function loadWalkKit() {
+  source = null;
   try {
     const map = new Image();
     map.src = './textures/rivera/walk-kit.webp';
@@ -34,7 +42,8 @@ export async function loadWalkKit() {
       return [name, g];
     });
     const [parts] = await Promise.all([Promise.all(meshes), map.decode()]);
-    if (map.naturalWidth !== 1024 || map.naturalHeight !== 1024) throw Error('Invalid walk atlas');
+    if (map.naturalWidth !== 1024 || map.naturalHeight !== 512) throw Error('Invalid walk atlas');
+    source = map;
     return { ...Object.fromEntries(parts), map };
   } catch (error) {
     console.warn('Using original sidewalk', error);
@@ -63,39 +72,56 @@ const edges = [([x]) => 1.8 + x, ([x]) => 1.8 - x, ([, z]) => 0.9 + z, ([, z]) =
 
 // Split long fracture edges on both top and side faces. The displacement
 // depends only on plan coordinates so neighbouring faces share their edge.
-function fracture(a, b, c, out) {
+function fracture(a, b, c, out, depth = 0) {
   const middle = (v, w) => {
     const m = v.map((x, i) => (x + w[i]) / 2);
     if (
-      Math.abs(v[0] - w[0]) > 0.07 &&
-      Math.abs(v[1] - w[1]) > 0.07 &&
+      Math.abs(v[0] - w[0]) > 0.018 &&
+      Math.abs(v[1] - w[1]) > 0.018 &&
       Math.abs(m[0]) < 0.59 &&
       Math.abs(m[1]) < 0.29
     ) {
-      m[0] += 0.009 * Math.sin(m[1] * 117 + m[0] * 87);
-      m[1] += 0.008 * Math.cos(m[1] * 67 - m[0] * 131);
+      m[0] += (0.014 / (1 + depth)) * Math.sin(m[1] * 117 + m[0] * 87);
+      m[1] += (0.012 / (1 + depth)) * Math.cos(m[1] * 67 - m[0] * 131);
     }
     return m;
   };
   const ab = middle(a, b),
     bc = middle(b, c),
     ca = middle(c, a);
-  out.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+  for (const tri of [
+    [a, ab, ca],
+    [ab, b, bc],
+    [ca, bc, c],
+    [ab, bc, ca],
+  ]) {
+    if (
+      depth < 2 &&
+      tri.some(
+        (v, i) => Math.abs(v[0] - tri[(i + 1) % 3][0]) > 0.022 && Math.abs(v[1] - tri[(i + 1) % 3][1]) > 0.022
+      )
+    )
+      fracture(...tri, out, depth + 1);
+    else out.push(tri);
+  }
 }
 
 function pieces(kit, model) {
   const result = [];
   for (const name of ['plain', model]) {
     const {
-      attributes: { position: p, uv, color },
+      attributes: { position: p, color },
       index,
     } = kit[name];
     const plain = name === 'plain';
     function vertex(i) {
       const x = p.getX(i),
         z = p.getZ(i) - (plain ? 0.9 : 0.6);
-      const v = uv.getY(i);
-      return [x, z, p.getY(i), uv.getX(i), 1 - v + (plain && v > 0.5 ? 0.25 : 0), color.getX(i)];
+      const h = p.getY(i);
+      const cavity = name === 'broken' && Math.abs(x) < 0.601 && Math.abs(z) < 0.301;
+      // Lift crushed blacks on the bed and vary the broken edges independently.
+      const shade = cavity ? 0.36 + 0.64 * color.getX(i) : 1;
+      return [x, z, h, shade];
     }
     for (let i = 0; i < index.count; i += 3) {
       const a = vertex(index.getX(i)),
@@ -123,16 +149,26 @@ export function walkFrame(site) {
     origin: [x, y],
     heading,
   } = sections[site.section];
-  const c = Math.cos(heading),
-    s = Math.sin(heading);
-  const ox = x + c * site.station + s * site.offset,
-    oz = -y - s * site.station + c * site.offset;
+  const ox = x + Math.cos(heading) * site.station + Math.sin(heading) * site.offset,
+    oz = -y - Math.sin(heading) * site.station + Math.cos(heading) * site.offset;
+  const axis = sections[0].heading - (site.section * Math.PI) / 2;
+  const c = Math.cos(axis),
+    s = Math.sin(axis);
   return {
     local: (u, v, h) => [c * (u - ox) - s * (v - oz), s * (u - ox) + c * (v - oz), h],
     world: ([u, v, h]) => [ox + c * u + s * v, h, oz - s * u + c * v],
     ox,
     oz,
   };
+}
+
+// One phase for all ordinary sidewalks, including the untouched survey,
+// clipped remnants and the top surfaces of the fragments. The base map
+// contains 18 cells per repeat and the existing material scales UVs by 1/3.
+const grid = walkFrame(walkSites[0]);
+export function walkUV(x, z) {
+  const [u, v] = grid.local(x, z, 0);
+  return [u / 1.8, -v / 1.8];
 }
 
 // Split the insert on the actual municipal triangles. A single fitted
@@ -145,8 +181,7 @@ export function replaceWalk(part, kit, site) {
     removed = new Set(),
     remaining = [],
     positions = [],
-    colors = [],
-    uv = [];
+    colors = [];
   let area = 0;
   for (let i = 0; i < idx.length; i += 3) {
     const a = idx[i],
@@ -193,14 +228,16 @@ export function replaceWalk(part, kit, site) {
       for (let i = 2; i < poly.length; i++) {
         for (const v of [poly[0], poly[i - 1], poly[i]]) {
           positions.push(...world([v[0], v[1], v[2] + elevation(v)]));
-          uv.push(v[3], v[4]);
-          colors.push(v[5], v[5], v[5]);
+          // The bed is mineral fill. Preserve interpolated AO and mark only
+          // its horizontal faces with a warm red/green ratio.
+          const bed = site.model === 'broken' && poly.every((q) => q[2] < -0.0489);
+          colors.push(v[3] * (bed ? 1.3 : 1), v[3], v[3]);
         }
       }
     }
   }
   if (!positions.length) return null;
-  const insert = triangles(positions, null, colors, uv);
+  const insert = triangles(positions, null, colors);
   const border = triangles(remaining);
   part.index = channel(
     idx.filter((_, i) => !removed.has(i - (i % 3))),

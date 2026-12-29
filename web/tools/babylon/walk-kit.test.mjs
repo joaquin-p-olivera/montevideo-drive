@@ -6,9 +6,15 @@ import { assetStreams } from '../../src/babylon/asset-streams.js';
 import { channel, triangles } from '../../src/babylon/surface-data.js';
 import { fitRiveraWalk, retailPaving } from '../../src/babylon/fronts.js';
 import { faceUp } from '../../src/street-projection.mjs';
-import { walkSites, walkFrame, walkModels, loadWalkKit, replaceWalk } from '../../src/rivera-lab/walk-kit.js';
+import {
+  walkSites,
+  walkFrame,
+  walkUV,
+  walkModels,
+  loadWalkKit,
+  replaceWalk,
+} from '../../src/rivera-lab/walk-kit.js';
 import { roadSampler } from '../../src/wheel-contact.js';
-import { dampPaving } from '../../src/babylon/ground.js';
 
 function height(g) {
   const p = g.attributes.position;
@@ -104,25 +110,18 @@ test('a missing footprint leaves the survey untouched', () => {
   assert.equal(surface.index, before);
 });
 
-test('insert follows the same dry, wet and restored finish as the footway', () => {
-  const mat = () => ({
-    albedoColor: {
-      set(...v) {
-        this.rgb = v;
-      },
-    },
-  });
-  const paving = mat(),
-    insert = mat(),
-    materials = new Map([
-      ['sidewalk', paving],
-      ['walk-insert', insert],
-    ]);
-  for (const wet of [false, true, false]) {
-    dampPaving(materials, wet, true);
-    assert.deepEqual(insert.albedoColor.rgb, paving.albedoColor.rgb);
-    assert.equal(insert.roughness, paving.roughness);
-    assert.equal(insert.environmentIntensity, paving.environmentIntensity);
+test('all repairs, including Donizetti, share one continuous 30 cm field', () => {
+  for (const site of walkSites) {
+    const { world } = walkFrame(site);
+    for (let i = -12; i <= 12; i++)
+      for (let j = -7; j <= 7; j++) {
+        const [x, , z] = world([i * 0.3, j * 0.3, 0]);
+        const uv = walkUV(x, z);
+        for (const v of uv) assert.ok(Math.abs(v * 6 - Math.round(v * 6)) < 0.00001, 'unbroken grid');
+        const [u, , w] = world([i * 0.3 + 0.3, j * 0.3, 0]);
+        const next = walkUV(u, w);
+        assert.ok(Math.abs(Math.hypot(next[0] - uv[0], next[1] - uv[1]) * 6 - 1) < 1e-8);
+      }
   }
 });
 

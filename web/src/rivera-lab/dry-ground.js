@@ -56,7 +56,7 @@ const course = `
   let joint: f32 = (1.-smoothstep(.005,widthJoint+pixel,seam))*widthJoint/(widthJoint+pixel);
 `;
 const slabs = `
-  let tile: vec2f = survey*(6./1.85);
+  let tile: vec2f = fragmentInputs.vAlbedoUV*18.;
   let edge: vec2f = abs(fract(tile+.5)-.5)*(1.85/6.);
   let gap: f32 = min(edge.x,edge.y);
   let rim: f32 = 1.-smoothstep(.003,.011+pixel,gap);
@@ -64,7 +64,7 @@ const slabs = `
   let batch: vec2f = floor(tile/vec2f(10.,7.));
   let lot: f32 = fract(52.982*fract(dot(batch,vec2f(.06711,.00584))));
   let stain: f32 = 1.-smoothstep(.02,.35+.11*grain,abs(verge));
-  finish=mix(vec3f(.49,.46,.405),vec3f(1.24,1.30,1.37),lot);
+  finish=mix(vec3f(.86,.84,.81),vec3f(1.10,1.12,1.15),lot);
   finish*=1.-.34*stain+.16*grain+.27*rim-.72*tileJoint;
   let cap: f32 = 1.-smoothstep(.134,.15+pixel,abs(verge)+.022*grain);
   ${course}
@@ -111,18 +111,57 @@ export class DryGround extends CityMaterial {
   getUniforms() {
     return { ubo: [{ name: 'dryFinish', size: 1, type: 'float' }] };
   }
+  getSamplers(list) {
+    if (this.damage) list.push('walkWear');
+  }
+  getActiveTextures(list) {
+    if (this.damage) list.push(this.damage);
+  }
   bindForSubMesh(buffer) {
+    if (this.damage) buffer.setTexture('walkWear', this.damage);
     buffer.updateFloat('dryFinish', +this.dry);
   }
   chunks(stage) {
     if (stage !== 'fragment') return null;
     const [finish, lo, hi] = treatments[this._material.name];
+    const center = (model) => {
+      const site = this.sites.find((s) => s.model === model);
+      return floats([site.station, site.offset]);
+    };
+    // Never sample the original wear paving. Only the fracture and infill
+    // masks modify the common surface, in both dry and wet conditions.
+    const damage = this.damage
+      ? `
+      let gapPoint:vec2f=sd0-vec2f(${center('broken')});
+      #ifdef VERTEXCOLOR
+      if(abs(gapPoint.x)<.601 && abs(gapPoint.y)<.301 && fragmentInputs.vColor.r>fragmentInputs.vColor.g*1.2){
+        let gritUV:vec2f=vec2f(.62,.5)+gapPoint*vec2f(.29,.56);
+        let grit:f32=textureSampleLevel(walkWear,walkWearSampler,gritUV,0.).b;
+        surfaceAlbedo=vec3f(.23,.202,.163)*fragmentInputs.vColor.g*(.18+1.32*grit);
+      }
+      #endif
+      let patchSide:bool=border1>border0;
+      let q:vec2f=select(sd0-vec2f(${center('slab')}),sd1-vec2f(${center('patch')}),patchSide)/vec2f(2.4,1.2);
+      let lod:f32=max(0.,log2(max(.001,pixel*210.)));
+      if(max(abs(q.x),abs(q.y))<.49){
+        let wear:vec3f=textureSampleLevel(walkWear,walkWearSampler,vec2f(.5)+vec2f(q.x,-q.y)*vec2f(.97,.94),lod).rgb;
+        let mortar:f32=smoothstep(.1,.93,wear.g);
+        let split:f32=smoothstep(.03,.80,wear.r);
+        let grout:vec3f=vec3f(.163,.159,.145)*(.42+1.05*wear.b);
+        surfaceAlbedo=select(surfaceAlbedo*(1.-.82*split),mix(surfaceAlbedo,grout,mortar)*(1.-1.4*mortar*(1.-mortar)),patchSide);
+      }
+    `
+      : '';
     return {
+      CUSTOM_FRAGMENT_DEFINITIONS: this.damage
+        ? 'var walkWearSampler: sampler; var walkWear: texture_2d<f32>;'
+        : '',
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
       ${finish === kerb ? 'var tataWear: f32 = 0.;' : ''}
       {
         ${footprint}
         let pixel: f32 = max(.0005,length(fwidth(survey))*.5);
+        ${damage}
         if(weight>0.){
           let second: bool = border1>border0;
           let sd: vec2f = select(sd0,sd1,second);

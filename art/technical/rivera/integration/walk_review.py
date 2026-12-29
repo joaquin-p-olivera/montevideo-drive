@@ -1,7 +1,9 @@
 """Fixed Play WebGPU comparison and consecutive GT frames for F0-128."""
 
+import gzip
 import json
 import os
+import struct
 import sys
 from pathlib import Path
 
@@ -17,6 +19,21 @@ cameras = {
     "don45": d(48.42, 1.84, 23.1) + d(46.3, 3.96, 21.65),
     "don15": d(31.8, 0.12, 22.46) + d(46.3, 3.96, 21.65),
 }
+
+
+def healthy(root):
+    # Substitute a flat 8 x 4 inner course for broken in the browser only.
+    buf = bytearray((root / "public/babylon/walk-kit/slab.glb.gz").read_bytes())
+    buf = bytearray(gzip.decompress(buf))
+    length = struct.unpack_from("<I", buf, 12)[0]
+    gltf = json.loads(buf[20 : 20 + length])
+    attr = gltf["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+    acc = gltf["accessors"][attr]
+    view = gltf["bufferViews"][acc["bufferView"]]
+    start = 28 + length + view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    for i in range(acc["count"]):
+        struct.pack_into("<f", buf, start + i * view.get("byteStride", 12) + 4, 0.0)
+    return gzip.compress(buf)
 
 
 def capture(root, out):
@@ -52,6 +69,21 @@ def capture(root, out):
         p.add_init_script(
             """{ const submit=GPUQueue.prototype.submit; GPUQueue.prototype.submit=function(buffers){window.lastQueue=this;return submit.call(this,buffers);} }"""
         )
+        if os.getenv("START"):
+            p.set_viewport_size({"width": 1280, "height": 720})
+            p.goto(host + "play.html", wait_until="commit")
+            p.locator("#start").click()
+            print("Backend", p.locator("#backend").text_content())
+            p.screenshot(path=out / "start.jpg", quality=95)
+            p.add_style_tag(content="body>*:not(#world){display:none!important}")
+            p.screenshot(path=out / "nohud.jpg", quality=95)
+            browser.close()
+            return
+        if os.getenv("HEALTHY"):
+            p.route(
+                "**/walk-kit/broken.glb.gz",
+                lambda route: route.fulfill(body=healthy(root)),
+            )
         p.goto(
             host
             + "play.html?test=1&renderer=webgpu&quality=high&vehicle=gt&hour=12&weather=clear&exposure=fixed&fps=30",
@@ -103,6 +135,19 @@ def capture(root, out):
             resize(1280)
             p.add_style_tag(content="body.hide>*:not(#world){display:none!important}")
             p.evaluate("document.body.classList.add('hide')")
+            if os.getenv("HEALTHY"):
+                for key in ("front", "angle", "street"):
+                    snap(key, p.evaluate("v=>study.view(v)", cameras[key]))
+                browser.close()
+                return
+            if os.getenv("NIGHT_ONLY"):
+                p.evaluate("document.body.classList.remove('hide')")
+                p.evaluate(
+                    "()=>{const h=document.querySelector('#hour');h.value=1320;h.dispatchEvent(new Event('input'))}"
+                )
+                snap("night", drive(-12))
+                browser.close()
+                return
             for k, v in cameras.items():
                 snap(k, p.evaluate("v=>study.view(v)", v))
             p.evaluate("document.body.classList.remove('hide')")
@@ -116,9 +161,25 @@ def capture(root, out):
                 p.locator("#weather").select_option(w, force=True)
                 if k == "night":
                     p.evaluate(
-                        "()=>{const h=document.querySelector('#hour');h.value=22;h.dispatchEvent(new Event('input'))}"
+                        "()=>{const h=document.querySelector('#hour');h.value=1320;h.dispatchEvent(new Event('input'))}"
                     )
                 snap(k, drive(-12))
+                if k == "wet":
+                    p.evaluate("document.body.classList.add('hide')")
+                    for key in (
+                        "front",
+                        "angle",
+                        "street",
+                        "don",
+                        "don45",
+                        "don15",
+                        "crack",
+                    ):
+                        view = cameras.get(key) or r(-14.5, 3.54, 17.0) + r(
+                            -14.5, 6.54, 15.6
+                        )
+                        snap("wet-" + key, p.evaluate("v=>study.view(v)", view))
+                    p.evaluate("document.body.classList.remove('hide')")
         browser.close()
 
 
