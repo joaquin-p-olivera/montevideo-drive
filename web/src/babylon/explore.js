@@ -170,7 +170,7 @@ function cameraInput(canvas, active) {
 
 export function createExplore({ scene, drive, ground, city, canvas, shadow, skin, player, hero }) {
   const car = drive.car;
-  const foot = new OnFoot(car, city.arrays);
+  const foot = new OnFoot(car, city.arrays, scene, city.streetIndex);
   foot.avatar = player ? playerAvatar(player, shadow) : createAvatar({ backpack: false });
   foot.avatar.mesh.visible = false;
   const render = player ? foot.avatar.sync : syncAvatar(scene, foot.avatar.mesh, shadow, skin);

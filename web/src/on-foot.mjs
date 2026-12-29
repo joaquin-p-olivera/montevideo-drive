@@ -8,7 +8,8 @@ import { roadSampler } from './wheel-contact.js';
 // One pedestrian, one parked car. Keep the same body references as traffic:
 // a passing vehicle can close a door even while the driver is on foot.
 export class OnFoot {
-  constructor(car, arrays, scene) {
+  constructor(car, arrays, scene, streetIndex) {
+    this.streetIndex = streetIndex;
     this.car = car;
     this.scene = scene;
     this.arrays = arrays;
@@ -28,8 +29,13 @@ export class OnFoot {
         road_pos: this.arrays.sidewalk_pos,
         road_idx: this.arrays.sidewalk_idx,
       });
-      const bodies = [car.vehicleShape, ...car.vehicles];
-      this.physics = createFootPhysics({ ground, RAPIER: car.rapier, obstacles: () => bodies });
+      this.physics = createFootPhysics({
+        ground,
+        RAPIER: car.rapier,
+        parked: car.vehicleShape,
+        obstacles: () => car.vehicles,
+        streetIndex: this.streetIndex,
+      });
       this.walker = new Walker(this.physics);
       this.walker.onFoot = true;
       // Conservative horizontal envelope for cars yielding to a walker.
