@@ -1,3 +1,4 @@
+import { FleetSurface } from './fleet-surfaces.js';
 import { splitLamps, telltales } from './torino-lights.js';
 import { roofSeal } from './torino-trim.js';
 import { extractSteering } from './torino-wheel.mjs';
@@ -37,8 +38,9 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
   paint.metallic = 0.11;
   paint.roughness = 0.37;
   paint.clearCoat.isEnabled = true;
-  paint.clearCoat.roughness = 0.22;
-  paint.clearCoat.intensity = 0.2;
+  paint.clearCoat.roughness = 0.155;
+  new FleetSurface(paint, { bus: true, torino: true });
+  paint.clearCoat.intensity = 0.46;
   paint.metallicF0Factor = 0.62;
   const heads = new PBRMaterial('027 headlights', scene);
   const tails = new PBRMaterial('027 brake lights', scene);
