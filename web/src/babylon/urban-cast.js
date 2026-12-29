@@ -15,10 +15,14 @@ export function urbanLevel(distance, previous) {
 export async function urbanCast(scene, shadow) {
   const get = await catalog(scene);
   const looks = new Map();
-  async function load(index, name = 'urban-' + index) {
+  async function load(index, name = 'urban-' + index, backpack = true) {
     if (!looks.has(index)) looks.set(index, get(index));
+    const look = await looks.get(index);
+    // The cached F08 outfit also dresses pedestrians. Only override this instance.
+    const { entry } = look;
     const actor = await loadCivilian(scene, name, null, {
-      ...(await looks.get(index)),
+      ...look,
+      entry: backpack ? entry : { ...entry, wear: entry.wear.filter((item) => item !== 'pack') },
       manual: true,
     });
     actor.mesh.setEnabled(false);
@@ -26,7 +30,7 @@ export async function urbanCast(scene, shadow) {
   }
   const cast = roster(load, shadow, scene);
   // F08 shares the atlas and packed data, never the NPC slot or its skeleton.
-  cast.loadPlayer = () => load(4, 'player');
+  cast.loadPlayer = ({ backpack = false } = {}) => load(4, 'player', backpack);
   return cast;
 }
 

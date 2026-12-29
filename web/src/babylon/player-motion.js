@@ -70,7 +70,7 @@ export function playerMotion() {
 // space and keep the scalp, skeleton and shared atlas unchanged.
 export function secondaryMotion(actor) {
   const hair = actor.assets.meshes.find((m) => m.skeleton && m.material?.name === 'hair');
-  const pack = actor.accessories[0];
+  const pack = actor.entry.wear.includes('pack') ? actor.accessories[0] : null;
   const origin = pack?.position.clone();
   const up =
     pack && Vector3.TransformNormal(Vector3.Up(), pack.parent.computeWorldMatrix(true).clone().invert());

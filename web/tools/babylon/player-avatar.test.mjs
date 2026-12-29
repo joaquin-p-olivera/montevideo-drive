@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { NullEngine, Scene } from '@babylonjs/core';
+import { catalog } from '../../src/babylon/cast.js';
 import { urbanCast } from '../../src/babylon/urban-cast.js';
 import { playerAvatar } from '../../src/babylon/explore.js';
 
@@ -18,18 +19,23 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   const fetch = t.mock.method(globalThis, 'fetch', async (url) => new Response(read(files.get(url))));
   const cast = await urbanCast(scene);
   const actor = await cast.loadPlayer();
-  const sibling = await cast.loadPlayer();
+  const sibling = await cast.loadPlayer({ backpack: true });
+  assert.ok(!actor.entry.wear.includes('pack'));
+  assert.equal(actor.accessories.length, 0);
+  assert.ok(sibling.entry.wear.includes('pack'));
+  assert.equal(sibling.accessories.length, 1);
   assert.notEqual(actor.rig, sibling.rig);
   assert.equal(fetch.mock.callCount(), 2);
   assert.equal(actor.entry.key, 'f08');
   const avatar = playerAvatar(actor);
   const hair = actor.assets.meshes.find((m) => m.material?.name === 'hair');
   const scalp = Array.from(hair.getVerticesData('position'));
-  const bag = actor.accessories[0];
+  const equipped = playerAvatar(sibling);
+  const bag = sibling.accessories[0];
   const rest = bag.position.clone();
   assert.equal(actor.rig.bones.length, 80);
   assert.equal(actor.motionKey, 'resident');
-  assert.ok(actor.accessories.length);
+
   assert.equal(actor.mesh.isEnabled(), false);
   const walker = {
     pos: { x: -116, y: 188, z: 15 },
@@ -40,6 +46,7 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   };
   avatar.mesh.visible = true;
   avatar.update(walker, 0);
+  equipped.update(walker, 0);
   avatar.sync();
   assert.ok(actor.mesh.isEnabled());
   assert.deepEqual(actor.mesh.position.asArray(), [0, 0, 0]);
@@ -51,6 +58,7 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
     for (let i = 0; i < 30; i++) {
       walker.pos.x += speed / 60;
       avatar.update(walker, 1 / 60);
+      equipped.update(walker, 1 / 60);
     }
   };
   step(0);
@@ -81,6 +89,7 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   walker.heading = 1.1;
   avatar.mesh.visible = true;
   avatar.update(walker, 0);
+  equipped.update(walker, 0);
   avatar.sync();
   assert.deepEqual(actor.mesh.position.asArray(), [136, 0, 183]);
   assert.equal(actor.mesh.rotation.y, 1.1);
@@ -89,4 +98,8 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   assert.ok(bag.position.equals(rest));
   assert.equal(scene.skeletons.length, 2);
   assert.equal(sibling.mesh.isEnabled(), false);
+  // The same cached catalog entry must still dress the F08 pedestrians.
+  const npc = await (await catalog(scene))(4);
+  assert.ok(npc.entry.wear.includes('pack'));
+  assert.notEqual(actor.entry, npc.entry);
 });
