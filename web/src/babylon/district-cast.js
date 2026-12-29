@@ -135,12 +135,16 @@ function walker(scene, cycle, material) {
   };
 }
 
-export async function districtCast(scene, loaded, wardrobe) {
-  const [fleet, animation] = await Promise.all(
-    ['district.glb', 'walk.bin'].map((file) => assetBytes('./models/buceo/' + file + '.gz', true))
-  );
-  const cycle = decodeCycle(animation);
+export async function districtCast(scene, loaded, wardrobe, urban = null, read = assetBytes) {
+  // The sedan and delivery van belong to the district regardless of which
+  // pedestrians own the sidewalk. Play already has animated urban walkers.
+  const [fleet, animation] = await Promise.all([
+    read('./models/buceo/district.glb.gz', true),
+    urban ? null : read('./models/buceo/walk.bin.gz', true),
+  ]);
   installBodies(loaded, fleet);
+  if (urban) return urban;
+  const cycle = decodeCycle(animation);
   const material = new PBRMaterial('Walker clothes', scene);
   material.roughness = 0.89;
   material.metallic = 0;

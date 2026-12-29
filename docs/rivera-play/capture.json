@@ -1,0 +1,848 @@
+{
+  "revisions": [
+    "473c4630",
+    "ec37aa02"
+  ],
+  "webgpu": true,
+  "motionAA": true,
+  "sectorErrors": 0,
+  "sectorPending": 0,
+  "sunMaps": [
+    1,
+    2
+  ],
+  "after": {
+    "film": {
+      "bounce": true,
+      "shadows": true,
+      "color": true,
+      "materials": true,
+      "sky": true,
+      "glass": true,
+      "trees": true,
+      "detail": true
+    },
+    "quality": {
+      "temporal": true,
+      "softSun": true,
+      "aoSamples": 24,
+      "asphaltSize": 4096,
+      "probes": true
+    },
+    "sunMapSize": 2048,
+    "districtReady": true,
+    "sites": 19,
+    "room": "cafe"
+  },
+  "frames": [
+    {
+      "sample": "corner",
+      "size": [
+        1920,
+        1080
+      ],
+      "hour": 16,
+      "tick": null,
+      "camera": [
+        -98,
+        191,
+        16.8,
+        -118,
+        176,
+        20.4
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive",
+      "size": [
+        1920,
+        1080
+      ],
+      "hour": 16,
+      "tick": 0,
+      "camera": {
+        "eye": [
+          -4.635549360078656,
+          3.149680327958503,
+          4.846048094094215
+        ],
+        "aim": [
+          5.113988185117137,
+          1.149680327958503,
+          -1.2528466955228055
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        26
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive000",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 110,
+      "camera": {
+        "eye": [
+          4.047158704512839,
+          2.95066159190781,
+          -0.6648766944169608
+        ],
+        "aim": [
+          15.077538303929217,
+          0.7226368643868639,
+          -7.153785070281373
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive001",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 120,
+      "camera": {
+        "eye": [
+          5.283071659589822,
+          2.903203113977156,
+          -2.0111425774382212
+        ],
+        "aim": [
+          16.984092250912468,
+          0.6824501238115168,
+          -7.2493087127260765
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive002",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 130,
+      "camera": {
+        "eye": [
+          6.423940443051492,
+          2.85745243418776,
+          -3.6147307702429146
+        ],
+        "aim": [
+          18.742434091741885,
+          0.6448294024289183,
+          -7.04421587999056
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive003",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 140,
+      "camera": {
+        "eye": [
+          7.663323789725979,
+          2.8271599427333207,
+          -5.258583338793585
+        ],
+        "aim": [
+          20.336252845209103,
+          0.6176915957570905,
+          -6.610189427317806
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive004",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 150,
+      "camera": {
+        "eye": [
+          9.081296684604212,
+          2.7973573505745826,
+          -6.7891924012794505
+        ],
+        "aim": [
+          21.75385710973147,
+          0.6004548405340486,
+          -5.95193325157291
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive005",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 160,
+      "camera": {
+        "eye": [
+          10.68131787906293,
+          2.7747564644165372,
+          -8.11551599546388
+        ],
+        "aim": [
+          22.966016574016876,
+          0.5894779121411968,
+          -5.087332259594291
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive006",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 170,
+      "camera": {
+        "eye": [
+          12.433307660949652,
+          2.762792615619823,
+          -9.186957489734027
+        ],
+        "aim": [
+          23.941920198015993,
+          0.592346818977532,
+          -4.053597189287274
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive007",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 180,
+      "camera": {
+        "eye": [
+          14.29541727580687,
+          2.757637779754962,
+          -9.97660867169705
+        ],
+        "aim": [
+          24.658348894500634,
+          0.5968109918362252,
+          -2.9004235638447255
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive008",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 190,
+      "camera": {
+        "eye": [
+          16.223320609611534,
+          2.766613600662719,
+          -10.460956976001228
+        ],
+        "aim": [
+          25.15830283931716,
+          0.629422174703727,
+          -1.706014492773761
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive009",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 200,
+      "camera": {
+        "eye": [
+          18.020673737257013,
+          2.7921890039951904,
+          -10.287070445713027
+        ],
+        "aim": [
+          26.125383037919676,
+          0.6580474178119076,
+          -0.6331490703943246
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive010",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 210,
+      "camera": {
+        "eye": [
+          19.477233877781558,
+          2.8342922826032755,
+          -9.443785113768115
+        ],
+        "aim": [
+          27.270948894954685,
+          0.7073717297672424,
+          0.5803851734334842
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "drive011",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 220,
+      "camera": {
+        "eye": [
+          20.744500103772737,
+          2.8874490236496158,
+          -8.213013611578077
+        ],
+        "aim": [
+          28.45910530991901,
+          0.7429020550089174,
+          1.9959269430617326
+        ],
+        "fov": 1.0471975511965976
+      },
+      "sectorsLoaded": [
+        23,
+        25
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "night",
+      "size": [
+        1920,
+        1080
+      ],
+      "hour": 21.5,
+      "tick": 0,
+      "camera": [
+        -77.34497681,
+        189.30872443,
+        16.4697906171233,
+        -75.25306984820001,
+        191.68896438459998,
+        16.4697906171233
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 497,
+        "submitted": 394,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "tower",
+      "size": [
+        1920,
+        1080
+      ],
+      "hour": 16,
+      "tick": null,
+      "camera": [
+        -99,
+        190,
+        17.8,
+        -100,
+        229,
+        30
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "walk",
+      "size": [
+        1920,
+        1080
+      ],
+      "hour": 16,
+      "tick": 0,
+      "camera": [
+        -77.34497681,
+        189.30872443,
+        16.4697906171233,
+        -75.25306984820001,
+        191.68896438459998,
+        16.4697906171233
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 497,
+        "submitted": 394,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk000",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 0,
+      "camera": [
+        -76.13362910000001,
+        187.2021793,
+        16.486798990884054,
+        -74.502034268,
+        190.38290640399998,
+        16.486798990884054
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 501,
+        "submitted": 401,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk001",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 10,
+      "camera": [
+        -76.37834580909092,
+        187.62774397272727,
+        16.4752763276176,
+        -74.65375862763636,
+        190.6467565010909,
+        16.4752763276176
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 502,
+        "submitted": 407,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk002",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 20,
+      "camera": [
+        -76.62306251818183,
+        188.05330864545456,
+        16.496260101241106,
+        -74.80548298727274,
+        190.9106065981818,
+        16.496260101241106
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 502,
+        "submitted": 407,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk003",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 30,
+      "camera": [
+        -76.86777922727273,
+        188.47887331818183,
+        16.47884717841519,
+        -74.9572073469091,
+        191.1744566952727,
+        16.47884717841519
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 499,
+        "submitted": 405,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk004",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 40,
+      "camera": [
+        -77.11249593636364,
+        188.9044379909091,
+        16.525943629464223,
+        -75.10893170654546,
+        191.43830679236362,
+        16.525943629464223
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 497,
+        "submitted": 399,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk005",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 50,
+      "camera": [
+        -77.35721264545455,
+        189.33000266363638,
+        16.46804851030494,
+        -75.26065606618182,
+        191.70215688945453,
+        16.46804851030494
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 496,
+        "submitted": 394,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk006",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 60,
+      "camera": [
+        -77.60192935454546,
+        189.75556733636364,
+        16.498007570810813,
+        -75.41238042581818,
+        191.96600698654544,
+        16.498007570810813
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 495,
+        "submitted": 393,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk007",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 70,
+      "camera": [
+        -77.84664606363637,
+        190.18113200909093,
+        16.450612200202617,
+        -75.56410478545455,
+        192.22985708363635,
+        16.450612200202617
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 496,
+        "submitted": 390,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk008",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 80,
+      "camera": [
+        -78.09136277272728,
+        190.6066966818182,
+        16.489628887695076,
+        -75.71582914509092,
+        192.49370718072726,
+        16.489628887695076
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 496,
+        "submitted": 390,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk009",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 90,
+      "camera": [
+        -78.33607948181819,
+        191.03226135454545,
+        16.46960951727475,
+        -75.86755350472728,
+        192.75755727781817,
+        16.46960951727475
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": {
+        "candidates": 496,
+        "submitted": 384,
+        "storefront": true
+      }
+    },
+    {
+      "sample": "walk010",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 100,
+      "camera": [
+        -78.5807961909091,
+        191.45782602727274,
+        16.47878094119609,
+        -76.01927786436364,
+        193.02140737490907,
+        16.47878094119609
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    },
+    {
+      "sample": "walk011",
+      "size": [
+        1280,
+        720
+      ],
+      "hour": 16,
+      "tick": 110,
+      "camera": [
+        -78.8255129,
+        191.8833907,
+        16.466631105565256,
+        -76.171002224,
+        193.28525747199998,
+        16.466631105565256
+      ],
+      "sectorsLoaded": [
+        23,
+        24
+      ],
+      "architectureLayers": 16,
+      "nearbyTrees": 2,
+      "reflection": null
+    }
+  ]
+}

@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shopFittings } from '../../src/babylon/corner-shop.js';
 import { canopyProfile } from '../../src/babylon/grove.js';
-import { filmProfile } from '../../src/babylon/film.js';
+import { detailedPlay, districtVisuals, filmProfile, groups } from '../../src/babylon/film.js';
 import { NullEngine, PBRMaterial, Scene, Texture, ShaderLanguage } from '@babylonjs/core';
 import { cornerFinish, wearLayer } from '../../src/babylon/corner-finish.js';
 import { glslChunk } from '../../src/babylon/city-material.js';
 
-test('showcase retains Volume effect controls without changing a normal launch', () => {
+test('explicit Showcase retains the Volume effect controls', () => {
   assert.equal(filmProfile(new URLSearchParams()), null);
   assert.deepEqual(
     filmProfile(new URLSearchParams('rivera=showcase&filmOff=sky')),
@@ -102,4 +102,40 @@ test('Rivera uses one shared linear field for lighting and keeps the glass clear
   } finally {
     engine.dispose();
   }
+});
+
+test('ordinary WebGPU Play shares all eight groups and district layers without switching cast or session', () => {
+  const play = Object.freeze({ stablePlay: true, urban: () => {}, aa: false, wet: false });
+  const enabled = detailedPlay(new URLSearchParams(), play);
+  assert.equal(enabled, true);
+  const profile = districtVisuals({ ...play, detailedPlay: enabled });
+  assert.deepEqual(profile.film, filmProfile(new URLSearchParams('rivera=showcase')));
+  assert.equal(groups.length, 8);
+  for (const name of [
+    'riveraDetail',
+    'deepFronts',
+    'volume',
+    'districtStudy',
+    'streetStudy',
+    'riveraBlock',
+    'frontage',
+    'riveraTrial',
+  ])
+    assert.equal(profile[name], true, name);
+  for (const name of ['showcase', 'loadCivilian', 'urban', 'aa', 'wet', 'session'])
+    assert.equal(Object.hasOwn(profile, name), false);
+});
+
+test('compatibility and isolated reviews keep independent assets and effect toggles', () => {
+  const play = { stablePlay: true, urban: () => {} };
+  for (const params of ['pair=temporal', 'pair=street', 'solano=1', 'frontage=1', 'corridor=1'])
+    assert.equal(detailedPlay(new URLSearchParams(params), play), false);
+  for (const overrides of [{ webgl: true }, { urban: null }, { stablePlay: false }])
+    assert.equal(detailedPlay(new URLSearchParams(), { ...play, ...overrides }), false);
+  const film = filmProfile(new URLSearchParams('rivera=showcase&filmOff=sky'));
+  const study = districtVisuals({ showcase: true, film, architecture: false });
+  assert.equal(study.riveraDetail, true);
+  assert.equal(study.deepFronts, false);
+  assert.equal(study.film.sky, false);
+  assert.equal(districtVisuals(play).riveraDetail, false);
 });

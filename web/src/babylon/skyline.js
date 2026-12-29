@@ -34,7 +34,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   const sky = materials.get('sky'),
     sea = materials.get('sea');
-  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume, pilot.showcase);
+  const atmosphereMap = new AtmosphericSky(sky, pilot.film?.sky, pilot.volume, pilot.riveraDetail);
   const fill = scene.getLightByName('Diffuse sky');
   const film = pilot.film;
   if (film?.color) {
@@ -239,7 +239,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const night = lamps > 0.5;
     if (film?.detail) {
       // Limit sharpening of emissive edges and subpixel glints in rain.
-      post.sharpen.edgeAmount = pilot.showcase
+      post.sharpen.edgeAmount = pilot.riveraDetail
         ? 0.087 + day * (style.wet ? 0.024 : 0.062)
         : 0.125 + day * (style.wet ? 0.04 : 0.084);
     }
@@ -353,7 +353,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     }
     // Preserve the sky's cool fill in sheltered shop windows. The exposure
     // shoulder keeps the white concrete and glass readable at noon.
-    if (pilot.showcase && style.graded && film?.color) {
+    if (pilot.riveraDetail && style.graded && film?.color) {
       const clear = cloudy || storm ? 0 : day;
       image.exposure = baseExposure *= 1 + 0.125 * day + 0.047 * clear;
       image.contrast += 0.042 * clear - 0.038 * day;
@@ -439,7 +439,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       ao.radius = 0.62;
       ao.totalStrength = 2.18;
     }
-    if (pilot.showcase && film?.bounce) {
+    if (pilot.riveraDetail && film?.bounce) {
       ao.radius = 0.74;
       ao.totalStrength = 2.45;
       ao.bilateralSamples = 12;

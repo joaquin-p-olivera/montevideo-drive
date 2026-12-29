@@ -42,7 +42,9 @@ room backing under the same license. It does not depict the interiors
 of the Rivera house or Diamantis. Neither photograph is embedded in the GLB.
 
 The procedural meshes and diffuse light atlas in `models/buceo/rivera/frontages*`
-are original to this project. Geometry references include municipal wall
-725 and [the October street view of the pediment](https://www.mapillary.com/app/?pKey=1413783827577848).
+are original to this project. Geometry references include municipal buildings
+725, 606 and 568 and [the October street view of the pediment](https://www.mapillary.com/app/?pKey=1413783827577848).
+The three stepped envelopes approximate the survey. Balcony divisions,
+setbacks, glazing and interior details are artistic estimates.
 The material set also uses the CC0 concrete, brick and clay plaster
 scans listed in [the texture register](../CREDITS.md).

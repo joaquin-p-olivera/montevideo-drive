@@ -1,4 +1,4 @@
-"""Build the two Rivera elevations with Blender 4.3, from the web directory.
+"""Build the Rivera elevations with Blender 4.3, from the web directory.
 
 The Blender axes are east, north, up. glTF conversion maps them to the
 right-handed Babylon frame. Dimensions are in metres. Keep the survey
@@ -12,6 +12,10 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import tessellate_polygon
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from diamantis import TOWERS, outline, tiers
 import numpy as np
 
 DEST = Path('public/models/buceo/rivera').resolve()
@@ -118,65 +122,105 @@ def casement(e, l, r, b, t, d, seed, timber=False):
             )
 
 
+class Balcony(Elevation):
+    """Interpolate the corner miters so both adjoining decks end at one seam."""
+
+    def __init__(self, site, a, b, base):
+        super().__init__(site, a[0], b[0], base)
+        self.first = Vector((*a[1], 0))
+        self.last = Vector((*b[1], 0))
+
+    def point(self, x, z, depth):
+        miter = self.first.lerp(self.last, x / self.length)
+        return self.anchor + self.u * x + miter * depth + Vector((0, 0, z))
+
+    def band(self, material, tint, b, t, d):
+        self.quad(material, tint, [(0, b, d), (self.length, b, d), (self.length, t, d), (0, t, d)])
+
+    def deck(self, b, t):
+        w = self.length
+        self.band('stone', (0.63, 0.56, 0.46), b, t, 1.49)
+        self.band('stone', (0.35, 0.30, 0.24), b - 0.04, b, 1.49)
+        for z, color, top in [(t, (0.58, 0.55, 0.50), True), (b, (0.39, 0.34, 0.27), False)]:
+            p = [(0, z, 1.49), (w, z, 1.49), (w, z, 0.32), (0, z, 0.32)]
+            self.quad('stone', color, p if top else p[::-1])
+
+
+def apartment(e, l, r, seed, fine):
+    # Keep the rear plane clear of the surveyed wall and its 19 cm lip.
+    ivory = (0.52, 0.46, 0.38)
+    alloy = (0.25, 0.28, 0.28)
+    e.box('stone', ivory, l, l + 0.14, 0.055, 2.69, 0.32, 0.81)
+    a, b = l + 0.14, r
+    tint = [(0.66, 0.71, 0.76), (0.80, 0.76, 0.67), (0.46, 0.52, 0.58)][seed % 3]
+    e.pane('room', tint, a, b, 0.14, 2.43, 0.38)
+    e.pane('towerGlass', (0.22, 0.30, 0.34), a, b, 0.14, 2.43, 0.48)
+    mid = (a + b) * 0.5
+    e.pane('alloy', alloy, mid - 0.036, mid + 0.036, 0.14, 2.43, 0.51)
+    e.pane('alloy', alloy, a, b, 2.02, 2.07, 0.51)
+    for i in range(3):
+        x = l + i * (r - l) / 3
+        e.pane('rail', (0.24, 0.39, 0.43), x, x + (r - l) / 3, 0.12, 1.048, 1.423)
+        e.pane('alloy', alloy, x, x + 0.031, 0.094, 1.05, 1.454)
+    if not fine:
+        return
+    if seed % 4 == 1:
+        for i in range(5 + seed % 8):
+            z = 2.41 - i * 0.061
+            e.quad('alloy', (0.47, 0.43, 0.36),
+                   [(a, z - .045, .46), (b, z - .045, .46), (b, z, .42), (a, z, .42)], True)
+    elif seed % 4:
+        fabric = [(0.58, 0.49, 0.34), (0.37, 0.40, 0.37), (0.74, 0.70, 0.62)][seed % 3]
+        for i in range(8):
+            x = a + i * (b - a) * 0.026
+            xx = x + (b - a) * 0.026
+            d, f = (0.40, 0.44) if i % 2 else (0.44, 0.40)
+            e.quad('linen', fabric, [(x, .19, d), (xx, .19, f), (xx, 2.40, f), (x, 2.40, d)], True)
+    if seed % 2:
+        e.box('alloy', alloy, l + .04, l + .09, .12, 2.65, .81, 1.41, True)
+
+
 def diamantis():
-    # Two street-facing chords of municipal building 725. Repeat a four
-    # storey section vertically on the original 2.9 m floor grid.
-    corner = (-97.17, 225.17)
-    for side, (start, end, bays) in enumerate(
-        [(corner, (-87.41, 230.57), 3), ((-101.08, 232.86), corner, 2)]
-    ):
-        e = Elevation('diamantis', start, end, 23.2)
-        w = e.length
-        for k in range(4):
-            y = k * FLOOR
-            ivory = (0.84, 0.78, 0.66)
-            e.box('stone', ivory, -0.035, w + 0.035, y - 0.215, y + 0.055, -0.03, 1.49)
-            e.box('stone', (0.64, 0.57, 0.45), -0.035, w + 0.035, y - 0.24, y - 0.194, 1.37, 1.506)
-            e.box('alloy', (0.19, 0.18, 0.15), 0, w, y + 0.055, y + 0.125, 1.37, 1.468)
-            e.box('alloy', (0.41, 0.43, 0.40), 0, w, y + 1.035, y + 1.088, 1.38, 1.47)
-            for x in (0, w):
-                e.box('stone', ivory, x - 0.07, x + 0.07, y + 0.054, y + 2.69, -0.01, 1.37)
-            for j in range(bays):
-                l, r = j * w / bays, (j + 1) * w / bays
-                if j:
-                    e.box('stone', ivory, l - 0.13, l + 0.13, y + 0.05, y + 2.69, -0.01, 0.70)
-                e.box('stucco', (0.76, 0.70, 0.59), l, r, y + 2.34, y + 2.69, 0, 0.46)
-                e.box('stone', (0.36, 0.34, 0.29), l, r, y + 0.05, y + 0.19, 0, 0.42)
-                casement(e, l + 0.07, r - 0.07, y + 0.18, y + 2.38, 0.211, k * 3 + j + side * 7)
-                if j and (j + k) % 2:
-                    e.box(
-                        'alloy',
-                        (0.2, 0.21, 0.20),
-                        l - 0.024,
-                        l + 0.024,
-                        y + 0.07,
-                        y + 2.67,
-                        0.69,
-                        1.39,
-                        True,
-                    )
-                for i in range(3):
-                    x = l + i * (r - l) / 3
-                    e.pane(
-                        'rail',
-                        (0.24, 0.39, 0.43),
-                        x + 0.012,
-                        x + (r - l) / 3 - 0.012,
-                        y + 0.12,
-                        y + 1.048,
-                        1.423,
-                    )
-                    e.box(
-                        'alloy',
-                        (0.26, 0.30, 0.30),
-                        x - 0.013,
-                        x + 0.013,
-                        y + 0.094,
-                        y + 1.05,
-                        1.38,
-                        1.45,
-                        True,
-                    )
+    # The arcade's terrace starts at 20.3 m. Retain its rail and sidewalk.
+    # Each tier exports one floor and a separate roof closure. Vertex tint
+    # carries the sheltered soffit shade without expanding the light atlas.
+    for building, (origin, rings) in TOWERS.items():
+        for tier, ring in enumerate(rings):
+            start, count, pitch = tiers(building)[tier]
+            end = start + count * pitch
+            vertices = outline(origin, ring)
+            for j, (a, b) in enumerate(zip(vertices, vertices[1:] + vertices[:1])):
+                e = Balcony(f'diamantis{building}_{tier}', a, b, start)
+                w = e.length
+                bays = max(1, round(w / 3.65))
+                e.deck(-0.215, 0.055)
+                e.band('stone', (0.37, 0.32, 0.25), 2.43, 2.685, 0.38)
+                e.band('stone', (0.32, 0.29, 0.23), 0.055, 0.14, 0.38)
+                e.band('alloy', (0.19, 0.18, 0.15), 0.055, 0.125, 1.45)
+                e.band('alloy', (0.41, 0.43, 0.40), 1.035, 1.088, 1.45)
+                for i in range(bays):
+                    apartment(e, w * i / bays, w * (i + 1) / bays, j * 7 + i + building, tier == 0)
+                roof = Balcony(f'diamantis{building}_cap', a, b, end)
+                # At continuous edges the next tier supplies the slab.
+                if tier == 2:
+                    roof.deck(-.215, .055)
+                    roof.band('stone', (.58, .52, .44), .055, .43, 1.49)
+                else:
+                    roof.band('stone', (.44, .40, .34), -.215, .02, .38)
+            cap(building, vertices, end)
+
+
+def cap(building, vertices, height):
+    # A filled plate closes setbacks and keeps roof views solid. The next
+    # tier overlaps the plate in plan but never shares its horizontal plane.
+    p = [Vector((x + 116 + dx * .38, y - 188 + dy * .38, height - 15 + .02))
+         for (x, y), (dx, dy) in vertices]
+    for a, b, c in tessellate_polygon([p]):
+        tri = [p[a], p[b], p[c]]
+        if (tri[1] - tri[0]).cross(tri[2] - tri[0]).z < 0:
+            tri.reverse()
+        uv = [(v.x / 2, v.y / 2) for v in tri]
+        faces[f'diamantis{building}_cap-shell', 'stone'].append((tri, (.37, .34, .31), uv, 0, 0))
 
 
 def mural():
@@ -212,27 +256,6 @@ def mural():
         (6.33, 6.425, 0.51),
     ]:
         e.box('stone', cream, 0, e.length, b, t, -0.025, d)
-
-
-def returns():
-    # The street photograph shows a continuous parapet around the exposed
-    # corner. Connect the two non-orthogonal deck edges with a chamfer.
-    x, y = -97.17, 225.17
-    west = (x - 1.49 * 0.891, y - 1.49 * 0.453)
-    south = (x + 1.49 * 0.484, y - 1.49 * 0.875)
-    e = Elevation('diamantis', west, south, 23.2)
-    w = e.length
-    ivory = (0.84, 0.78, 0.66)
-    for k in range(4):
-        y = k * FLOOR
-        e.box('stone', ivory, 0, w, y - 0.215, y + 0.055, -0.12, 0.001)
-        # Taper the deck back to the pier, leaving the two side decks clear.
-        for z, top in [(y + 0.055, True), (y - 0.215, False)]:
-            points = [(0, z, -0.12), (w, z, -0.12), (0.52 * w, z, -1.03), (0.48 * w, z, -1.03)]
-            e.quad('stone', ivory, points if top else points[::-1])
-        e.pane('rail', (0.24, 0.39, 0.43), 0.03, w - 0.03, y + 0.12, y + 1.048, -0.048)
-        for b, t in [(0.055, 0.125), (1.035, 1.088)]:
-            e.box('alloy', (0.32, 0.33, 0.30), 0, w, y + b, y + t, -0.104, -0.016)
 
 
 def pediment():
@@ -304,21 +327,16 @@ def bake():
     """Bake open-sky irradiance and one diffuse return, without direct sun.
 
     Only broad surfaces get charts. The first white texel block is shared
-    by small trim. Pad every chart before mip filtering. The scene BVH
-    includes one more deck overhead at the four-storey repeat boundary.
+    by small trim. Pad every chart before mip filtering. The repeated decks use vertex occlusion.
     """
     verts, polygons, albedo, charts = [], [], [], []
     for (section, mat), group in faces.items():
-        if mat in ('glass', 'rail'):
+        if mat in ('glass', 'rail') or section.startswith('diamantis'):
             continue
         for points, color, uv, width, height in group:
-            offsets = [0]
-            if section == 'diamantis-shell' and mat == 'stone' and points[0].z < 8.4:
-                offsets.append(4 * FLOOR)
-            for z in offsets:
-                polygons.append(tuple(range(len(verts), len(verts) + 4)))
-                verts.extend(p + Vector((0, 0, z)) for p in points)
-                albedo.append(Vector(color))
+            polygons.append(tuple(range(len(verts), len(verts) + 4)))
+            verts.extend(points)
+            albedo.append(Vector(color))
             if mat in ('stone', 'stucco', 'brick') and width * height > 0.10:
                 charts.append((points, width, height))
     bvh = BVHTree.FromPolygons(verts, polygons)
@@ -379,10 +397,15 @@ def export():
     palette = {}
     for (section, mat), group in faces.items():
         mesh = bpy.data.meshes.new(section + '-' + mat)
+        indices = []
+        offset = 0
+        for points, *_ in group:
+            indices.append(tuple(range(offset, offset + len(points))))
+            offset += len(points)
         mesh.from_pydata(
             [v for p, *_ in group for v in p],
             [],
-            [tuple(range(4 * i, 4 * i + 4)) for i in range(len(group))],
+            indices,
         )
         if mat not in palette:
             palette[mat] = bpy.data.materials.new('Rivera ' + mat)
@@ -391,19 +414,29 @@ def export():
         mesh.uv_layers.new(name='Light')
         colors = mesh.color_attributes.new(name='Tint', type='BYTE_COLOR', domain='CORNER')
         mesh.color_attributes.active_color = colors
-        for i, (points, color, uv, _, _) in enumerate(group):
+        offset = 0
+        for points, color, uv, _, _ in group:
             chart = layout.get(id(points), [(0.005, 0.005)] * 4)
-            for j in range(4):
-                mesh.uv_layers[0].data[4 * i + j].uv = uv[j]
-                mesh.uv_layers[1].data[4 * i + j].uv = chart[j]
-                colors.data[4 * i + j].color = (*color, 1)
+            for j in range(len(points)):
+                mesh.uv_layers[0].data[offset + j].uv = uv[j]
+                mesh.uv_layers[1].data[offset + j].uv = chart[j]
+                colors.data[offset + j].color = (*color, 1)
+            offset += len(points)
         obj = bpy.data.objects.new(mesh.name, mesh)
+        if section.startswith('diamantis'):
+            site, level = section.split('-')[0].split('_')
+            if level != 'cap':
+                start, floors, pitch = tiers(int(site[9:]))[int(level)]
+                obj['start'] = start - 15
+                obj['floors'] = floors
+                obj['pitch'] = pitch
         bpy.context.collection.objects.link(obj)
     bpy.ops.export_scene.gltf(
         filepath=str(DEST / 'frontages.glb'),
         export_format='GLB',
         export_vertex_color='ACTIVE',
         export_yup=True,
+        export_extras=True,
         export_animations=False,
         export_cameras=False,
         export_lights=False,
@@ -412,7 +445,6 @@ def export():
 
 if __name__ == '__main__':
     diamantis()
-    returns()
     mural()
     pediment()
     export()

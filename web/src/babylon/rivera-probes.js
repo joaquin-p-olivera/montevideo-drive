@@ -65,6 +65,7 @@ const receivers = new Set([
   'Solano glazing',
   'Rivera rail',
   'Rivera glass',
+  'Rivera towerGlass',
   'residential-pane',
   'shop-glass',
   'GT paint',
