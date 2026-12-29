@@ -1,0 +1,101 @@
+{
+  "before": "56f63b817ff3cdb668aa2e8d7563f145fd36bc58",
+  "after": "a8eaedff23b74d6876dd1c9159f8ddfba74851c0",
+  "size": [
+    1920,
+    1080
+  ],
+  "renderer": "WebGPU on SwiftShader",
+  "hour": 16,
+  "weather": "clear",
+  "views": {
+    "corner": {
+      "pose": [
+        -99,
+        190,
+        17.8,
+        -100,
+        229,
+        30
+      ],
+      "before": {
+        "layers": 16,
+        "triangles": 19914,
+        "texturePixels": 7382016,
+        "sectorsLoaded": 25
+      },
+      "after": {
+        "layers": 58,
+        "triangles": 92381,
+        "texturePixels": 7382016,
+        "sectorsLoaded": 25
+      }
+    },
+    "avenue": {
+      "pose": [
+        -39,
+        201,
+        38,
+        -64,
+        260,
+        39
+      ],
+      "before": {
+        "layers": 12,
+        "triangles": 12262,
+        "texturePixels": 7382016,
+        "sectorsLoaded": 25
+      },
+      "after": {
+        "layers": 58,
+        "triangles": 100281,
+        "texturePixels": 7382016,
+        "sectorsLoaded": 25
+      }
+    },
+    "east": {
+      "pose": [
+        -1,
+        241,
+        25,
+        -39,
+        267,
+        39
+      ],
+      "before": {
+        "layers": 6,
+        "triangles": 11232,
+        "texturePixels": 7382016,
+        "sectorsLoaded": 26
+      },
+      "after": {
+        "layers": 52,
+        "triangles": 98231,
+        "texturePixels": 7382016,
+        "sectorsLoaded": 26
+      }
+    },
+    "rear": {
+      "pose": [
+        -103,
+        322,
+        62,
+        -64,
+        267,
+        46
+      ],
+      "before": {
+        "layers": 6,
+        "triangles": 11232,
+        "texturePixels": 7382016,
+        "sectorsLoaded": 20
+      },
+      "after": {
+        "layers": 50,
+        "triangles": 89187,
+        "texturePixels": 7382016,
+        "sectorsLoaded": 20
+      }
+    }
+  }
+}
