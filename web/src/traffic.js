@@ -721,15 +721,14 @@ export class Traffic {
   update(dt, t, eye) {
     // Read a common snapshot so a leader updating first (or changing
     // edge) cannot change its follower's decision within the same frame.
-    const driven = this.buses?.find((b) => b.transmission && this.cars.includes(b));
-    const cars = driven ? this.cars.filter((c) => c !== driven) : this.cars;
-    if (driven) stepDoors(driven, dt);
-    const coach = driven && {
-      pos: driven.body,
-      heading: driven.heading,
-      vehicleShape: driven.body,
-      v: driven.v,
-    };
+    // A previously driven bus remains parked while the other is selected.
+    const coaches = [];
+    for (const bus of this.buses ?? []) {
+      if (!bus.transmission || !this.cars.includes(bus)) continue;
+      stepDoors(bus, dt);
+      coaches.push({ pos: bus.body, heading: bus.heading, vehicleShape: bus.body, v: bus.v });
+    }
+    const cars = coaches.length ? this.cars.filter((c) => !c.transmission) : this.cars;
     const leaders = this.resolveLeaders(cars, this.leaders);
     for (let i = 0; i < cars.length; i++) {
       this.positions[i] = cars[i].s;
@@ -774,8 +773,10 @@ export class Traffic {
         clearance = this.positions[leader] - car.s - half - otherHalf;
         target = Math.min(target, cruiseLimit(clearance, this.speeds[leader], car.v, dt));
       }
-      const busAhead = coach && playerAhead(car.body, coach);
-      if (busAhead) target = Math.min(target, cruiseLimit(busAhead.gap, busAhead.speed, car.v, dt));
+      for (const coach of coaches) {
+        const busAhead = playerAhead(car.body, coach);
+        if (busAhead) target = Math.min(target, cruiseLimit(busAhead.gap, busAhead.speed, car.v, dt));
+      }
       const ahead = player && playerAhead(car.body, player);
       if (ahead) target = Math.min(target, cruiseLimit(ahead.gap, ahead.speed, car.v, dt));
       const walker = player?.parked && this.walker;
@@ -789,17 +790,17 @@ export class Traffic {
       car.s += car.v * dt;
       let route;
       if (car.s >= e.length) {
-        if (player || coach)
+        if (player || coaches.length)
           route = { edge: e, forward: car.forward, boarding: car.boarding, served: car.served };
         this.nextEdge(car, eye, fits);
       }
       const next = lanePose(car, dt);
-      if (player || coach) {
+      if (player || coaches.length) {
         const respawn = Boolean(route && car.heading === null);
         const hit = player && trafficContact(car.body, next, player, respawn);
         if (
           hit ||
-          (coach && trafficContact(car.body, next, coach, respawn)) ||
+          coaches.some((coach) => trafficContact(car.body, next, coach, respawn)) ||
           (walker && trafficContact(car.body, next, walker, respawn))
         ) {
           if (hit && !respawn && !player.parked) {

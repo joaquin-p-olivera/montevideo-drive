@@ -1,10 +1,12 @@
-import { Mesh, VertexData, StandardMaterial } from '@babylonjs/core';
+import { Mesh, VertexData } from '@babylonjs/core';
 
 // Individual lens islands of the converted VW17-230. Neither amber lens
 // shares triangles with the service brake or the outer dipped reflector.
 export function lampGroup(name, x, y, z) {
   if (name === 'headlights') return Math.abs(z) < 0.9 ? 'main' : null;
   if (name !== 'body') return null;
+  // Original recessed strip between the speedometer and the binnacle lip.
+  if (x > 5.372 && x < 5.381 && y > 1.739 && y < 1.773 && z > -0.81 && z < -0.635) return 'instruments';
   const side = Math.abs(z);
   const front = x > 5.735 && y > 1.095 && y < 1.18 && side > 1.045 && side < 1.166;
   const rear = x < -5.825 && y > 1.385 && y < 1.551 && side > 1.033 && side < 1.192;
@@ -41,70 +43,80 @@ export function splitLamps(scene, parent, name, data, materials) {
     const mesh = new Mesh('027 ' + kind, scene);
     mesh.parent = parent;
     mesh.material = materials[kind];
+    if (kind === 'instruments') {
+      // Preserve the donor atlas on UV1. Map only the emissive symbols to UV2.
+      geometry.uvs2 = [];
+      for (let i = 0; i < geometry.positions.length; i += 3) {
+        const y = geometry.positions[i + 1],
+          z = geometry.positions[i + 2];
+        geometry.uvs2.push((z + 0.81) / 0.175, (y - 1.739) / 0.034);
+      }
+    }
     Object.assign(new VertexData(), geometry).applyToMesh(mesh);
   }
 }
 
-// Cabinet-mounted annunciator just above the instrument binnacle.
-export function telltales(scene, parent, texture) {
-  const panel = new Mesh('027 testigos', scene);
-  panel.parent = parent;
-  const mat = (panel.material = new StandardMaterial(panel.name, scene));
-  mat.disableLighting = true;
-  mat.backFaceCulling = false;
+export function telltales(mat, texture) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 96;
   const map = (mat.emissiveTexture = texture(canvas));
-  const data = new VertexData();
-  data.positions = [5.21, 1.927, -0.835, 5.21, 1.927, -0.605, 5.2, 1.885, -0.835, 5.2, 1.885, -0.605];
-  data.indices = [0, 1, 2, 1, 3, 2];
-  data.uvs = [0, 1, 1, 1, 0, 0, 1, 0];
-  data.normals = Array(4).fill([-1, 0, 0]).flat();
-  data.applyToMesh(panel);
+  map.coordinatesIndex = 1;
   let last;
   return (lights, power) => {
-    panel.setEnabled(!!lights?.cabin);
+    mat.emissiveColor.setAll(lights?.cabin ? 1.5 : 0);
     if (!lights?.cabin) return;
     const { flashing, mode } = lights;
     const key = flashing + mode + !!power;
     if (last === key) return;
     last = key;
     const ctx = map.getContext();
-    ctx.fillStyle = '#111719';
-    ctx.fillRect(0, 0, 512, 96);
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.translate(256 + side * 177, 48);
-      ctx.scale(side, 1);
-      ctx.fillStyle = flashing === 2 || flashing === -side ? '#5aff77' : '#243531';
-      ctx.beginPath();
-      ctx.moveTo(-47, -13);
-      for (const [x, y] of [
-        [0, -13],
-        [0, -33],
-        [46, 0],
-        [0, 33],
-        [0, 13],
-        [-47, 13],
-      ])
-        ctx.lineTo(x, y);
-      ctx.fill();
-      ctx.restore();
-    }
-    const high = mode === 'alta';
-    ctx.strokeStyle = power ? (high ? '#55baff' : '#6afb94') : '#283431';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(263, 46, 28, -Math.PI / 2, Math.PI / 2);
-    ctx.closePath();
-    ctx.stroke();
-    for (let y = 20; y <= 72; y += 13) {
-      ctx.beginPath();
-      ctx.moveTo(251, y);
-      ctx.lineTo(212, y + (high ? 0 : 13));
-      ctx.stroke();
-    }
+    ctx.clearRect(0, 0, 512, 96);
+    dashArrows(ctx, flashing, 152, 48, 1);
+    dashHeadlamp(ctx, mode, power, 48, 1);
     map.update(true);
   };
+}
+
+// Draw the arrows explicitly so colour emoji fonts cannot override their state.
+export function dashArrows(ctx, flashing, offset, yCenter, size) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(256 + side * offset, yCenter);
+    ctx.scale(side * size, size);
+    ctx.fillStyle = flashing === 2 || flashing === -side ? '#5aff77' : '#243531';
+    ctx.beginPath();
+    ctx.moveTo(-47, -13);
+    for (const [x, y] of [
+      [0, -13],
+      [0, -33],
+      [46, 0],
+      [0, 33],
+      [0, 13],
+      [-47, 13],
+    ])
+      ctx.lineTo(x, y);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Both clusters are 512 pixels wide. In automatic mode use the actual
+// headlamp output so the low-beam symbol only lights up with the lamps.
+export function dashHeadlamp(ctx, mode, power, yCenter, size) {
+  const high = mode === 'alta';
+  ctx.save();
+  ctx.translate(256, yCenter);
+  ctx.scale(size, size);
+  ctx.strokeStyle = power ? (high ? '#55baff' : '#6afb94') : '#283431';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(10, 0, 29, -Math.PI / 2, Math.PI / 2);
+  ctx.closePath();
+  for (const y of [-24, -8, 8, 24]) {
+    ctx.moveTo(-3, y);
+    ctx.lineTo(-41, y + (high ? 0 : 15));
+  }
+  ctx.stroke();
+  ctx.restore();
 }
