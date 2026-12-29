@@ -51,17 +51,17 @@ export function createDrive(city, ground, start, integral = false) {
     else car.vehicles = bodies;
   }
 
-  let camera, elapsed, distance, collided, braking;
+  let camera, elapsed, distance, rearDistance, collided, braking;
   function follow(dt) {
     camera = drivingCamera(
-      { pos: car.pos, z: car.z, heading: car.heading, v: car.v, steer: car.steer, ground },
+      { pos: car.pos, z: car.z, heading: car.heading - car.slide * 0.75, v: car.v, steer: car.steer, ground },
       dt,
       camera
     );
   }
   function reset() {
     lights.reset();
-    elapsed = distance = 0;
+    elapsed = distance = rearDistance = 0;
     collided = false;
     braking = false;
     suspension.reset();
@@ -79,7 +79,7 @@ export function createDrive(city, ground, start, integral = false) {
     input.keys = keys;
     braking =
       keys.has('Space') ||
-      (car.drive && keys.has('KeyX')) ||
+      ((car.drive || car.profile.breakaway > 0) && keys.has('KeyX')) ||
       (car.v > 0.2 && (keys.has('KeyS') || keys.has('ArrowDown'))) ||
       (car.v < -0.2 && (keys.has('KeyW') || keys.has('ArrowUp')));
     collided = false;
@@ -87,10 +87,12 @@ export function createDrive(city, ground, start, integral = false) {
     while (elapsed + 1e-9 >= tick) {
       const { x, y } = car.pos;
       const speed = car.v,
-        heading = car.heading;
+        heading = car.heading - car.slide;
       collided = car.update(tick, input) || collided;
-      suspension.update(tick, speed, car.v, car.heading - heading, car);
-      distance += Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
+      suspension.update(tick, speed, car.v, car.heading - car.slide - heading, car);
+      const travel = Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
+      distance += travel;
+      rearDistance += travel * Math.cos(car.slide) * Math.max(0, 1 - car.pressure * 1.12);
       follow(tick);
       elapsed -= tick;
     }
@@ -111,6 +113,10 @@ export function createDrive(city, ground, start, integral = false) {
       pitch: car.pitch,
       roll: car.roll,
       distance,
+      rearDistance,
+      slide: car.slide,
+      pressure: car.pressure,
+      wet: car.wet ?? 0,
       collided,
       braking,
       bodyPitch: suspension.pitch,

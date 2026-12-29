@@ -104,6 +104,7 @@ export async function buceo(canvas, settings) {
     pilot.update(0);
   };
   function step(dt, keys, observer) {
+    drive.car.wet = settings.storm ? 1 : settings.wet ? 0.65 : 0;
     if (!control.current()) (pilot.explore ?? drive).step(dt, keys);
     else control.step(dt, keys);
     pilot.update(dt, observer);

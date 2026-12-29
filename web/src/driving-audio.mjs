@@ -22,7 +22,7 @@ export function soundSettings(raw) {
 const shifts = [8, 15, 23];
 const ratios = [455, 266, 183, 133];
 const converterSlip = 390;
-export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0) {
+export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0, wet = 0) {
   const speed = Math.abs(v);
   let gear = previousGear;
   while (gear < shifts.length && speed > shifts[gear]) gear++;
@@ -38,7 +38,8 @@ export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0
     load,
     rolling,
     brake: braking ? rolling : 0,
-    skid: rolling * (handbrake ? 1 : clip((Math.abs(slip) - 0.8) / 3)),
+    skid: rolling * Math.max(Number(handbrake ?? 0), clip((Math.abs(slip) - 0.8) / 3)) * (1 - 0.55 * wet),
+    spray: rolling * wet,
   };
 }
 
@@ -260,7 +261,7 @@ export function synth(ctx) {
       ramp(squeal.hz, 840 + 260 * skid);
       ramp(squeal.level, 0.026 * skid);
       ramp(tyres, 0.22 * skid + 0.09 * (motor?.brake ?? 0));
-      ramp(road, 0.16 * (motor?.rolling ?? 0) + 0.12 * traffic);
+      ramp(road, 0.16 * (motor?.rolling ?? 0) + 0.12 * traffic + 0.18 * (motor?.spray ?? 0));
       ramp(city, 0.09 + 0.2 * traffic, 0.23);
     },
   };
@@ -399,9 +400,10 @@ export function drivingAudio(car, input, traffic) {
           car.v,
           throttle,
           input.down('Space'),
-          !!car.drive && input.down('KeyX'),
+          car.pressure > 0.05 ? car.pressure : 0,
           slip,
-          gear
+          gear,
+          car.wet
         );
         gear = motor.gear;
         last = { x, y };
