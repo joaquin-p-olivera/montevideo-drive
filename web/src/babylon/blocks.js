@@ -1,3 +1,5 @@
+import { wheelMist } from './wheel-mist.js';
+import { weatherCar } from './road-film.js';
 import { tyreTrails } from './tyre-trails.js';
 import { grassTint } from './grass.js';
 import { wheelPose } from '../wheel-contact.js';
@@ -148,6 +150,7 @@ export function rig(scene, pilot, texture) {
   chassis.rotationQuaternion = Quaternion.Identity();
   const wheels = [];
   const trails = tyreTrails(scene, pilot.ground, start.axles);
+  const mist = pilot.integral ? wheelMist(scene, chassis, start.axles, pilot.ground) : null;
   for (const axle of [-1, 1])
     for (const side of [-1, 1]) {
       const node = new TransformNode('Axle', scene);
@@ -177,8 +180,10 @@ export function rig(scene, pilot, texture) {
   function place(player, clock, level, observer = player) {
     const { x, y, z, roll, heading, pitch, steer, distance } = player;
     chassis.position.set(x + 116, z - 15, 188 - y);
+    weatherCar(scene, clock, player.wet);
     pilot.hero?.suspend?.(player);
     trails(player, clock);
+    mist?.(player, clock);
     // The dome follows continuously, independently of the 3 m tile updates.
     if (pilot.integral) {
       sky ??= scene.getMeshByName('sky');
@@ -188,9 +193,10 @@ export function rig(scene, pilot, texture) {
     for (const { node, side, axle } of wheels) {
       node.position.y = start.radius - axle * side * (player.wheelTwist ?? 0);
       node.rotation.y = (axle > 0 ? (player.wheelAngle ?? steer * 0.43) : 0) + (side < 0 ? Math.PI : 0);
-      const spin = axle < 0 ? (player.rearDistance ?? distance) : distance;
+      const spin = axle < 0 ? (player.rearDistance ?? distance) : (player.frontDistance ?? distance);
       node.rotation.z = (-side * spin) / start.radius;
     }
+    pilot.hero?.calipers?.();
     Vector3.Down().rotateByQuaternionToRef(chassis.rotationQuaternion, up);
     focus.set(observer.x + 116, observer.z - 15, 188 - observer.y);
     shadowFocus.copyFrom(focus);

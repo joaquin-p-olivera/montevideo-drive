@@ -82,3 +82,20 @@ test('Heading wraps across north and restore clears transient offsets', () => {
   assert.equal(restored.playerPose.heading, 1);
   assert.equal(restored.playerPose.bank, 0);
 });
+
+test('Sprint corners lean into the turn on either side and level out on exit', () => {
+  const corner = (dir, ...modifiers) => {
+    const step = sequence(60);
+    step(1, 'KeyW', ...modifiers);
+    const turn = step(1, dir, ...modifiers);
+    assert.ok(Math.abs(turn.at(-1).bank) < 0.001);
+    const sign = dir === 'KeyA' ? -1 : 1;
+    assert.ok(turn.every((pose) => pose.bank * sign >= 0));
+    return Math.max(...turn.map((pose) => Math.abs(pose.bank)));
+  };
+  for (const dir of ['KeyA', 'KeyD']) {
+    const walk = corner(dir);
+    const sprint = corner(dir, 'ShiftLeft');
+    assert.ok(sprint > walk * 1.5 && sprint < 0.24);
+  }
+});

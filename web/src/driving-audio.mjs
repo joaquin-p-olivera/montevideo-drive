@@ -17,12 +17,12 @@ export function soundSettings(raw) {
   return { volume: 0.45, muted: false };
 }
 
-// The controller supplies signed metres/second, not engine telemetry. Model a
+// Cars without physical transmission telemetry use a
 // four-speed automatic with hysteresis so hovering at a shift point stays quiet.
 const shifts = [8, 15, 23];
 const ratios = [455, 266, 183, 133];
 const converterSlip = 390;
-export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0, wet = 0) {
+export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0, wet = 0, box) {
   const speed = Math.abs(v);
   let gear = previousGear;
   while (gear < shifts.length && speed > shifts[gear]) gear++;
@@ -33,12 +33,15 @@ export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0
   const rolling = clip((speed - 0.3) / 11);
   return {
     speed,
-    gear,
-    rpm,
+    gear: box?.gear ?? gear,
+    rpm: box?.rpm ?? rpm,
+    torque: box?.torque,
     load,
     rolling,
     brake: braking ? rolling : 0,
-    skid: rolling * Math.max(Number(handbrake ?? 0), clip((Math.abs(slip) - 0.8) / 3)) * (1 - 0.55 * wet),
+    skid:
+      Math.max(box?.spin ?? 0, rolling * Math.max(Number(handbrake ?? 0), clip((Math.abs(slip) - 0.8) / 3))) *
+      (1 - 0.55 * wet),
     spray: rolling * wet,
   };
 }
@@ -51,6 +54,7 @@ export class EngineResponse {
       this.last = undefined;
       return { rpm: 810, load: 0 };
     }
+    if (motor.torque !== undefined) return { rpm: motor.rpm, load: motor.torque };
     const { speed, gear, load } = motor;
     if (!this.last) {
       this.steady = 0;
@@ -403,7 +407,8 @@ export function drivingAudio(car, input, traffic) {
           car.pressure > 0.05 ? car.pressure : 0,
           slip,
           gear,
-          car.wet
+          car.wet,
+          car.automatic
         );
         gear = motor.gear;
         last = { x, y };
