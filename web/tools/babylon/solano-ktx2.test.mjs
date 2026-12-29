@@ -4,30 +4,18 @@ import test from 'node:test';
 import { solanoLoader } from '../../src/babylon/kit-textures.js';
 import { withBasis } from './solano-ktx2.mjs';
 
-const flag = 'rivera=showcase&ktx2=1';
 const png = './models/buceo/solano/';
 const mixed = './babylon/solano-ktx2/';
-const params = (query) => new globalThis.URLSearchParams(query);
 
-test('Only explicit Showcase requests configure the worker', async () => {
-  for (const query of [
-    '',
-    'ktx2=1',
-    'rivera=showcase',
-    'rivera=showcase&ktx2=0',
-    'rivera=980&ktx2=1',
-    flag,
-  ]) {
-    let count = 0;
-    const load = solanoLoader(
-      params(query),
-      async (url) => url,
-      () => count++
-    );
-    for (const name of ['coffee-0.glb', 'bins/clean-1.glb'])
-      assert.equal(await load(name), (query === flag ? mixed : png) + name);
-    assert.equal(count, Number(query === flag));
-  }
+test('Solano uses Basis by default and initializes its decoder once', async () => {
+  let count = 0;
+  const load = solanoLoader(
+    async (url) => url,
+    () => count++
+  );
+  assert.equal(count, 0);
+  for (const name of ['coffee-0.glb', 'bins/clean-1.glb']) assert.equal(await load(name), mixed + name);
+  assert.equal(count, 1);
 });
 
 test('Setup, decode and timeout failures disable the alternative and release late arrivals', async () => {
@@ -36,7 +24,6 @@ test('Setup, decode and timeout failures disable the alternative and release lat
       finish,
       disposed = false;
     const load = solanoLoader(
-      params(flag),
       async (url) => {
         if (url.startsWith(png)) return url;
         if (mode === 'decode') throw Error('decode');

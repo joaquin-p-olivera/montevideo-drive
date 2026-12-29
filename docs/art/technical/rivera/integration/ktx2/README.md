@@ -1,6 +1,10 @@
-# F0-108 · KTX2 en Rivera Showcase
+# F0-108 · KTX2 en Play y Rivera Showcase
 
-En `play.html?rivera=showcase&storefront=coffee&block=1`, agregar `&ktx2=1` para activar la variante. Sin ese parámetro, Showcase conserva el control PNG de PE. Play normal ignora el parámetro. La prueba no cambia el frente 980, sus materiales, los LOD ni las ubicaciones.
+Abrir `play.html` y pulsar Jugar. Play carga directamente los recursos de Solano con KTX2 y el café El Ceibo. El formato se selecciona automáticamente. El respaldo PNG se mantiene para errores y equipos sin WebAssembly.
+
+En el [registro de Play](play/network.json) se comprueba el arranque sin parámetros. Se cargan 33 GLB, 11 mapas KTX2 y 7 PNG. El conjunto de Solano suma 8.810.592 bytes únicos con el decodificador. Play conserva sus árboles porque la sustitución de los dos fresnos utiliza el inventario de Showcase. La iluminación y los perfiles de calidad de Play siguen siendo los habituales. Esta incorporación aumenta el peso del arranque de Play respecto de la versión procedural anterior.
+
+## Comparación de Showcase
 
 | Cámara | Control | KTX2 y PNG |
 | --- | --- | --- |
@@ -30,7 +34,7 @@ El build genera `public/babylon/solano-ktx2/` a partir de los [54 GLB publicados
 
 Babylon 9.40.0 registra la extensión al activar la prueba. Un worker local utiliza los archivos de @babylonjs/ktx2decoder. Se conservan las asignaciones glTF de color sRGB y datos lineales de superficie y normales. Sin WebAssembly se utiliza el control. Ante error o espera superior a 30 s por modelo se reintenta ese GLB en PNG y se desactiva la opción para las cargas siguientes. Los contenedores tardíos se liberan. En una prueba aislada con Chromium y Babylon WebGL2 se forzó un 404 en `bins/paint.ktx2` y se verificó la recuperación de `bins/clean-0.glb` y la carga posterior de `apartments/front-brick-1.glb` en PNG.
 
-PE revisará color y compatibilidad en las cámaras de #515. Queda pendiente con GE la validación en M2 a 1080p de arranque frío y caliente, p95, memoria y recuperación. Mantener la opción desactivada por defecto hasta esa revisión.
+PE revisará color y compatibilidad en las cámaras de #515. Queda pendiente con GE la validación en M2 a 1080p de arranque frío y caliente, p95, memoria y recuperación. La comparación PNG corresponde a la compilación anterior de Showcase.
 
 ## Reproducción desde la raíz
 
@@ -39,7 +43,9 @@ Con Node, el entorno de TA, Playwright para Python y Chromium instalado (variabl
 ```sh
 (cd web && npm ci && npm run build && node --test tools/babylon/solano-ktx2.test.mjs)
 python -m unittest art.technical.rivera.integration.test_integration
-for mode in png mixed; do
+for mode in play mixed; do
   python -m art.technical.rivera.integration.showcase "/tmp/rivera/$mode" "$mode"
 done
 ```
+
+Para reproducir el control PNG, ejecutar el modo `png` con el build de 53c528c en web/public. El modo de captura verifica el formato esperado sin cambiarlo.

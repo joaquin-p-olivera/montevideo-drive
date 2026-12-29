@@ -2,7 +2,7 @@
 
 [Seguimiento #468](https://github.com/joaquin-p-olivera/montevideo-drive/issues/468) · main 4778483 · [Showcase 99c10bf](https://github.com/joaquin-p-olivera/montevideo-drive/tree/99c10bf26e724a784fbf1bbd86165396bcf2e7b7)
 
-Ver [F0-108](../integration/ktx2/README.md) para activar el paquete opcional en el juego y comparar capturas.
+Ver [F0-108](../integration/ktx2/README.md) para ver la carga automática en el juego y comparar capturas.
 
 ## Publicar por modelo
 

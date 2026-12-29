@@ -1,4 +1,4 @@
-// Optional parallel package. Leave the PNG control and the production Play path intact.
+// Build the default Solano package alongside its unmodified PNG fallback.
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';

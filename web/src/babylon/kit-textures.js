@@ -22,11 +22,8 @@ function configure() {
   };
 }
 
-export function solanoLoader(params, load, setup, timeout = 30000) {
-  let enabled =
-    params.get('rivera') === 'showcase' &&
-    params.get('ktx2') === '1' &&
-    typeof globalThis.WebAssembly === 'object';
+export function solanoLoader(load, setup, timeout = 30000) {
+  let enabled = typeof globalThis.WebAssembly === 'object';
   let configured = false;
   return async (file, scene) => {
     const original = () => load(png + file, scene, { pluginExtension: '.glb' });
@@ -62,11 +59,7 @@ export function solanoLoader(params, load, setup, timeout = 30000) {
   };
 }
 
-export const loadSolano = solanoLoader(
-  new globalThis.URLSearchParams(globalThis.location?.search),
-  LoadAssetContainerAsync,
-  configure
-);
+export const loadSolano = solanoLoader(LoadAssetContainerAsync, configure);
 
 // glTF creates texture wrappers per import, even when Babylon reuses the
 // underlying image. After material sharing, release only wrappers owned by

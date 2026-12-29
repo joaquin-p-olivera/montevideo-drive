@@ -24,7 +24,9 @@ CAMERAS = {
 }
 
 
-def capture(out, mixed):
+def capture(out, mode):
+    play = mode == "play"
+    mixed = mode != "png"
     out.mkdir(exist_ok=True, parents=True)
     with serve(WEB / "public") as host, sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -58,30 +60,33 @@ def capture(out, mixed):
                 LOG.warning(m.text[:350]) if m.type in ("error", "warning") else None
             ),
         )
-        page.goto(
-            host
-            + "play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront=coffee&block=1"
-            + ("&ktx2=1" if mixed else ""),
-            wait_until="commit",
-        )
-        page.wait_for_function("window.ready || window.failed")
+        url = host + "play.html"
+        if not play:
+            url += "?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront=coffee&block=1"
+        page.goto(url, wait_until="commit")
+        if not play:
+            page.wait_for_function("window.ready || window.failed")
+        page.locator("#start").click()
         if errors or page.evaluate("!!window.failed"):
             raise RuntimeError(errors)
-        page.locator("#start").click()
-        page.add_style_tag(content="body>*:not(#world){display:none!important}")
-        page.set_viewport_size({"width": 1600, "height": 900})
-        page.evaluate("window.dispatchEvent(new Event('resize'))")
+        if play:
+            assert page.url == url, page.url
+            page.screenshot(path=out / "play.jpg", quality=95)
         views = {}
-        for name, pose in CAMERAS.items():
-            state = page.evaluate("a=>study.view(a)", pose)
-            assert (
-                state["webgpu"]
-                and not state["network"]["errors"]
-                and not state["network"]["pending"]
-            )
-            assert (state["width"], state["height"]) == (1600, 900)
-            page.screenshot(path=out / f"{name}.jpg", quality=95)
-            views[name] = {"pose": pose, "fitted": state["fitted"]}
+        if not play:
+            page.add_style_tag(content="body>*:not(#world){display:none!important}")
+            page.set_viewport_size({"width": 1600, "height": 900})
+            page.evaluate("window.dispatchEvent(new Event('resize'))")
+            for name, pose in CAMERAS.items():
+                state = page.evaluate("a=>study.view(a)", pose)
+                assert (
+                    state["webgpu"]
+                    and not state["network"]["errors"]
+                    and not state["network"]["pending"]
+                )
+                assert (state["width"], state["height"]) == (1600, 900)
+                page.screenshot(path=out / f"{name}.jpg", quality=95)
+                views[name] = {"pose": pose, "fitted": state["fitted"]}
         files = {}
         counts = Counter()
         for r in responses:
@@ -95,7 +100,9 @@ def capture(out, mixed):
                 f.endswith(".wasm") for f in files
             )
         assert not errors and files, errors
-        assert sum(f.endswith(".ktx2") for f in files) == (12 if mixed else 0)
+        assert sum(f.endswith(".ktx2") for f in files) == (
+            11 if play else 12 if mixed else 0
+        )
         assert all(f[:-5] + ".png" not in files for f in files if f.endswith(".ktx2"))
         report = {
             "chromium": browser.version,
@@ -112,4 +119,4 @@ def capture(out, mixed):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    capture(Path(sys.argv[1]), sys.argv[2] == "mixed")
+    capture(Path(sys.argv[1]), sys.argv[2])

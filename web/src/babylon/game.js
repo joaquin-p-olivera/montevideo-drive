@@ -43,11 +43,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
   settings.architecture = settings.showcase && params.get('architecture') !== '0';
-  const tenant = params.get('storefront');
-  if (settings.architecture && loadCivilian && tenant !== 'off')
-    settings.storefront = tenant === 'books' ? 'books' : 'coffee';
-  settings.integratedBlock = settings.architecture && !!loadCivilian && params.get('block') !== '0';
-  const room = params.get('interior');
+  // Use the authored Solano assets in Play without enabling Showcase lighting.
+  const solanoKits = settings.stablePlay || (settings.architecture && !!loadCivilian);
+  const tenant = settings.stablePlay ? 'coffee' : params.get('storefront');
+  if (solanoKits && tenant !== 'off') settings.storefront = tenant === 'books' ? 'books' : 'coffee';
+  settings.integratedBlock = solanoKits && (settings.stablePlay || params.get('block') !== '0');
+  const room = settings.stablePlay ? 'cafe' : params.get('interior');
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = temporalPlay(params, settings);
