@@ -97,12 +97,17 @@ def play(browser, root, out):
     # A single startup frame misses effects reused across different sector
     # materials. Visit the coast, switch to shelters, then return inland.
     props = json.loads((TOOLS.parent / 'public/assets/props.json').read_text())
+    # Play consolidates the two Solano López / Rambla records into one sidewalk site.
+    rambla = {(63.22, -19.67), (61.37, -17.11)}
+    sites = {(x, y) for x, y, *_ in props['containers']}
+    expected_containers = len(props['containers']) - int(rambla <= sites)
     for key in ('rambla', 'stop', 'metal', 'verdi'):
         state = page.evaluate('pose => study.view(pose)', STREETSCAPE[key][1])
         network, layers = state['network'], state['facades']
         assert state['webgpu'] and network['loaded'] and not network['errors'] and not network['pending'], state
         assert layers['cornerElements'] == 228 and layers['mappedPanels'] > 0, layers
-        for field, source in [('busStops', 'stops'), ('containers', 'containers'), ('medians', 'medians')]:
+        assert layers['containers'] == expected_containers, (layers['containers'], expected_containers)
+        for field, source in [('busStops', 'stops'), ('medians', 'medians')]:
             assert layers[field] == len(props[source]), layers
         page.screenshot(path=out / (key+'.jpg'), quality=92)
         assert not errors, errors
