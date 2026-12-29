@@ -103,7 +103,8 @@ def reconstruct(seed, work, build, roofer, diagnostics):
     scratchpad = work/"reconstruction"
     scratchpad.mkdir(exist_ok=True)
     try:
-        expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer, workers=2), build)
+        expansion.build(SimpleNamespace(out=scratchpad, world=seed.world, roofer=roofer, workers=2,
+                                        recover_sources=True), build)
     finally:
         for name in ("result.json", "cross-batch-audit.json"):
             path = scratchpad/"state"/name

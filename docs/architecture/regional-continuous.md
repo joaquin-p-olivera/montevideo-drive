@@ -37,6 +37,28 @@ Two retries are shared across each milestone. Partial progress preserves the cou
 
 To pause, cancel the active run and any already queued continuation. Do not use **Re-run jobs** for a chain. To recover, inspect the failing job and any later dispatch first. After resolving the cause, use a fresh dispatch on main with the last valid inputs and `chain_retry=0`. For a partial checkpoint choose `campaign`, `resume`, its run ID and certificate and the original milestone target. If artifacts expired, use the start command with the last verified draft's source key, certificate and **restored** count. This may repeat unarchived batches. A dispatch request with an ambiguous network response is never automatically repeated. Check Actions before resubmitting the recorded inputs.
 
+## Recovering municipal LiDAR downloads
+
+The [first 800-sector attempt](https://github.com/joaquin-p-olivera/montevideo-drive/actions/runs/52486749462)
+and both retries stopped before geometry generation. All six LAZ requests
+failed each time. Inspect `sourceErrors` in the `territorial-campaign-plan`
+artifact under `diagnostics/batch-NNN/result.json` to distinguish a transport
+outage from a failed package or seam audit.
+
+Each territorial build deduplicates sheets and transfers at most two at once.
+A transient disconnect, socket timeout, short HTTP body, temporary DNS error
+or retryable HTTP status schedules only the affected sheets after 30, 120,
+600 and 1,800 seconds. Socket idle timeout is 60 seconds. The backoff budget
+is per staging operation. All attempts share the same cache lock. Completed
+files and their checksums stay available in the current reconstruction
+workspace. A new runner starts with the certified checkpoint and may need to
+download the raw sheets again.
+
+Invalid LAS headers, missing URLs and local storage errors do not trigger
+transport retries. Remaining source errors stop the batch before geometric
+repair. The last certificate remains authoritative. The two outer workflow
+retries and all milestone quality and restore checks remain unchanged.
+
 ## Validation scope
 
 The local controller tests simulate successful and failed runs. The 500-sector report and municipal survey support a first plan of 50 urban additions in batches of 12, 12, 12, 12 and 2. A fresh production survey may change the selection. Planning does not certify those additions or establish runner capacity at 1,000.
