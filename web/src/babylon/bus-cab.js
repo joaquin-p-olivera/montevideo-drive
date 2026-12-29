@@ -106,8 +106,8 @@ export function electricDash(scene, parent, texture) {
     ctx.fillStyle = '#071525';
     ctx.fillRect(0, 0, 512, 192);
     ctx.textAlign = 'center';
-    dashArrows(ctx, flashing, 122, 31, 0.63);
-    dashHeadlamp(ctx, mode, light, 29, 0.74);
+    dashArrows(ctx, flashing, 122, 31, 0.5);
+    dashHeadlamp(ctx, mode, light, 29, 0.59);
     ctx.fillStyle = '#ecf9ff';
     ctx.font = 'bold 84px monospace';
     ctx.fillText(v, 256, 124);
