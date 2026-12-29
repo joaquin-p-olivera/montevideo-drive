@@ -1,39 +1,18 @@
+import { createFootPhysics } from '../../src/foot-physics.mjs';
+import { streetSurvey } from './street-survey.mjs';
+import { streetIndex, supportObstacles } from '../../src/rivera-lab/supports.js';
 import { furnitureObstacles } from '../../src/rivera-lab/street-obstacles.js';
-import { gradeVerge, solanoDetails } from '../../src/solano.js';
-import { flattenSetbacks } from '../../src/ground-repair.js';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { Scene, NullEngine } from '@babylonjs/core';
 import { createDrive } from '../../src/babylon/drive.js';
 import test from 'node:test';
 import { createExplore } from '../../src/babylon/explore.js';
-import { decodeCity, Ground } from '../../src/data.js';
-import { roadSampler } from '../../src/wheel-contact.js';
 import { RAPIER } from '../../src/rapier-pilot.mjs';
 import { stopObstacles } from '../../src/rivera-lab/stop-obstacles.js';
 import { stopModel } from '../../src/rivera-lab/stop-sites.js';
-const file = (n) => readFileSync(new URL('../../public/assets/' + n, import.meta.url), 'utf8');
-const city = decodeCity(JSON.parse(file('city.json')), file('city.b64.txt'));
-const ground = new Ground(city);
-ground.roadAt = roadSampler(city.arrays);
-const props = JSON.parse(file('props.json'));
-const sites = [],
-  shop = { tenant: 'coffee', room: 'cafe' };
-// Only the procedural sign textures need a canvas in the offline probe.
-globalThis.Path2D = class {};
-globalThis.document = {
-  createElementNS: () => ({ addEventListener() {} }),
-  createElement: () => ({
-    getContext: () =>
-      new Proxy(
-        {},
-        { get: (_, key) => (key === 'measureText' ? (text) => ({ width: text.length * 48 }) : () => {}) }
-      ),
-  }),
-};
-const details = solanoDetails(city, ground, undefined, undefined, false, false, false, shop, sites, true);
-flattenSetbacks(city, ground);
-gradeVerge(details, ground);
+const { city, ground, props, stands, palms, signals } = await streetSurvey();
+city.streetIndex = streetIndex(props, stands, palms, signals.items);
+const supports = supportObstacles(props, stands, palms, signals.items);
 delete globalThis.document;
 delete globalThis.Path2D;
 const shapes = stopObstacles(props.stops);
@@ -52,11 +31,11 @@ for (const rapier of [null, RAPIER])
       drive.car.rapier = rapier;
       const live = [{ x: 230, y: 200, half: 1, width: 1, heading: 0 }];
       drive.setVehicles(live);
-      const explore = createExplore({ scene, drive, ground, city, props, canvas: new EventTarget() });
+      const explore = createExplore({ scene, drive, ground, city, canvas: new EventTarget() });
       try {
         assert.ok(explore.toggle('KeyF'), explore.state().message);
         const phys = explore.walker().physics;
-        for (const b of [...shapes, ...street]) assert.equal(phys.canStand(b.x, b.y), false);
+        for (const b of [...shapes, ...street, ...supports]) assert.equal(phys.canStand(b.x, b.y), false);
         assert.equal(live.length, 1);
         for (const stop of props.stops) {
           const [x, y, , a] = stop,
@@ -64,7 +43,8 @@ for (const rapier of [null, RAPIER])
             s = Math.sin(a),
             at = (u, v) => [x + u * c + v * s, y + u * s - v * c];
           const kind = stopModel(stop);
-          assert.ok(phys.canStand(...at(0.5, kind === 'pole' ? 1 : 0)));
+          // A tree can legitimately occupy one side of a pole. Test a clear waiting spot.
+          assert.ok((kind === 'pole' ? [-1, 1] : [0]).some((v) => phys.canStand(...at(0.5, v))));
           if (kind === 'asturias')
             assert.ok(phys.canStand(...at(0.32, 1.6)) && phys.canStand(...at(0.32, -1.6)));
           const [px, py] = at(1.4, 0),
@@ -74,7 +54,7 @@ for (const rapier of [null, RAPIER])
           const u = (pos.x - x) * c + (pos.y - y) * s;
           assert.ok(u > 0 && u < 0.5, kind + ' ' + u);
         }
-        for (const b of [shapes[0], street[0]]) {
+        for (const b of [shapes[0], street[0], supports[0]]) {
           explore.reset();
           explore.restore({ mode: 'walk', walker: { x: b.x, y: b.y, heading: 0 } });
           assert.equal(explore.state().mode, 'walk');
@@ -87,3 +67,28 @@ for (const rapier of [null, RAPIER])
       }
     }
   );
+
+test('street query covers travel across cell boundaries and uses live traffic', () => {
+  const queries = [];
+  const traffic = [];
+  const physics = createFootPhysics({
+    ground: { heightAt: () => 0 },
+    obstacles: () => traffic,
+    streetIndex(out, x, y, reach) {
+      queries.push([out.length, x, y, reach]);
+      if (8.35 - x < reach + 0.05) out.push({ x: 8.35, y, half: 0.05, width: 0.05, heading: 0 });
+    },
+  });
+  const pos = { x: 7.6, y: 0, z: 0 };
+  physics.step(pos, 8, 0, false, 0.1);
+  assert.ok(pos.x > 7.6 && pos.x <= 8);
+  assert.equal(queries.length, 1);
+  assert.ok(queries[0][3] >= 1.13);
+  assert.ok(physics.canStand(1, 0));
+  traffic.push({ x: 1, y: 0, half: 1, width: 1, heading: 0 });
+  assert.equal(physics.canStand(1, 0), false);
+  assert.deepEqual(
+    queries.map((q) => q[0]),
+    [0, 0, 1]
+  );
+});

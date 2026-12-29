@@ -1,4 +1,3 @@
-import { streetObstacles } from '../rivera-lab/street-obstacles.js';
 import { vehicleAccess } from './vehicle-access.js';
 import { skinMesh, eyelids } from './people.js';
 // GE owns the articulated pose, camera sweeps, door checks and collision
@@ -169,9 +168,9 @@ function cameraInput(canvas, active) {
   return input;
 }
 
-export function createExplore({ scene, drive, ground, city, props, canvas, shadow, skin, player, hero }) {
+export function createExplore({ scene, drive, ground, city, canvas, shadow, skin, player, hero }) {
   const car = drive.car;
-  const foot = new OnFoot(car, city.arrays, scene, props ? streetObstacles(props) : []);
+  const foot = new OnFoot(car, city.arrays, scene, city.streetIndex);
   foot.avatar = player ? playerAvatar(player, shadow) : createAvatar({ backpack: false });
   foot.avatar.mesh.visible = false;
   const render = player ? foot.avatar.sync : syncAvatar(scene, foot.avatar.mesh, shadow, skin);
