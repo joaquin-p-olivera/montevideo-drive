@@ -32,7 +32,7 @@ export async function streetSurvey(corrected = true) {
         ),
     }),
   };
-  const details = solanoDetails(city, ground, undefined, undefined, false, false, false, shop, sites, true);
+  const details = solanoDetails(city, ground, undefined, undefined, true, true, true, shop, sites, true);
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   ground.sidewalkAt = roadSampler({ road_pos: city.arrays.sidewalk_pos, road_idx: city.arrays.sidewalk_idx });
