@@ -9,6 +9,7 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   const engine = new NullEngine();
   t.after(() => engine.dispose());
   const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
   const read = (path) => readFileSync(new URL('../../../art/characters/' + path, import.meta.url));
   const files = new Map([
     ['./babylon/diversity/cast.json', 'diversity/cast.json'],
@@ -22,6 +23,10 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   assert.equal(fetch.mock.callCount(), 2);
   assert.equal(actor.entry.key, 'f08');
   const avatar = playerAvatar(actor);
+  const hair = actor.assets.meshes.find((m) => m.material?.name === 'hair');
+  const scalp = Array.from(hair.getVerticesData('position'));
+  const bag = actor.accessories[0];
+  const rest = bag.position.clone();
   assert.equal(actor.rig.bones.length, 80);
   assert.equal(actor.motionKey, 'resident');
   assert.ok(actor.accessories.length);
@@ -54,6 +59,15 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   step(1.65);
   assert.notDeepEqual(joint('L Thigh'), leg);
   step(5.4);
+  const moving = hair.getVerticesData('position');
+  let tips = 0;
+  for (let i = 0; i < scalp.length; i += 3) {
+    const delta = Math.hypot(scalp[i] - moving[i], scalp[i + 2] - moving[i + 2]);
+    if (scalp[i + 1] >= 1.55) assert.equal(delta, 0);
+    tips = Math.max(tips, delta);
+  }
+  assert.ok(tips > 0.003 && tips < 0.04);
+  assert.ok(!bag.position.equals(rest));
   assert.ok(Math.abs(actor.mesh.position.x - 3.525) < 1e-8);
   walker.grounded = false;
   walker.pos.z += 0.6;
@@ -71,6 +85,8 @@ test('Play keeps one independent 80-bone F08 through exit, motion, camera occlus
   assert.deepEqual(actor.mesh.position.asArray(), [136, 0, 183]);
   assert.equal(actor.mesh.rotation.y, 1.1);
   assert.ok(joint('L Thigh').every(Number.isFinite));
+  assert.deepEqual(Array.from(hair.getVerticesData('position')), scalp);
+  assert.ok(bag.position.equals(rest));
   assert.equal(scene.skeletons.length, 2);
   assert.equal(sibling.mesh.isEnabled(), false);
 });

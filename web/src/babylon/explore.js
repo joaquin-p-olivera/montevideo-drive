@@ -3,6 +3,7 @@ import { skinMesh, eyelids } from './people.js';
 // solver. Babylon receives the same geometry once, then joint transforms.
 import { Mesh, TransformNode, VertexData, Quaternion, PBRMaterial } from '@babylonjs/core';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { playerMotion, secondaryMotion } from './player-motion.js';
 import { OnFoot } from '../on-foot.mjs';
 import { Drone, Input } from '../controllers.mjs';
 import { createAvatar } from '../foot-avatar.mjs';
@@ -103,7 +104,8 @@ export function syncAvatar(scene, source, shadow, skin) {
 // separate odometer so collisions, save restores and car trips never add steps.
 export function playerAvatar(actor, shadow) {
   const root = actor.mesh;
-  const motion = { travel: 0, phase: 0, walkSpeed: 0, run: 0, flight: 0 };
+  const advance = playerMotion();
+  const secondary = secondaryMotion(actor);
   let time = 0;
   actor.detail(0, 0);
   shadow?.addShadowCaster(root, true);
@@ -111,20 +113,16 @@ export function playerAvatar(actor, shadow) {
   const sync = () => root.setEnabled(mesh.visible);
   sync();
   function update(walker, dt) {
-    const { pos, speed, heading, grounded } = walker;
+    const { pos, speed, grounded } = walker;
     const x = pos.x + 116,
       z = 188 - pos.y;
-    if (!dt) motion.travel = 0;
-    else if (grounded) motion.travel += Math.hypot(x - root.position.x, z - root.position.z);
-    motion.walkSpeed = speed;
-    motion.run = Math.max(0, Math.min(1, (speed - 1.65) / 1.6));
-    const clearance = grounded ? 0 : pos.z - (walker.floorZ ?? walker.physics.floorAt(pos.x, pos.y));
-    motion.flight = Math.max(0, Math.min(0.8, clearance * 2));
+    const motion = advance(walker, dt, Math.hypot(x - root.position.x, z - root.position.z));
     root.position.set(x, pos.z - 15, z);
-    root.rotation.y = heading;
+    root.rotation.y = motion.playerPose.heading;
     time += dt;
     const floor = (u, v) => walker.physics.floorAt(u - 116, 188 - v) - 15;
-    actor.move(time, speed < 0.05, !dt, motion, null, grounded ? floor : undefined);
+    actor.move(time, speed < 0.05, !dt, motion, null, grounded ? floor : undefined, motion.playerPose.look);
+    secondary(dt, motion);
   }
   return { mesh, update, sync };
 }
