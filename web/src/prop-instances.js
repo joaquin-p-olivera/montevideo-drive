@@ -706,8 +706,11 @@ function buildBoxes(items, geo, mat) {
   const mesh = new Geo.Batch(geo, mat, items.length);
   const m = new Geo.Pose(),
     q = new Geo.Rotation();
-  items.forEach(([x, y, z, heading], i) => {
-    q.setFromAxisAngle(UP, heading);
+  items.forEach(([x, y, z, heading, slopeX = 0, slopeY = 0], i) => {
+    if (slopeX || slopeY) {
+      // Survey north maps to negative model Z. Apply local tilt before yaw.
+      q.setFromEuler({ x: Math.atan(slopeY), y: heading, z: Math.atan(slopeX), order: 'YZX' });
+    } else q.setFromAxisAngle(UP, heading);
     m.compose(toModel(x, y, z), q, new Geo.Point(1, 1, 1));
     mesh.setMatrixAt(i, m);
   });

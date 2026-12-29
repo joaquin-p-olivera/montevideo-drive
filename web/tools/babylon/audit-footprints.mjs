@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
+import { containerSites } from '../../src/rivera-lab/container-sites.js';
 import { decodeCity, Ground } from '../../src/data.js';
 import { createFootPhysics } from '../../src/foot-physics.mjs';
 import { RAPIER } from '../../src/rapier-pilot.mjs';
@@ -21,6 +22,7 @@ import { stopModel } from '../../src/rivera-lab/stop-sites.js';
 const file = (name) => readFile(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
 const city = decodeCity(JSON.parse(await file('city.json')), await file('city.b64.txt'));
 const props = JSON.parse(await file('props.json'));
+props.containers = containerSites(props.containers);
 const ground = new Ground(city);
 ground.roadAt = roadSampler(city.arrays);
 const sites = [],
@@ -261,7 +263,10 @@ function furnitureRunsFor(physics, enabled) {
     }
     if (group.starts === initialStarts)
       group.untested.push({ index: b.index, x: b.x, y: b.y, roofAt: ground.roofAt(b.x, b.y) });
-    if (enabled) assert.equal(group.standable, 0);
+    if (enabled) {
+      assert.equal(group.standable, 0);
+      assert.deepEqual(group.untested, []);
+    }
   }
   return groups;
 }

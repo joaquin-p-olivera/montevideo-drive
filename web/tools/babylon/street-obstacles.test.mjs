@@ -4,6 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { RAPIER } from '../../src/rapier-pilot.mjs';
 import { createFootPhysics } from '../../src/foot-physics.mjs';
 import { findExit, canEnter } from '../../src/foot-interaction.mjs';
+import { containerSites } from '../../src/rivera-lab/container-sites.js';
+import { buildContainers } from '../../src/prop-instances.js';
+import { decodeCity, Ground } from '../../src/data.js';
+import { roadSampler } from '../../src/wheel-contact.js';
 import { containerGeometry } from '../../src/street-container.js';
 import { furnitureObstacles, streetObstacles } from '../../src/rivera-lab/street-obstacles.js';
 import { stopObstacles } from '../../src/rivera-lab/stop-obstacles.js';
@@ -17,11 +21,11 @@ await RAPIER.init();
 test('one footprint per surveyed item including the animated lid site and each shelter bench', () => {
   const all = streetObstacles(props);
   assert.deepEqual(all, [...stopObstacles(props.stops), ...pieces]);
-  assert.equal(all.length, 184);
+  assert.equal(all.length, 183);
   assert.equal(all.filter((b) => Math.hypot(b.x + 115.11, b.y - 198.73) < 0.1).length, 1);
   assert.equal(all.filter((b) => b.part === 'bench').length, 7);
   for (const [name, items] of [
-    ['container', props.containers],
+    ['container', containerSites(props.containers)],
     ['bench', props.furniture.benches],
     ['basket', props.furniture.bins],
   ]) {
@@ -119,3 +123,55 @@ for (const engine of [null, RAPIER]) {
     }
   });
 }
+
+test('one Rambla site and one relocated facade site on clear sidewalk at both LODs', async () => {
+  const raw = props.containers;
+  const rows = containerSites(raw);
+  assert.equal(rows.length, 62);
+  assert.deepEqual(containerSites(rows), rows);
+  assert.deepEqual(containerSites(raw.slice().reverse()).sort(), rows.slice().sort());
+  assert.deepEqual(furnitureObstacles({ ...props, containers: rows }), pieces);
+  for (const [east, north] of [
+    [63.22, -19.67],
+    [61.37, -17.11],
+    [143.52, 163.42],
+  ]) {
+    assert.ok(!pieces.some((b) => b.model === 'container' && Math.hypot(b.x - east, b.y - north) < 0.1));
+  }
+  const file = (name) => readFile(new URL('../../public/assets/' + name, import.meta.url), 'utf8');
+  const city = decodeCity(JSON.parse(await file('city.json')), await file('city.b64.txt'));
+  const ground = new Ground(city);
+  const road = roadSampler(city.arrays);
+  const walk = roadSampler({ road_pos: city.arrays.sidewalk_pos, road_idx: city.arrays.sidewalk_idx });
+  const meshes = buildContainers(rows);
+  for (const [east, north, back] of [
+    [69.54, -13.03, -1],
+    [146.68, 168.27, 1],
+  ]) {
+    const hits = pieces.filter((b) => b.model === 'container' && Math.hypot(b.x - east, b.y - north) < 11);
+    assert.equal(hits.length, 1);
+    const b = hits[0],
+      c = Math.cos(b.heading),
+      s = Math.sin(b.heading);
+    // Sample the footprint plus 1.5 m of sidewalk on the pedestrian side.
+    for (let i = -20; i <= 20; i++)
+      for (let j = 0; j <= 60; j++) {
+        const u = (i * b.half) / 20,
+          v = back * (-b.width + (j * (2 * b.width + 1.5)) / 60);
+        const x = b.x + c * u - s * v,
+          y = b.y + s * u + c * v;
+        assert.ok(walk(x, y) != null && road(x, y) == null && !(ground.roofAt(x, y) > 0));
+      }
+    for (const mesh of meshes) {
+      const m = mesh.instanceMatrix.array.subarray(b.index * 16);
+      close(m[12], b.x);
+      close(-m[14], b.y);
+      for (const u of [-0.72, 0.72])
+        for (const v of [-0.45, 0.45]) {
+          const x = m[12] + u * m[0] + v * m[8],
+            y = -(m[14] + u * m[2] + v * m[10]);
+          assert.ok(Math.abs(m[13] + u * m[1] + v * m[9] - walk(x, y)) < 0.01);
+        }
+    }
+  }
+});

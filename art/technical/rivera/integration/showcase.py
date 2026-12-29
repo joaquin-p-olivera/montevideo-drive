@@ -32,7 +32,15 @@ STOPS = {
 }
 
 
+CURBS = {
+    "rambla": [70, -31, 13.8, 65.6, -16.25, 9.4],
+    "fachada": [155, 170, 10.25, 146.67, 168.26, 8.1],
+    "vereda": [64, -18, 11.1, 69.54, -13.04, 10.1],
+}
+
+
 def capture(out, mode):
+    curbs = mode in ("curb-before", "curb-after")
     stops = mode in ("before", "after")
     play = mode == "play"
     mixed = mode != "png"
@@ -70,7 +78,7 @@ def capture(out, mode):
             ),
         )
         url = host + "play.html"
-        if stops:
+        if stops or curbs:
             url += "?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&exposure=fixed"
         elif not play:
             url += "?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather=clear&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront=coffee&block=1"
@@ -88,7 +96,7 @@ def capture(out, mode):
             page.add_style_tag(content="body>*:not(#world){display:none!important}")
             page.set_viewport_size({"width": 1600, "height": 900})
             page.evaluate("window.dispatchEvent(new Event('resize'))")
-            for name, pose in (STOPS if stops else CAMERAS).items():
+            for name, pose in (CURBS if curbs else STOPS if stops else CAMERAS).items():
                 state = page.evaluate("a=>study.view(a)", pose)
                 assert (
                     state["webgpu"]
@@ -113,7 +121,7 @@ def capture(out, mode):
         assert not errors and files, errors
         assert (
             sum(f.endswith(".ktx2") for f in files)
-            == ({"before": 11, "after": 14, "play": 14, "mixed": 15, "png": 0}[mode])
+            == (14 if curbs else {"before": 11, "after": 14, "play": 14, "mixed": 15, "png": 0}[mode])
         )
         assert all(f[:-5] + ".png" not in files for f in files if f.endswith(".ktx2"))
         report = {

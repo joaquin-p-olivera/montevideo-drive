@@ -130,8 +130,13 @@ export async function installHero(scene, pilot, shadow) {
   delete pilot.heroBody;
   if (vehicle === 'taxi') {
     const root = scene.getTransformNodeByName('Player');
-    const { triangles, front, rear } = elyseeParts(scene, root, shadow, bytes);
-    return mount(pilot, root, triangles, front, rear);
+    const { triangles, front, rear, doors } = elyseeParts(scene, root, shadow, bytes, !!pilot.urban);
+    const hero = mount(pilot, root, triangles, front, rear);
+    if (doors) {
+      for (const door of doors) door.parent = hero.shell;
+      hero.doors = doors;
+    }
+    return hero;
   }
   if (vehicle !== 'gt') return finishPlayer(scene, pilot, shadow, vehicle);
   const { parts } = assetStreams(bytes);

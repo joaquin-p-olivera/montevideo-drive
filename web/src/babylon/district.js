@@ -24,6 +24,7 @@ import { sedan } from './sedan.js';
 // CPU adapter for the current survey. No renderer is created here. Both
 // backends receive the same right-handed, metre-based triangle streams.
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { loadCorridor } from '../world/rivera-corridor.mjs';
 import { channel, triangles } from './surface-data.js';
 import { groundGrid, smooth } from './terrain.js';
 import { cylinder, dome, segmentMatrix } from './primitives.js';
@@ -46,6 +47,7 @@ import { riveraSky } from './rivera-sky.js';
 import { faceUp } from '../street-projection.mjs';
 import { buildBalconies } from '../balcony-instances.js';
 import { preparePlates } from '../car-finishes.js';
+import { containerSites } from '../rivera-lab/container-sites.js';
 import { displayAtlas, displayBays } from '../rivera-lab/display.js';
 import { treeTextures } from '../tree-textures.js';
 
@@ -221,7 +223,11 @@ function districtPlane(city, ground) {
 }
 
 function cityLayers(city, ground, add, enhanced, pilot) {
-  const a = pilot?.integral && !city.tiles ? approachPaint(city.arrays) : city.arrays;
+  const a = city.corridor
+    ? { ...city.arrays, ...city.corridor.roads }
+    : pilot?.integral && !city.tiles
+      ? approachPaint(city.arrays)
+      : city.arrays;
   for (const kind of ['wall', 'roof', 'sidewalk', 'curb', 'road', 'road_concrete', 'mark']) {
     if ((pilot && kind === 'wall') || (kind === 'mark' && city.tiles)) continue;
 
@@ -534,8 +540,11 @@ export async function district(enhanced = false, pilot = null) {
   const early = pilot?.integral && pilot.stablePlay && pilot.solano === undefined;
   const panels = early ? loadPanels() : undefined;
   const photo = early ? yardPhoto() : undefined;
+  props.containers = containerSites(props.containers);
   const ground = new Ground(city);
   ground.roadAt = roadSampler(city.arrays);
+  if (pilot?.integral && pilot.stablePlay && city.tiles)
+    city.corridor = await loadCorridor(city, globalThis.location?.search);
   const details = solanoDetails(
     city,
     ground,
