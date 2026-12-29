@@ -1,0 +1,510 @@
+{
+  "families": {
+    ".": {
+      "models": 3,
+      "showcase": [
+        "books",
+        "coffee",
+        "open-coffee"
+      ],
+      "glb_bytes": 928376,
+      "png_bytes": 951231,
+      "mixed_bytes": 556344
+    },
+    "apartments": {
+      "models": 5,
+      "showcase": [
+        "front-brick",
+        "front-plaster"
+      ],
+      "glb_bytes": 5099844,
+      "png_bytes": 3323430,
+      "mixed_bytes": 1680116
+    },
+    "awnings": {
+      "models": 6,
+      "showcase": [],
+      "glb_bytes": 302212,
+      "png_bytes": 1133274,
+      "mixed_bytes": 503060
+    },
+    "balconies": {
+      "models": 13,
+      "showcase": [
+        "iron"
+      ],
+      "glb_bytes": 750028,
+      "png_bytes": 1186593,
+      "mixed_bytes": 729157
+    },
+    "bins": {
+      "models": 5,
+      "showcase": [
+        "clean",
+        "marked",
+        "steel"
+      ],
+      "glb_bytes": 1114480,
+      "png_bytes": 1245346,
+      "mixed_bytes": 529660
+    },
+    "brick": {
+      "models": 1,
+      "showcase": [],
+      "glb_bytes": 1085352,
+      "png_bytes": 3107939,
+      "mixed_bytes": 1530786
+    },
+    "displays": {
+      "models": 5,
+      "showcase": [],
+      "glb_bytes": 3332780,
+      "png_bytes": 1005248,
+      "mixed_bytes": 209047
+    },
+    "entrances": {
+      "models": 3,
+      "showcase": [
+        "bronze"
+      ],
+      "glb_bytes": 616136,
+      "png_bytes": 1371782,
+      "mixed_bytes": 927163
+    },
+    "fences": {
+      "models": 8,
+      "showcase": [],
+      "glb_bytes": 435720,
+      "png_bytes": 884779,
+      "mixed_bytes": 884779
+    },
+    "furniture": {
+      "models": 6,
+      "showcase": [],
+      "glb_bytes": 590496,
+      "png_bytes": 657106,
+      "mixed_bytes": 420258
+    },
+    "garages": {
+      "models": 4,
+      "showcase": [],
+      "glb_bytes": 749904,
+      "png_bytes": 1463658,
+      "mixed_bytes": 903721
+    },
+    "gardens": {
+      "models": 5,
+      "showcase": [],
+      "glb_bytes": 442748,
+      "png_bytes": 940842,
+      "mixed_bytes": 744715
+    },
+    "grocer": {
+      "models": 1,
+      "showcase": [],
+      "glb_bytes": 1156280,
+      "png_bytes": 5753633,
+      "mixed_bytes": 1479957
+    },
+    "interiors": {
+      "models": 4,
+      "showcase": [
+        "bakery",
+        "cafe",
+        "market",
+        "pharmacy"
+      ],
+      "glb_bytes": 1662680,
+      "png_bytes": 314546,
+      "mixed_bytes": 179362
+    },
+    "lamps": {
+      "models": 2,
+      "showcase": [],
+      "glb_bytes": 362724,
+      "png_bytes": 238784,
+      "mixed_bytes": 125061
+    },
+    "overhead": {
+      "models": 7,
+      "showcase": [],
+      "glb_bytes": 699120,
+      "png_bytes": 560807,
+      "mixed_bytes": 360078
+    },
+    "residential": {
+      "models": 2,
+      "showcase": [],
+      "glb_bytes": 3400424,
+      "png_bytes": 2984563,
+      "mixed_bytes": 1551355
+    },
+    "roofs": {
+      "models": 9,
+      "showcase": [],
+      "glb_bytes": 548612,
+      "png_bytes": 495329,
+      "mixed_bytes": 304449
+    },
+    "shops": {
+      "models": 4,
+      "showcase": [],
+      "glb_bytes": 3062420,
+      "png_bytes": 6025874,
+      "mixed_bytes": 1564413
+    },
+    "sidewalks": {
+      "models": 6,
+      "showcase": [],
+      "glb_bytes": 1007056,
+      "png_bytes": 1845706,
+      "mixed_bytes": 1845706
+    },
+    "signals": {
+      "models": 3,
+      "showcase": [],
+      "glb_bytes": 747984,
+      "png_bytes": 481754,
+      "mixed_bytes": 162976
+    },
+    "stops": {
+      "models": 3,
+      "showcase": [],
+      "glb_bytes": 471580,
+      "png_bytes": 1264797,
+      "mixed_bytes": 722569
+    },
+    "trees": {
+      "models": 3,
+      "showcase": [
+        "tree-273",
+        "tree-297"
+      ],
+      "glb_bytes": 1630088,
+      "png_bytes": 315705,
+      "mixed_bytes": 179796
+    },
+    "utilities": {
+      "models": 7,
+      "showcase": [],
+      "glb_bytes": 594856,
+      "png_bytes": 907588,
+      "mixed_bytes": 469785
+    },
+    "wear": {
+      "models": 9,
+      "showcase": [],
+      "glb_bytes": 400384,
+      "png_bytes": 823167,
+      "mixed_bytes": 436799
+    },
+    "windows": {
+      "models": 9,
+      "showcase": [
+        "aluminium-2",
+        "iron-1"
+      ],
+      "glb_bytes": 845052,
+      "png_bytes": 1161646,
+      "mixed_bytes": 740401
+    }
+  },
+  "published_glb_bytes": 6066528,
+  "mixed_trial": {
+    "models": 54,
+    "images": 20,
+    "ktx2": [
+      "apartments/paint.ktx2",
+      "balconies/paint.ktx2",
+      "balconies/surface.ktx2",
+      "bins/paint.ktx2",
+      "bins/surface.ktx2",
+      "entrances/paint.ktx2",
+      "entrances/surface.ktx2",
+      "interiors/paint.ktx2",
+      "paint.ktx2",
+      "trees/bark.ktx2",
+      "windows/paint.ktx2",
+      "windows/surface.ktx2"
+    ],
+    "png_bytes": 9870279,
+    "mixed_bytes": 5521999,
+    "glb_bytes": 6075816
+  },
+  "sites": [
+    {
+      "id": 856,
+      "family": "apartments",
+      "model": "front-brick",
+      "scale": [
+        1.0002886327060085,
+        1.0631115459882583,
+        1
+      ],
+      "x": -172.36605390983135,
+      "y": 169.80066669442922,
+      "z": 17.47542074363992,
+      "yaw": 0.7088265912001088
+    },
+    {
+      "id": 980,
+      "family": "apartments",
+      "model": "front-plaster",
+      "scale": [
+        0.9996908047823645,
+        1.0898178310186428,
+        0.53
+      ],
+      "x": -68.46538025238003,
+      "y": 139.4414042638509,
+      "z": 15.677815174813304,
+      "yaw": 2.076903091484393
+    },
+    {
+      "id": 978,
+      "family": "windows",
+      "model": "iron-1",
+      "scale": [
+        1.8670886075949367,
+        1.0142857142857142,
+        0.52
+      ],
+      "x": -61.14815306180187,
+      "y": 130.8997631429888,
+      "z": 22.830000000000002,
+      "yaw": 2.1509319072618815
+    },
+    {
+      "id": 978,
+      "family": "windows",
+      "model": "iron-1",
+      "scale": [
+        1.5253164556962024,
+        1.25,
+        0.52
+      ],
+      "x": -63.533685076220806,
+      "y": 134.39383483775728,
+      "z": 22.71,
+      "yaw": 2.1509319072618815
+    },
+    {
+      "id": 978,
+      "family": "windows",
+      "model": "iron-1",
+      "scale": [
+        1.5253164556962024,
+        1.142857142857143,
+        0.52
+      ],
+      "x": -63.533685076220806,
+      "y": 134.39383483775728,
+      "z": 19.98,
+      "yaw": 2.1509319072618815
+    },
+    {
+      "id": 978,
+      "family": "balconies",
+      "model": "iron",
+      "scale": [
+        1.0416666666666667,
+        1,
+        1.24
+      ],
+      "x": -61.3479892799795,
+      "y": 130.52967465910356,
+      "z": 21.85,
+      "yaw": 2.1509319072618815
+    },
+    {
+      "id": 870,
+      "family": "entrances",
+      "model": "bronze",
+      "scale": [
+        0.75,
+        0.8749813791651854,
+        1
+      ],
+      "x": -43.12118329911895,
+      "y": 149.73351880971805,
+      "z": 15.850067035005333,
+      "yaw": 5.35872317231829
+    },
+    {
+      "id": 879,
+      "family": "windows",
+      "model": "aluminium-2",
+      "scale": [
+        0.9683544303797468,
+        1.4000000000000001,
+        0.52
+      ],
+      "x": -71.80136418744421,
+      "y": 190.5008866854865,
+      "z": 19.2,
+      "yaw": 5.234253356956294
+    },
+    {
+      "id": 879,
+      "family": "windows",
+      "model": "aluminium-2",
+      "scale": [
+        0.9683544303797468,
+        1.4000000000000001,
+        0.52
+      ],
+      "x": -73.69565360482737,
+      "y": 193.79507362662847,
+      "z": 19.2,
+      "yaw": 5.234253356956294
+    },
+    {
+      "id": 879,
+      "family": "windows",
+      "model": "aluminium-2",
+      "scale": [
+        0.9683544303797468,
+        1.4000000000000001,
+        0.52
+      ],
+      "x": -75.49024357919035,
+      "y": 196.91588230771032,
+      "z": 19.2,
+      "yaw": 5.234253356956294
+    },
+    {
+      "family": "trees",
+      "model": "tree-273",
+      "x": -80.44,
+      "y": 187.66,
+      "z": 14.61,
+      "yaw": 0,
+      "scale": [
+        0.8363636363636363,
+        1.0067307692307692,
+        0.8363636363636363
+      ],
+      "tip": 10.4,
+      "fork": 4.46,
+      "clearance": 5.713820295103451
+    },
+    {
+      "family": "trees",
+      "model": "tree-297",
+      "x": -84.17,
+      "y": 192.7,
+      "z": 14.459999999999999,
+      "yaw": 0,
+      "scale": [
+        0.8679245283018867,
+        1.006930693069307,
+        0.8679245283018867
+      ],
+      "tip": 10.1,
+      "fork": 3.53,
+      "clearance": 6.1484518765957095
+    },
+    {
+      "family": "bins",
+      "model": "clean",
+      "x": -15.67,
+      "y": 123.19,
+      "z": 15.05,
+      "yaw": 2.22,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "bins",
+      "model": "marked",
+      "x": -63.92,
+      "y": 143.1,
+      "z": 15.67,
+      "yaw": 0.644,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "bins",
+      "model": "steel",
+      "x": -147.1,
+      "y": 144.23,
+      "z": 18.2,
+      "yaw": -2.588,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "bins",
+      "model": "clean",
+      "x": -148.22,
+      "y": 146.24,
+      "z": 18.09,
+      "yaw": -2.588,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "bins",
+      "model": "clean",
+      "x": -151.09,
+      "y": 153.4,
+      "z": 17.81,
+      "yaw": -2.588,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "bins",
+      "model": "steel",
+      "x": -172.95,
+      "y": 163.96,
+      "z": 17.94,
+      "yaw": -1.013,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "family": "bins",
+      "model": "marked",
+      "x": -115.11,
+      "y": 198.73,
+      "z": 14.7,
+      "yaw": -1.006,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "shop": {
+    "tenant": "coffee",
+    "room": "cafe",
+    "anchor": {
+      "x": -74.87889773836712,
+      "y": 191.03827596984556,
+      "dx": -0.49849721510083034,
+      "dy": 0.8668913003005144,
+      "base": 13.4
+    }
+  }
+}
