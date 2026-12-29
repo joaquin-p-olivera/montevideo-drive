@@ -443,14 +443,12 @@ export async function createActors(
   if (integral && loaded[shape] && detailBody) loaded[shape].detail = detailBody;
   const bodiesReady = !street || (await streetBodies(loaded));
   if (!bodiesReady) console.warn('Street fleet incomplete, retaining the available bodies');
-  const cast =
-    urban ??
-    (district
-      ? await districtCast(scene, loaded, wardrobe).catch((error) => {
-          console.warn('District actors unavailable', error);
-          return null;
-        })
-      : null);
+  const cast = district
+    ? await districtCast(scene, loaded, wardrobe, urban).catch((error) => {
+        console.warn('District actors unavailable', error);
+        return urban;
+      })
+    : urban;
   const types = ['sedan', 'suv', 'hatch'];
   if (integral) types.push('van', 'pickup', 'wagon');
   const models = {};

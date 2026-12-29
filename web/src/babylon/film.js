@@ -9,6 +9,32 @@ export function filmProfile(params) {
   return Object.fromEntries(groups.map((k) => [k, (!only || only.includes(k)) && !skip.includes(k)]));
 }
 
+// Keep the Play session, cast, camera and saved graphics settings independent
+// of the review modes. The renderer can share all eight visual groups.
+export function detailedPlay(params, settings) {
+  return !!(
+    settings.stablePlay &&
+    settings.urban &&
+    !settings.webgl &&
+    !['pair', 'solano', 'frontage', 'corridor'].some((key) => params.has(key))
+  );
+}
+
+export function districtVisuals(settings) {
+  const play = !!settings.detailedPlay;
+  return {
+    riveraDetail: play || !!settings.showcase,
+    deepFronts: play || !!settings.architecture,
+    film: play ? Object.fromEntries(groups.map((key) => [key, true])) : settings.film,
+    volume: play || !!settings.volume,
+    streetStudy: play || !!settings.streetStudy,
+    districtStudy: play || !!settings.districtStudy,
+    riveraBlock: play || !!settings.riveraBlock,
+    frontage: play || !!settings.frontage,
+    riveraTrial: play || !!settings.riveraTrial,
+  };
+}
+
 // Display-referred RGB cube for Babylon. Adjacent blue slices are
 // interpolated by the image-processing shader after tone mapping.
 export function filmCube(size = 32) {

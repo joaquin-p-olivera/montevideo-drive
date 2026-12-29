@@ -26,7 +26,7 @@ def threshold():
     return [x, y, tx, ty, 1.20]
 
 
-def capture(path, variant, mode, sequence=None, query="", weather="clear"):
+def capture(path, variant, mode, sequence=None, query="", weather="clear", *, play=False):
     path.mkdir(parents=True, exist_ok=True)
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -58,6 +58,7 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear"):
                     s in m.text
                     for s in [
                         'GPUValidationError',
+                        'WebGPU startup failed',
                         'Invalid CommandBuffer',
                         'WebGPU uncaptured error',
                     ]
@@ -65,13 +66,15 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear"):
                 else None
             ),
         )
-        page.goto(
-            root
-            + f'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather={weather}&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
-            + variant
-            + query,
-            wait_until='commit',
-        )
+        if play:
+            url = f'play.html?test=1&quality=ultra&hour=16&weather={weather}&fps=30&vehicle=gt&exposure=fixed'
+        else:
+            url = (
+                f'play.html?test=1&renderer=webgpu&quality=ultra&vehicle=gt&weather={weather}'
+                '&hour=16&fps=30&rivera=showcase&temporal=1&exposure=fixed&storefront='
+                + variant
+            )
+        page.goto(root + url + query, wait_until='commit')
         page.wait_for_function('window.ready || window.failed')
         if errors or page.evaluate('!!window.failed'):
             raise RuntimeError(errors)
@@ -81,7 +84,10 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear"):
 
         def snap(name, tick, width, camera=None, hour=16, steps=2, weather="clear"):
             start = time.monotonic()
-            state = page.evaluate("a=>study.passage(...a)", [tick, camera, steps])
+            if tick is None:
+                state = page.evaluate('p=>study.view(p,0)', camera)
+            else:
+                state = page.evaluate("a=>study.passage(...a)", [tick, camera, steps])
             page.screenshot(path=path / (name + '.jpg'), quality=94)
             if (
                 errors
@@ -90,7 +96,8 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear"):
                 or state['height'] != width * 9 // 16
                 or state['network']['errors']
                 or state['network']['pending']
-                or not state['riveraModels']
+                or (not play and not state['riveraModels'])
+                or (play and state.get('showcase'))
             ):
                 raise RuntimeError((errors, state))
             (path / (name + '.json')).write_text(

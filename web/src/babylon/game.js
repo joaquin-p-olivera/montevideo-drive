@@ -5,7 +5,7 @@ import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
 import { rooms } from '../rivera-lab/block-assets.js';
 import { route, routeKeys } from './stress.js';
-import { filmProfile } from './film.js';
+import { detailedPlay, filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
@@ -43,7 +43,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   settings.film = filmProfile(params);
   settings.showcase = params.get('rivera') === 'showcase';
   settings.architecture = settings.showcase && params.get('architecture') !== '0';
-  // Use the authored Solano assets in Play without enabling Showcase lighting.
+  // Keep the integrated Solano kit available on the compatibility path as well.
   const solanoKits = settings.stablePlay || (settings.architecture && !!loadCivilian);
   const tenant = settings.stablePlay ? 'coffee' : params.get('storefront');
   if (solanoKits && tenant !== 'off') settings.storefront = tenant === 'books' ? 'books' : 'coffee';
@@ -80,6 +80,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     session.population = {};
   }
   settings.urban = urban;
+  settings.detailedPlay = detailedPlay(params, settings);
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =

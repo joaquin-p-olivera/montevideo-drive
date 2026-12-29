@@ -181,7 +181,7 @@ export function assembleHero(model, scene, pilot, shadow) {
       mesh.material.roughness = 0.22;
       mesh.material.metallic = 0.64;
     }
-    if (pilot.showcase && name === 'paint') {
+    if (pilot.riveraDetail && name === 'paint') {
       // A pigmented base under a smoother dielectric coat. The sill picks
       // up road dust in local model space and follows the suspension.
       mesh.material.albedoColor = Color3.FromHexString('#973934').toLinearSpace();
