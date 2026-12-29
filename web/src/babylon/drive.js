@@ -1,3 +1,4 @@
+import { AxleLoad } from '../axle-load.mjs';
 import { VehicleLights } from '../vehicle-controls.mjs';
 import { splitterContact } from './pereyra-footprint.js';
 import { DrivingState, Input } from '../controllers.mjs';
@@ -6,7 +7,7 @@ import { vehicleBody } from '../vehicle-contact.mjs';
 import { ChassisMotion } from '../chassis-motion.mjs';
 import { vehicleShape } from './vehicles.js';
 import { drivingCamera } from '../driving-camera.mjs';
-import { roadSampler } from '../wheel-contact.js';
+import { roadSampler, pavementSampler } from '../wheel-contact.js';
 
 const tick = 1 / 60;
 const radius2 = (x, y) => (x + 108) ** 2 + (y - 191) ** 2;
@@ -31,6 +32,11 @@ export function createDrive(city, ground, start, integral = false) {
   const model = start.model ?? start.shape ?? 'gt';
   const axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
   const car = new DrivingState(bounded, shape, axles, model);
+  if (model === 'gt' || model === 'taxi') {
+    car.load = new AxleLoad(car.axles, model === 'gt');
+    const a = city.arrays;
+    if (a?.sidewalk_idx) bounded.walkAt = pavementSampler(bounded, a);
+  }
   car.vehicleShape = vehicleBody(0, 0, 0, shape);
   const lights = new VehicleLights();
   const suspension = new ChassisMotion(car.axles, model);
@@ -54,7 +60,15 @@ export function createDrive(city, ground, start, integral = false) {
   let camera, elapsed, distance, rearDistance, collided, braking;
   function follow(dt) {
     camera = drivingCamera(
-      { pos: car.pos, z: car.z, heading: car.heading - car.slide * 0.75, v: car.v, steer: car.steer, ground },
+      {
+        pos: car.pos,
+        z: car.z,
+        heading: car.heading - car.slide * 0.75,
+        v: car.v,
+        steer: car.steer,
+        ground,
+        load: car.load,
+      },
       dt,
       camera
     );
@@ -88,7 +102,10 @@ export function createDrive(city, ground, start, integral = false) {
       const { x, y } = car.pos;
       const speed = car.v,
         heading = car.heading - car.slide;
-      collided = car.update(tick, input) || collided;
+      const impact = car.update(tick, input);
+      collided = impact || collided;
+      if (impact) car.load?.reset();
+      else car.load?.update(tick, speed, car.v, car.heading - car.slide - heading, car.pitch);
       suspension.update(tick, speed, car.v, car.heading - car.slide - heading, car);
       const travel = Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
       distance += travel;
@@ -119,6 +136,9 @@ export function createDrive(city, ground, start, integral = false) {
       wet: car.wet ?? 0,
       collided,
       braking,
+      frontLoad: car.load?.front,
+      lateralLoad: car.load?.side,
+      wheelTwist: car.load?.twist,
       bodyPitch: suspension.pitch,
       bodyRoll: suspension.roll,
       bodyLift: suspension.lift,
