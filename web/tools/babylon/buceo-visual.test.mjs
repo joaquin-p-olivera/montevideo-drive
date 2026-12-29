@@ -100,6 +100,11 @@ test('street joints collect sediment and wet surfaces recover their dry response
   assert.ok(tile.roughness < dry);
   dampPaving(materials, false);
   assert.equal(tile.roughness, dry);
+  dampPaving(materials, true, true);
+  assert.ok(tile.environmentIntensity > 1 && tile.roughness < 0.5);
+  dampPaving(materials, false, true);
+  assert.equal(tile.environmentIntensity, 1);
+  assert.equal(tile.roughness, dry);
 });
 
 // Rasterize each actual backdrop face on the fine terrain samples. Include

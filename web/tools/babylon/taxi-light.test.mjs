@@ -67,3 +67,22 @@ test('Torino projects onto its own four corners even when the parked player has 
   assert.equal(state.red, 0);
   assert.ok(state.points.every((p) => p.amber === 0));
 });
+
+test('GT projectors use the correct shell and switch from dipped to high beam', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const shell = new TransformNode('Suspension', new Scene(engine));
+  for (const detailed of [true, false]) {
+    const update = taxiLight(shell, new Map(), true, detailed);
+    const state = update({ lights: 'baja' }, 1, 1);
+    const [left, right, back] = state.points;
+    assert.equal(left.world.x, detailed ? 1.97 : 2.115);
+    assert.equal(left.world.z, -right.world.z);
+    assert.equal(back.world.x, detailed ? -1.826 : -2.19);
+    assert.ok(state.beam > 0 && !state.high);
+    update({ lights: 'alta' }, 1, 1);
+    assert.equal(state.high, 1);
+    update({ lights: 'apagada' }, 0, 1);
+    assert.equal(state.beam, 0);
+  }
+});

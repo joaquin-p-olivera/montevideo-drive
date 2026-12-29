@@ -1,0 +1,90 @@
+{
+  "node": "v24.22.3",
+  "engine": "Babylon NullEngine, F08",
+  "unit": "microseconds per Walker.update + playerAvatar.update + sync",
+  "context": {
+    "people": 100,
+    "cars": 60,
+    "lamps": 457
+  },
+  "ticksPerRun": 5400,
+  "passesDiscarded": 4,
+  "before": {
+    "medianUs": 107,
+    "p95Us": 191,
+    "reversalMs": 367,
+    "bones": 80,
+    "triangles": 8276,
+    "clearance": {
+      "downhill": {
+        "maxPenetrationMm": 28.2,
+        "contacts": 17
+      },
+      "uphill": {
+        "maxPenetrationMm": 36.9,
+        "contacts": 17
+      },
+      "level": {
+        "maxPenetrationMm": 32.3,
+        "contacts": 20
+      },
+      "curb": {
+        "maxPenetrationMm": 101.7,
+        "contacts": 22
+      }
+    },
+    "runs": [
+      {
+        "medianUs": 107,
+        "p95Us": 193
+      },
+      {
+        "medianUs": 111,
+        "p95Us": 191
+      },
+      {
+        "medianUs": 90,
+        "p95Us": 147
+      }
+    ]
+  },
+  "after": {
+    "medianUs": 122,
+    "p95Us": 201,
+    "reversalMs": 367,
+    "bones": 80,
+    "triangles": 8276,
+    "clearance": {
+      "downhill": {
+        "maxPenetrationMm": 0,
+        "contacts": 29
+      },
+      "uphill": {
+        "maxPenetrationMm": 0.4,
+        "contacts": 35
+      },
+      "level": {
+        "maxPenetrationMm": 0,
+        "contacts": 34
+      },
+      "curb": {
+        "maxPenetrationMm": 0,
+        "contacts": 34
+      }
+    },
+    "runs": [
+      {
+        "medianUs": 142,
+        "p95Us": 240
+      },
+      {
+        "medianUs": 90,
+        "p95Us": 175
+      },
+      {
+        "medianUs": 122,
+        "p95Us": 201
+      }
+    ]
+  }
+}

@@ -94,6 +94,7 @@ export function strideController(actor) {
     joint(name).rotationQuaternion.multiplyInPlace(Q.RotationAxis(axis, angle));
   let last, identity, previousYaw, speed, blend, run, heading, previousDistance, accel, bodyY;
   const frame = {};
+  let catchFoot;
   let attention = 0,
     runOffset = 0;
   return function move(t, idle, changed, p, reaction, sample, lead = upcoming(p)) {
@@ -188,13 +189,38 @@ export function strideController(actor) {
       twist(side + ' Forearm', pitch, -0.075 * walking * arms * (1 + s * swing));
     }
     if (player) {
+      // F08 pivots over the supporting leg. The free arm balances the
+      // stop, both elbows fold to protect the torso on actual contact.
+      if (reset || (!player.brake && !player.plant)) catchFoot = null;
+      else if (!catchFoot) {
+        const feet = pos(legs[0].ankle).subtract(pos(legs[1].ankle));
+        catchFoot = feet.x * Math.cos(heading) - feet.z * Math.sin(heading) < 0 ? legs[0] : legs[1];
+      }
+      const balance = player.brake + Math.abs(player.bank) * 1.7;
+      const recoil = player.brace;
+      for (const side of ['L', 'R']) {
+        const sign = side === 'L' ? 1 : -1;
+        const tuck = Math.max(0, player.brush * sign);
+        twist(side + ' UpperArm', up, sign * (-0.18 * balance + 0.13 * tuck - 0.14 * recoil));
+        twist(side + ' UpperArm', pitch, -0.62 * recoil + 0.24 * tuck);
+        twist(side + ' Forearm', pitch, -0.97 * recoil - 0.31 * tuck - 0.16 * balance);
+      }
+      // Eyes acquire the target before the slower head and shoulder turn.
+      for (const eye of ['LEye', 'REye']) {
+        const q = joint(eye).rotationQuaternion;
+        q.copyFrom(Q.RotationAxis(yaw, 0.2 * player.look).multiply(q));
+      }
+      twist('Spine2', yaw, -0.36 * player.brush);
+      twist('Neck', yaw, 0.13 * player.brush);
+      twist('Head', pitch, 0.1 * recoil);
       twist('Spine1', pitch, player.lean * 0.64);
       twist('Spine2', pitch, player.lean * 0.36);
       twist('Head', pitch, -player.lean * 0.56);
       twist('Spine1', up, player.bank);
       twist('Head', up, -player.bank * 0.55);
-      // Keep both feet on their supports through compression after a jump.
-      weight = Math.min(1, weight + player.lower * 14);
+      // Keep solving the two contacts through the grounded run. The
+      // authored swing clearance survives; airborne poses have no sample.
+      weight = 1;
     }
     if (weight < 0.005 || !sample) return;
     const scale = mesh.scaling.y;
@@ -216,7 +242,8 @@ export function strideController(actor) {
       // Two alternating steps during a half turn. The unloaded foot
       // releases its world anchor before weight moves to the other side.
       const liftSide = player ? player.step : pivot ? transfer * p.dir : 0;
-      const step = Math.max(0, (leg === legs[0] ? -1 : 1) * liftSide);
+      const recovery = player && catchFoot === leg ? player.brake : 0;
+      const step = Math.max(recovery, (leg === legs[0] ? -1 : 1) * liftSide, 0);
       const contact = (1 - ease((lift - 0.004) / 0.033)) * (1 - step);
       if (contact < 0.22 || run > 0.18 || Math.abs(turn) > 0.25) leg.pin = null;
       else if (!leg.pin && contact > 0.84) leg.pin = b.clone();
@@ -231,6 +258,15 @@ export function strideController(actor) {
       delta.scaleInPlace(contact * weight * (urban ? 1 - ease((stretch - 0.105) / 0.035) : 1));
       const ankle = a.add(delta),
         toe = b.add(delta);
+      if (player) {
+        // Set the free foot wider through the pivot, then bring the trailing
+        // foot forward underneath the hips as the braking step lands.
+        const spread = (leg === legs[0] ? -1 : 1) * 0.068 * step;
+        const advance = 0.058 * step + (catchFoot === leg ? 0.115 * player.plant : 0);
+        const swingOffset = forward.scale(advance).add(right.scale(spread));
+        toe.addInPlace(swingOffset);
+        ankle.addInPlace(swingOffset);
+      }
       const heelY = height(ankle),
         toeY = height(toe);
       const rise = clamp(toeY - heelY, 0.045);
@@ -238,9 +274,11 @@ export function strideController(actor) {
       // A riser is not a steep ramp. Lift the swinging toe in advance
       // while leaving the trailing foot on its own tread.
       let support = toeY;
-      if (contact < 0.8 && walking > 0.25) {
+      if (contact < 0.8 && (walking > 0.25 || (player && frame.run > 0.25))) {
         for (const distance of [0.18, 0.085]) {
-          const ahead = height(toe.add(forward.scale(distance * scale)));
+          const ahead = height(
+            toe.add(forward.scale(distance * scale * (player ? 1 + 0.65 * frame.run : 1)))
+          );
           if (ahead - toeY > 0.04)
             support = Math.max(
               support,
@@ -253,7 +291,7 @@ export function strideController(actor) {
         support + leg.sole * scale - toeDir.y - correction
       );
       const clearance = Math.max(0, Math.min(a.y - floor - leg.heel * scale, lift));
-      ankle.y += (ankleTarget + clearance + 0.059 * scale * step - a.y) * weight;
+      ankle.y += (ankleTarget + clearance + (player ? 0.078 : 0.059) * scale * step - a.y) * weight;
       toeDir.y += correction;
       leg.target = ankle;
       leg.direction = toeDir;

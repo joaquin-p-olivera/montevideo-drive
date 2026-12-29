@@ -59,8 +59,9 @@ export function preparePaint({ positions: p, colors }) {
 }
 
 export class PaintCoverage extends CityMaterial {
-  constructor(material) {
+  constructor(material, play = false) {
     super(material, 'Road paint coverage', 187, {}, true, true);
+    this.play = play;
   }
   getClassName() {
     return 'PaintCoverage';
@@ -77,6 +78,13 @@ export class PaintCoverage extends CityMaterial {
     if (stage === 'fragment')
       return {
         CUSTOM_FRAGMENT_DEFINITIONS: 'varying paintAcross: f32;',
+        CUSTOM_FRAGMENT_BEFORE_LIGHTS: this.play
+          ? `
+      // Leave white paint untouched. Preserve amber chroma under ACES.
+      let amber: f32 = smoothstep(.25,.62,fragmentInputs.vColor.r-fragmentInputs.vColor.b);
+      surfaceAlbedo *= mix(vec3f(1.),vec3f(1.36,.69,.14),amber);
+      `
+          : '',
         CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
       let offsetPaint=fragmentInputs.paintAcross;
       let radiusPaint=max(0.0001,0.5*fwidth(offsetPaint));

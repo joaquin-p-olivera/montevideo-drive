@@ -19,6 +19,67 @@ Probá dar un toque corto a A o D por encima de 43 km/h. La dirección entra má
 
 [Escuchar la muestra del motor](motor.mp3). Son diez segundos sintetizados con el mezclador Web Audio del juego y una secuencia de velocidad programada. Incluye el relé de los señaleros, ralentí, aceleración hasta 26 m/s, cambios de marcha, desaceleración y frenado.
 
+## Etapa 5 y Gráficos 2 · GT y taxi
+
+[Comparar la conducción y el sonido](etapa5.mp4) · [Comparar materiales, luces y lluvia](graficos-2.mp4)
+
+El GT usa una caja automática de seis marchas y tracción trasera. El C-Elysée usa cinco marchas y tracción delantera. La marcha y las revoluciones determinan el empuje, la retención al soltar W y el sonido del motor. Un cambio interrumpe parcialmente el empuje durante 190 ms en el GT y 290 ms en el taxi. Al volver a acelerar, la caja puede rebajar si hay margen de revoluciones. El agarre del eje motriz limita cuánto empuje llega al suelo. El giro extra de las ruedas, el sonido de patinamiento y el agarre lateral usan la misma estimación de deslizamiento.
+
+La cámara de seguimiento abre gradualmente el campo visual con la velocidad. Siguen vigentes los controles de arriba. El volante, la caja y el frenado de los ómnibus no cambian.
+
+### Cómo leer los videos
+
+La izquierda muestra `39a553b` (etapa 4 y Gráficos 1). Cada maniobra se reproduce dos veces. Se oye primero la síntesis anterior y luego la nueva, ambas con el mezclador Web Audio del juego y los datos de cada pasada. A la izquierda se indican las rpm que generaba el audio. A la derecha también se ve la marcha que usa la física.
+
+| Inicio | Prueba | Resultado al último cuadro, antes → después |
+| --- | --- | --- |
+| 0 s | GT a las 13 h. W durante 3,5 s | 59,7 → 59,2 km/h |
+| 7,2 s | Taxi a las 22 h. Desde 43,2 km/h, soltar el acelerador 0,6 s y acelerar 2,3 s | 67,2 → 65,4 km/h |
+| 13,2 s | GT a las 13 h con lluvia. W durante 2,5 s | 34,4 → 35,8 km/h |
+| 18,4 s | Taxi a las 22 h con lluvia. W durante 2,5 s | 23,5 → 27,4 km/h |
+
+Las dos versiones arrancan en Rivera con el mismo encuadre relativo, reloj, clima, velocidad y teclas, sin tránsito ni peatones. La cámara de prueba acompaña a cada vehículo, por lo que un poste puede cruzar el cuadro en distintos momentos. Se capturó Play en WebGL 2 a 576 × 324 por vista, un cuadro cada seis pasos de 60 Hz. El montaje a 30 fps repite cada captura tres veces.
+
+El segundo video combina planos fijos, un barrido de los limpiaparabrisas y arranques en lluvia. En seco, mirá las pinzas detrás de las llantas del GT y la pintura sobre los guardabarros. De noche, compará las ópticas. Con lluvia, mirá las gotas sobre el capó y el vidrio, el área que despejan las escobillas y el agua detrás de las ruedas. Las escobillas son una proyección animada sobre el cristal. El agua, el polvo y el humo de las ruedas usan una sola malla reutilizable. La flota comparte el mojado y el secado gradual del acabado exterior.
+
+Las imágenes y la medición mantienen la calle previa al ajuste de postes de `1cc78be`. Los primeros planos ya incluyen el último ajuste de grano de la pintura. Después de medir los FPS se ajustaron la posición de los faros del GT, el humo al detenerse y las escobillas. El primer plano del barrido incluye la corrección de las escobillas sobre la calle de `1cc78be`.
+
+### Pruebas en recta virtual
+
+| Vehículo | 0 a 100 km/h en seco, antes → después | 0 a 100 km/h con lluvia, antes → después | Máxima en seco |
+| --- | ---: | ---: | ---: |
+| GT | 7,50 → 7,48 s | 10,00 → 8,68 s | 150 km/h |
+| Taxi | 11,48 → 11,62 s | 15,68 → 12,58 s | 130 km/h |
+
+Medido con W desde reposo en llano a 60 Hz. Los tiempos en seco cambian poco. En lluvia, la pérdida de empuje depende de la carga sobre el eje motriz y se reduce al subir de marcha. Son valores de jugabilidad. Para repetir la prueba, ejecutá `node --test tools/babylon/automatic.test.mjs` desde `web`.
+
+### Rendimiento
+
+| Vehículo y clima | FPS antes | FPS después | Variación |
+| --- | ---: | ---: | ---: |
+| GT · 13 h | 1,262 | 1,242 | -1,6 % |
+| GT · 22 h | 0,958 | 0,991 | +3,4 % |
+| GT · 13 h con lluvia | 0,538 | 0,564 | +5,0 % |
+| Taxi · 13 h | 1,247 | 1,203 | -3,5 % |
+| Taxi · 22 h | 1,151 | 1,064 | -7,5 % |
+| Taxi · 22 h con lluvia | 0,498 | 0,502 | +0,7 % |
+
+[Duración en milisegundos de cada cuadro](tiempos-etapa5.json). Chromium 156 con ANGLE y SwiftShader por CPU, cuatro vCPU compartidas, WebGL 2 a 576 × 324. Sin GPU física. Estos valores miden el costo de dibujar el cuadro y esperar su terminación en este entorno. No estiman la fluidez de una PC con GPU. Una diferencia de pocos puntos porcentuales en una muestra corta puede deberse a variación entre pasadas.
+
+Se fijó la velocidad en 8 m/s al inicio de cada paso y se mantuvo W. Se usaron la misma cámara externa y el mismo tramo sin tránsito. Se descartaron tres cuadros de calentamiento por escena y versión. Se midieron ocho por versión, en bloques de cuatro alternando el orden (ABBA o BAAB). El cronómetro cubrió un paso, la actualización de cámara, el dibujo y la lectura síncrona de un píxel. Se calcularon los FPS como 1000 dividido por la media de milisegundos por cuadro. No se guardaron imágenes durante las muestras.
+
+Para repetir la medición, compilá una copia de cada revisión desde su propio directorio `web`, con las dependencias instaladas. Cambiá el nombre de salida a `/tmp/despues.js` para la segunda.
+
+```sh
+node_modules/.bin/esbuild src/babylon/civilian-game.js --bundle --format=esm --target=es2022 --define:import.meta.url=location.href --outfile=/tmp/antes.js
+```
+
+Con los recursos de Play compilados, Chromium y Playwright instalados, ejecutá desde el `web` de la versión nueva el comando siguiente. La prueba habilita el acceso local a los objetos de simulación solo en las dos pestañas de prueba.
+
+```sh
+python3 tools/babylon/vehicle_frame_cost.py /tmp/antes.js /tmp/despues.js --chromium /usr/bin/chromium
+```
+
 ## Etapa 4 · GT y taxi
 
 [Comparar la conducción con sonido](manejo.mp4) · [Comparar los acabados de día y de noche](acabados.mp4)

@@ -45,8 +45,8 @@ for (const cap of [30, 60])
     let now = 0;
     const report = await driveReview(sim, settings, 520, () => (now += cpu.length === 60 ? 150 : 1000 / cap));
     assert.equal(cpu.length, 520);
-    assert.equal(cpu.slice(118, 230).filter((k) => k === 'KeyD').length, 112);
-    assert.equal(cpu.filter((k) => k === 'KeyW').length, 408);
+    assert.equal(cpu.slice(113, 224).filter((k) => k === 'KeyD').length, 111);
+    assert.equal(cpu.filter((k) => k === 'KeyW').length, 409);
     assert.equal(report.frameMs.count, (520 * cap) / 60);
     assert.equal(report.overBudget, 1);
     assert.equal(report.slowFrames.length, 1);

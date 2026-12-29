@@ -18,6 +18,7 @@ import uuid
 
 import config
 import lidar_catalog as lc
+import regional_lidar_retry as lidar_retry
 import world_grid as grid
 from regional_batch import select_region
 from regional_compose import compose
@@ -396,35 +397,36 @@ def recover(plan,state,packages):
     return results
 
 
-def stage_sources(batches,cache,download=lc.download):
-    """Resolve every unique sheet once per run; errors affect dependent batches only."""
-    require(cache.resolve()!=config.LIDAR_DIR.resolve(),"Do not stage into production LiDAR directory")
-    sources={}
-    for b in batches:
-        for s in b["sourcePlan"]["sources"]:
-            require(s["id"] not in sources or sources[s["id"]]==s,"Conflicting source identity")
-            sources[s["id"]]=s
-    ready={};errors={}
-    with lock(cache):
-        for sid,s in sorted(sources.items()):
+def stage_sources(batches, cache, download=lc.download, *, delays=()):
+    """Resolve each unique sheet under the cache lock, isolating failed dependencies."""
+    require(cache.resolve() != config.LIDAR_DIR.resolve(), "Do not stage into production LiDAR directory")
+    sources = {}
+    for batch in batches:
+        for sheet in batch["sourcePlan"]["sources"]:
+            sid = sheet["id"]
+            require(sid not in sources or sources[sid] == sheet, "Conflicting source identity")
+            sources[sid] = sheet
+    require(len({s["filename"] for s in sources.values()}) == len(sources), "Conflicting LAZ filenames")
+
+    def transfer(sid):
+        sheet = sources[sid]
+        path, marker = cache/sheet["filename"], cache/".sources"/(sid+".json")
+        signature = fingerprint(sheet)
+        if path.exists() and marker.exists():
             try:
-                p=cache/s["filename"]; marker=cache/".sources"/(sid+".json")
-                old=None
-                if marker.exists():
-                    try: old=read(marker)
-                    except (ValueError,OSError): pass
-                signature=fingerprint(s)
-                if p.exists() and marker.exists() and (old is None or old.get("source")!=signature
-                        or old.get("sha256")!=file_hash(p)):
-                    quarantine(p)
-                status=download(s,p)
-                info={"status":status,"sha256":file_hash(p),"bytes":p.stat().st_size}
-                lc.write_json(marker,{**info,"source":signature})
-                ready[sid]=info
-                print(f"LAZ {sid}: {status}",flush=True)
-            except Exception as e:
-                errors[sid]=str(e)
-    return ready,errors
+                old = read(marker)
+            except (ValueError, OSError):
+                old = {}
+            if old.get("source") != signature or old.get("sha256") != file_hash(path):
+                quarantine(path)
+        status = download(sheet, path)
+        info = {"status": status, "sha256": file_hash(path), "bytes": path.stat().st_size}
+        lc.write_json(marker, {**info, "source": signature})
+        print(f"LAZ {sid}: {status}", flush=True)
+        return info
+
+    with lock(cache):
+        return lidar_retry.stage(sources, transfer, delays)
 
 
 def run_stage(work,name,input_key,command,runner=subprocess.run):
@@ -506,7 +508,7 @@ def build_batch(b,state,cache,source_hashes,roofer,roofer_jobs):
     return progress
 
 
-def execute(plan,state,cache,roofer,workers,roofer_jobs,out):
+def execute(plan,state,cache,roofer,workers,roofer_jobs,out, *, recover_sources=False):
     validate_plan(plan)
     require(1<=workers<=4 and 1<=roofer_jobs<=4 and workers*roofer_jobs<=8,"Excessive build concurrency")
     state=state.resolve();cache=cache.resolve();out=out.resolve()
@@ -533,7 +535,11 @@ def execute(plan,state,cache,roofer,workers,roofer_jobs,out):
             if b["blocked"]:
                 statuses[b["id"]]={"id":b["id"],"state":"blocked","error":"Missing source coverage"}
             else: pending.append(b)
-        ready,errors=stage_sources(pending,cache) if pending else ({},{})
+        ready, errors = {}, {}
+        if pending and recover_sources:
+            ready, errors = stage_sources(pending, cache, lidar_retry.download, delays=lidar_retry.CAMPAIGN_DELAYS)
+        elif pending:
+            ready, errors = stage_sources(pending, cache)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             fut={}
             for b in pending:

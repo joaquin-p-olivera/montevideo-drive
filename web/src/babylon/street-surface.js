@@ -91,7 +91,7 @@ export const streetLight = `
 
 // Interpolate irregular patches of different aggregate ages. Position
 // the lattice in metres so the modulation spans multiple UV repeats.
-export function pavementResponse(road) {
+export function pavementResponse(road, finish) {
   return `
  let bedWorld: vec2f =fragmentInputs.vPositionW.xz;
  let bedPoint: vec2f =vec2f(dot(bedWorld,vec2f(.825,-.565)),dot(bedWorld,vec2f(.565,.825)))*${road ? 'vec2f(.16,.29)' : 'vec2f(.47,.39)'};
@@ -102,5 +102,21 @@ export function pavementResponse(road) {
 
  let bedTone: vec3f =mix(vec3f(.68,.71,.76),vec3f(1.19,1.13,1.05),bedAge);
  surfaceAlbedo*=bedTone;
+ ${
+   finish && (road || finish === 'sidewalk')
+     ? `
+ #ifdef ALBEDO
+ // Keep small stone pores when the repair tile spans several metres.
+ // Rotate the scan and use its mip chain instead of screen-space noise.
+ let chipUV: vec2f = vec2f(dot(bedWorld, vec2f(.69,.32)),dot(bedWorld,vec2f(-.32,.69)));
+ let stone: f32 = textureSample(albedoSampler,albedoSamplerSampler,chipUV).g;
+ let pigment: f32 = clamp((stone-${finish === 'road' ? '.35' : road ? '.52' : '.355'})*${road ? '3.2' : '4.2'},-.44,.51);
+ let chipWeight: f32 = 1.-smoothstep(.021,.16,length(fwidth(chipUV)));
+ let bedTint: vec3f = ${road ? 'vec3f(.69,.719,.825)' : 'vec3f(1.02,1.04,1.12)'};
+ surfaceAlbedo *= bedTint*(1.+pigment*chipWeight);
+ #endif
+ `
+     : ''
+ }
  `;
 }

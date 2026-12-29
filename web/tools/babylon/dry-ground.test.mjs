@@ -22,7 +22,11 @@ test('dry finishes follow the material weather switch, including paint', () => {
     }
   }
   for (const wet of [false, true, false]) {
-    dampPaving(mats, wet);
+    dampPaving(mats, wet, true);
+    const tile = mats.get('sidewalk');
+    assert.equal(tile.roughness, wet ? 0.43 : 0.94);
+    assert.equal(tile.environmentIntensity, wet ? 1.56 : 1);
+    assert.equal(mats.get('curb').roughness, wet ? 0.73 : 0.94);
     for (const mat of mats.values()) {
       const finish = mat.pluginManager.getPlugin('Dry ground');
       let weight;
