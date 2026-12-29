@@ -7,11 +7,30 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ..finishes.audit import decode
+from ..ktx2.subset import subset
 from . import pilot
 from .audit import DOCS, ROOT, compare, write
 
 
 class IntegrationTests(unittest.TestCase):
+    def test_showcase_package(self):
+        published = ROOT.parents[2] / "web/public/babylon/solano-ktx2"
+        if not published.is_dir():
+            self.skipTest("Run npm run build:babylon first")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            subset(ROOT, out, json.loads((DOCS / "showcase.json").read_text()))
+            for file in out.rglob("*"):
+                if not file.is_file():
+                    continue
+                relative = file.relative_to(out)
+                actual = (published / relative).read_bytes()
+                expected = file.read_bytes()
+                if file.suffix == ".glb":
+                    self.assertEqual(decode(expected), decode(actual), relative)
+                else:
+                    self.assertEqual(expected, actual, relative)
+
     def test_build_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
