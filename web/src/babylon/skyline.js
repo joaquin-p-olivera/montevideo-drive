@@ -20,7 +20,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import { indirect } from './bounce.js';
-import { daylightBalance, gradeStreet, lightStreet } from './play-light.js';
+import { daylightBalance, gradeStreet, lightStreet, streetEnergy } from './play-light.js';
 import { solar } from './solar.js';
 import { filmCube, centerSun, estuaryHaze } from './film.js';
 import { grade } from './daylight.js';
@@ -278,7 +278,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         base.b * (1 - lamps) + lamps * k * 0.74
       );
     }
-    set(night, style.bounce && !storm && !cloudy, sun.hour);
+    if (settings.detailedPlay) set(night, style.bounce, sun.hour, streetEnergy(sun, style));
+    else set(night, style.bounce && !storm && !cloudy, sun.hour);
     update(pilot.drive.state(), time);
     return night;
   }

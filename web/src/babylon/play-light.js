@@ -66,3 +66,27 @@ export function gradeStreet(image, post, sun, { cloudy, storm, wet }) {
   post.bloomWeight = 0.092 + 0.028 * dusk + 0.017 * lamps - (wet ? 0.018 : 0);
   return exposure;
 }
+
+// The ground and vertical receivers share the same sources but have
+// different responses to street lamps. Cloud still returns diffuse light.
+export function streetEnergy({ day, lamps, oblique }, { bounce, cloudy, storm, wet }) {
+  const sunlight = bounce ? day * (storm ? 0.17 : cloudy ? 0.32 : 1) * (1 - lamps) : 0;
+  const pavement = wet ? 0.72 : 1;
+  return {
+    ground: sunlight * (0.129 + 0.027 * oblique) * pavement + lamps * 0.32,
+    wall: sunlight * (0.93 + 0.12 * oblique) * pavement + lamps * 0.48,
+    lamps,
+    cover: storm ? 0.87 : cloudy ? 0.74 : 0,
+  };
+}
+
+// Source rasters already contain directional shade in daylight and a
+// canopy-only mask at night. Preserve the canopy under diffuse skies.
+export function blendStreet(out, day, night, { lamps, cover }) {
+  const diffuse = mix(cover, 1, lamps);
+  for (let i = 0; i < out.length; i += 4) {
+    for (let k = i; k < i + 3; k++) out[k] = Math.round(mix(day[k], night[k], lamps));
+    out[i + 3] = Math.round(mix(day[i + 3], night[i + 3], diffuse));
+  }
+  return out;
+}

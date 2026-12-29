@@ -7,6 +7,7 @@ import { irradianceField } from '../irradiance-field.mjs';
 import { lampHeads } from '../prop-instances.js';
 import { lampProfile, lampLevel } from '../light-profile.mjs';
 import { shopSpill } from '../shop-spill.js';
+import { blendStreet } from './play-light.js';
 import { solar } from './solar.js';
 
 const receivers = new Set([
@@ -105,11 +106,15 @@ export function indirect(scene, pilot, materials) {
   let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
   for (const mat of surfaces) new CrownShade(mat, wide);
-  function set(dark, enabled, hour) {
+  let blended, lastMix, lastCover;
+  let daytime = bounce.data;
+  function set(dark, enabled, hour, energy) {
     // The exported field uses a sun vector pointing out of the scene.
     // Only rebuild it on a clock change, never on the frame loop.
     const quarter = Math.round(hour * 4);
-    if (!dark && enabled && quarter !== lastQuarter) {
+    const useLamps = energy ? energy.lamps === 1 : dark;
+    const rebuild = !useLamps && enabled && quarter !== lastQuarter;
+    if (rebuild) {
       const [x, y, z] = solar(quarter / 4).direction;
       bounce.update({ x: -x, y: -y, z: -z });
       if (secondary) {
@@ -118,18 +123,32 @@ export function indirect(scene, pilot, materials) {
         pilot.bounceMs = performance.now() - begin;
       }
       spread?.(bounce.data);
-      day.update(bounce.data);
-      wallSource = undefined;
       lastQuarter = quarter;
     }
-    const source = dark ? lamps : bounce.data;
+    // Update only on a clock or weather change. Reuse the daylight
+    // texture and its sampler throughout twilight, including on walls.
+    if (!useLamps && (rebuild || energy?.lamps !== lastMix || energy?.cover !== lastCover)) {
+      daytime = bounce.data;
+      if (energy && (energy.lamps || energy.cover)) {
+        blended ??= new Uint8Array(lamps.length);
+        daytime = blendStreet(blended, bounce.data, lamps, energy);
+      }
+      day.update(daytime);
+      wallSource = undefined;
+      lastMix = energy?.lamps;
+      lastCover = energy?.cover;
+    }
+    const source = useLamps ? lamps : daytime;
     if (source !== wallSource) {
       walls.texture.update(wallField(bytes, source, ground.height));
       wallSource = source;
     }
-    walls.gain = dark ? 0.35 : enabled ? (courtyard ? 1.04 : wide ? 0.83 : spread ? 0.66 : 0.54) : 0;
-    const tex = dark ? night : day;
-    tex.level = dark ? 0.205 : enabled ? (courtyard ? 0.154 : wide ? 0.117 : spread ? 0.091 : 0.077) : 0;
+    walls.gain =
+      energy?.wall ?? (dark ? 0.35 : enabled ? (courtyard ? 1.04 : wide ? 0.83 : spread ? 0.66 : 0.54) : 0);
+    const tex = useLamps ? night : day;
+    tex.level =
+      energy?.ground ??
+      (dark ? 0.205 : enabled ? (courtyard ? 0.154 : wide ? 0.117 : spread ? 0.091 : 0.077) : 0);
     for (const mat of surfaces) mat.lightmapTexture = tex;
   }
   return { set, heads };
