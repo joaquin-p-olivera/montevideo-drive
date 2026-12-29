@@ -2,6 +2,8 @@
 
 [Seguimiento #468](https://github.com/joaquin-p-olivera/montevideo-drive/issues/468) · main 4778483 · [Showcase 99c10bf](https://github.com/joaquin-p-olivera/montevideo-drive/tree/99c10bf26e724a784fbf1bbd86165396bcf2e7b7)
 
+Ver [F0-108](../integration/ktx2/README.md) para ver la carga automática en el juego y comparar capturas.
+
 ## Publicar por modelo
 
 Los 30 KTX2 de #463 quedan disponibles para toda la biblioteca. Al cruzar la lista de publicación de #466 con las imágenes de los GLB, aparecen **12 KTX2 y 8 PNG** en 54 GLB de tres niveles. Los 12 cubren color de apartamentos, interiores y comercios, corteza y dos mapas por familia de balcones, contenedores, entradas y ventanas. Se conservan los 20 PNG como respaldo. La suma de texturas únicas para un lector compatible baja de 9.870.279 a 5.521.999 bytes (44,1 %). Son archivos publicados potencialmente utilizables, sin contar modelos, decodificador ni cachés. La descarga efectiva depende del recorrido.

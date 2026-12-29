@@ -1,5 +1,5 @@
-import { releaseUnusedMaps } from './kit-textures.js';
-import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
+import { loadSolano, releaseUnusedMaps } from './kit-textures.js';
+import { Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
 import { CanopyWind } from './rivera-models.js';
 
@@ -109,8 +109,8 @@ function finish(material) {
 
 async function layer(scene, shadow, finishes, sites, lod) {
   const { family, model } = sites[0];
-  const url = './models/buceo/solano/' + family + '/' + model + '-' + lod + '.glb';
-  const kit = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' });
+  const url = family + '/' + model + '-' + lod + '.glb';
+  const kit = await loadSolano(url, scene);
   const parts = kit.meshes.filter((mesh) => mesh.getTotalVertices());
   const matrices = new Float32Array(sites.length * 16);
   let triangles = 0;

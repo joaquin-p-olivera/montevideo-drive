@@ -605,8 +605,11 @@ export async function district(enhanced = false, pilot = null) {
   const signals = new TrafficLights(props.lights, city.arrays, ground);
   signals.update(0);
   const stands = pruneTrees(props.trees, signals.items);
-  blockTrees(stands, pilot?.blockSites);
-  if (pilot?.showcase) pilot.riveraStands = stands;
+  // Only Showcase suppresses the original ash trees via the Rivera inventory.
+  if (pilot?.showcase) {
+    blockTrees(stands, pilot.blockSites);
+    pilot.riveraStands = stands;
+  }
   const trees = treeInstances(stands, props.species, { ...tree, terminal: true }, 'summer');
   const buildings = integral ? buildingLayers(city, ground, details) : null;
   if (buildings) Object.assign(pilot.facades, buildings.stats);
