@@ -1,0 +1,202 @@
+{
+  "js": {
+    "tree": {
+      "count": 1836,
+      "openCenters": 1793,
+      "starts": 7110,
+      "without": 6816,
+      "with": 0,
+      "minGap": 0.31,
+      "unavailable": [
+        {
+          "index": 1798,
+          "x": -56.5,
+          "y": 499.5,
+          "roof": 25
+        }
+      ]
+    },
+    "palm": {
+      "count": 275,
+      "openCenters": 274,
+      "starts": 1085,
+      "without": 1083,
+      "with": 0,
+      "minGap": 0.3102,
+      "unavailable": []
+    },
+    "lamp": {
+      "count": 457,
+      "openCenters": 431,
+      "starts": 1731,
+      "without": 1628,
+      "with": 0,
+      "minGap": 0.3101,
+      "unavailable": [
+        {
+          "index": 153,
+          "x": -159.27,
+          "y": 142.84,
+          "roof": 29
+        },
+        {
+          "index": 331,
+          "x": -24.42,
+          "y": 467.63,
+          "roof": 24
+        },
+        {
+          "index": 409,
+          "x": 201.64,
+          "y": 389.52,
+          "roof": 20
+        }
+      ]
+    },
+    "signal": {
+      "count": 30,
+      "openCenters": 30,
+      "starts": 120,
+      "without": 119,
+      "with": 0,
+      "minGap": 0.3267,
+      "unavailable": []
+    },
+    "name": {
+      "count": 69,
+      "openCenters": 68,
+      "starts": 272,
+      "without": 263,
+      "with": 0,
+      "minGap": 0.3105,
+      "unavailable": []
+    },
+    "stop": {
+      "count": 29,
+      "openCenters": 29,
+      "starts": 113,
+      "without": 113,
+      "with": 0,
+      "minGap": 0.33,
+      "unavailable": []
+    },
+    "post": {
+      "count": 15,
+      "openCenters": 15,
+      "starts": 59,
+      "without": 58,
+      "with": 0,
+      "minGap": 0.3103,
+      "unavailable": []
+    },
+    "bollard": {
+      "count": 4,
+      "openCenters": 4,
+      "starts": 16,
+      "without": 16,
+      "with": 0,
+      "minGap": 0.3283,
+      "unavailable": []
+    }
+  },
+  "rapier": {
+    "tree": {
+      "count": 1836,
+      "openCenters": 1793,
+      "starts": 7110,
+      "without": 6816,
+      "with": 0,
+      "minGap": 0.3135,
+      "unavailable": [
+        {
+          "index": 1798,
+          "x": -56.5,
+          "y": 499.5,
+          "roof": 25
+        }
+      ]
+    },
+    "palm": {
+      "count": 275,
+      "openCenters": 274,
+      "starts": 1085,
+      "without": 1083,
+      "with": 0,
+      "minGap": 0.3138,
+      "unavailable": []
+    },
+    "lamp": {
+      "count": 457,
+      "openCenters": 431,
+      "starts": 1731,
+      "without": 1628,
+      "with": 0,
+      "minGap": 0.3136,
+      "unavailable": [
+        {
+          "index": 153,
+          "x": -159.27,
+          "y": 142.84,
+          "roof": 29
+        },
+        {
+          "index": 331,
+          "x": -24.42,
+          "y": 467.63,
+          "roof": 24
+        },
+        {
+          "index": 409,
+          "x": 201.64,
+          "y": 389.52,
+          "roof": 20
+        }
+      ]
+    },
+    "signal": {
+      "count": 30,
+      "openCenters": 30,
+      "starts": 120,
+      "without": 119,
+      "with": 0,
+      "minGap": 0.3138,
+      "unavailable": []
+    },
+    "name": {
+      "count": 69,
+      "openCenters": 68,
+      "starts": 272,
+      "without": 263,
+      "with": 0,
+      "minGap": 0.314,
+      "unavailable": []
+    },
+    "stop": {
+      "count": 29,
+      "openCenters": 29,
+      "starts": 113,
+      "without": 113,
+      "with": 0,
+      "minGap": 0.3138,
+      "unavailable": []
+    },
+    "post": {
+      "count": 15,
+      "openCenters": 15,
+      "starts": 59,
+      "without": 58,
+      "with": 0,
+      "minGap": 0.3139,
+      "unavailable": []
+    },
+    "bollard": {
+      "count": 4,
+      "openCenters": 4,
+      "starts": 16,
+      "without": 16,
+      "with": 0,
+      "minGap": 0.314,
+      "unavailable": []
+    }
+  }
+}

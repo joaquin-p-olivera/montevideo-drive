@@ -51,16 +51,37 @@ export function roadSampler({ road_pos: p, road_idx, road_concrete_idx }) {
   };
 }
 
+// Only query paving outside the carriageway. In the raw survey, some
+// sidewalk triangles climb to a neighbouring roof. Limit those outliers
+// relative to a nearby road while retaining the measured height at ramps.
+export function pavementSampler(ground, arrays) {
+  const sample = roadSampler({ road_pos: arrays.sidewalk_pos, road_idx: arrays.sidewalk_idx });
+  return (x, y) => {
+    const z = sample(x, y);
+    if (z === undefined) return;
+    const terrain = ground.heightAt(x, y);
+    for (const d of [0.4, 1.1, 2.2]) {
+      const road =
+        ground.roadAt(x + d, y) ??
+        ground.roadAt(x - d, y) ??
+        ground.roadAt(x, y + d) ??
+        ground.roadAt(x, y - d);
+      if (road !== undefined) return Math.min(z, road + 0.17 + 0.035 * d);
+    }
+    return Math.min(z, terrain + 0.18);
+  };
+}
+
 // Least-squares fit to the four contact patches. Heading rotates about
 // World Y, pitch about local Z and roll about the resulting forward axis.
-export function wheelPose(ground, x, y, heading, axles = [1.3, 0.72]) {
+export function wheelPose(ground, x, y, heading, axles = [1.3, 0.72], patches) {
   const [a, b] = axles,
     c = Math.cos(heading),
     s = Math.sin(heading);
   const sample = (u, v) => {
     const e = x + c * u - s * v,
       n = y + s * u + c * v;
-    return ground.roadAt?.(e, n) ?? ground.heightAt(e, n);
+    return ground.roadAt?.(e, n) ?? ground.walkAt?.(e, n) ?? ground.heightAt(e, n);
   };
   const fl = sample(a, b),
     fr = sample(a, -b),
@@ -68,7 +89,15 @@ export function wheelPose(ground, x, y, heading, axles = [1.3, 0.72]) {
     rr = sample(-a, -b);
   const z = (fl + fr + rl + rr) / 4;
   if (Math.max(fl, fr, rl, rr) - Math.min(fl, fr, rl, rr) > 0.9) {
-    return { z: sample(0, 0), pitch: 0, roll: 0 };
+    const center = sample(0, 0);
+    patches?.fill(center);
+    return { z: center, pitch: 0, roll: 0 };
+  }
+  if (patches) {
+    patches[0] = fl;
+    patches[1] = fr;
+    patches[2] = rl;
+    patches[3] = rr;
   }
   const pitch = Math.atan2(fl + fr - rl - rr, 4 * a);
   const roll = Math.atan2((fl + rl - fr - rr) * Math.cos(pitch), 4 * b);

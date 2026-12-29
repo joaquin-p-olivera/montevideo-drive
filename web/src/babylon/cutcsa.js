@@ -1,3 +1,4 @@
+import { FleetSurface } from './fleet-surfaces.js';
 import { torinoRig } from './torino.js';
 import { reflectorSkin, wheelSkin } from './bus-trim.js';
 import { foldingDoors, finishPaint, beamSpill } from './bus-fittings.js';
@@ -174,6 +175,7 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
       mat.clearCoat.isEnabled = true;
     }
     if (name === 'bus-body') {
+      new FleetSurface(mat, { bus: true });
       mat.clearCoat.isEnabled = true;
       mat.clearCoat.roughness = 0.21;
       mat.metallic = 0.125;
@@ -182,6 +184,7 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
     }
     if (glass) {
       mat.metadata = { busGlazing: true };
+      new FleetSurface(mat, { bus: true, glass: true });
       mat.albedoColor = new Color3(0.024, 0.053, 0.069);
       mat.environmentIntensity = 1.12;
       mat.metallic = 0.43;
@@ -257,10 +260,10 @@ export function busRenderer(scene, driver, texture, geometry, contact, asset) {
   const dash = electric && texture ? electricDash(scene, close.group, texture) : null;
   if (asset) {
     const glazing = materials.get('bus-glass');
-    glazing.roughness = 0.235;
-    glazing.clearCoat.intensity = 0.24;
+    glazing.roughness = 0.15;
+    glazing.clearCoat.intensity = 0.59;
     glazing.metallic = 0.24;
-    glazing.environmentIntensity = 0.82;
+    glazing.environmentIntensity = 1.03;
   }
   const torino = asset && torinoRig(scene, root, asset, driver, texture, materials.get('bus-glass'));
   if (torino) close.occupant.parent = root;

@@ -178,6 +178,7 @@ export class DrivingState {
   place(x, y, heading) {
     this.pos.set(x, y);
     this.heading = heading;
+    this.load?.reset();
     this.drive?.reset();
     this.yawRate = this.wheelAngle = this.slide = this.pressure = 0;
     this.steer = 0;
@@ -208,6 +209,7 @@ export class DrivingState {
       brake: input.down('Space'),
       handbrake: input.down('KeyX'),
       wet: this.wet,
+      load: this.load,
     };
     const next = this.drive
       ? this.drive.advance(dt, controls)
@@ -238,7 +240,7 @@ export class DrivingState {
       this.drive?.reset();
     }
 
-    const pose = wheelPose(this.ground, this.pos.x, this.pos.y, this.heading, this.axles);
+    const pose = wheelPose(this.ground, this.pos.x, this.pos.y, this.heading, this.axles, this.load?.patches);
     this.z = pose.z;
     this.roll = pose.roll;
     this.pitch = pose.pitch;

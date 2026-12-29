@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { assetStreams } from '../../src/babylon/asset-streams.js';
-import { NullEngine, Scene, Mesh } from '@babylonjs/core';
+import { Material, NullEngine, Scene, Mesh } from '@babylonjs/core';
 import { CAR_TYPES, carContact } from '../../src/carmodels.js';
 import { rig } from '../../src/babylon/blocks.js';
 import { assembleHero } from '../../src/babylon/hero.js';
@@ -36,6 +36,11 @@ test('GT sedan fits the existing axles, casts and steers without extra v3 shells
       0
     );
     assert.ok(casters.has(scene.getMeshByName('GT paint')));
+    const glass = scene.getMeshByName('GT glass').material;
+    assert.equal(glass.sideOrientation, Material.CounterClockWiseSideOrientation);
+    assert.ok(glass.backFaceCulling && glass.alpha < 1 && glass.needDepthPrePass);
+    assert.ok(glass.clearCoat.isEnabled);
+    assert.ok(glass.pluginManager.getPlugin('Coach finish'));
     assert.ok(!casters.has(scene.getMeshByName('GT glass')));
     assert.ok(![...casters].some((m) => m.isDisposed()));
     const tyres = scene.meshes.filter((m) => m.name.startsWith('GT tyre'));

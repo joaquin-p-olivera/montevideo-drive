@@ -124,6 +124,10 @@ function crownGeometry(n, rise, droop, width, tilt) {
   return Geo.combine(parts);
 }
 
+export function palmBaseRadius(species) {
+  return SPECIES[species].tr * 1.15;
+}
+
 const SPECIES = [
   // trunk radius (m), crown radius (m), fronds, rise, droop, width, fan, leaf color, trunk color, skirt
   {
@@ -234,7 +238,7 @@ export function palmInstances(palms, decorate) {
     const mine = palms.filter((p) => p[4] === k);
     if (!mine.length) return;
     // trunk: unit height, slightly flared base; scaled per palm to its height
-    const trunkGeo = Geo.cylinder(sp.tr * 0.85, sp.tr * 1.15, 1, 10, 4).translate(0, 0.5, 0);
+    const trunkGeo = Geo.cylinder(sp.tr * 0.85, palmBaseRadius(k), 1, 10, 4).translate(0, 0.5, 0);
     // Keep the same triangle budget. Compress the bottom ring interval
     // to put the root flare at the pavement, not halfway up the shaft.
     const shaft = trunkGeo.attributes.position;

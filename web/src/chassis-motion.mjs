@@ -1,8 +1,8 @@
 // Sprung body relative to the road plane through the four wheel contacts.
 // Natural frequency (rad/s), damping ratio and radians per m/s² of load.
 const standard = { frequency: 16, damping: 0.85, roll: 0.004, pitch: 0.0025 };
-const sport = { frequency: 13.5, damping: 0.74, roll: 0.0044, pitch: 0.003 };
-const comfort = { frequency: 10, damping: 0.61, roll: 0.0068, pitch: 0.0042 };
+const sport = { frequency: 12, damping: 0.61, roll: 0.0052, pitch: 0.00345 };
+const comfort = { frequency: 9.3, damping: 0.535, roll: 0.0075, pitch: 0.0046 };
 
 export class ChassisMotion {
   constructor([halfLength, halfTrack], model) {
@@ -57,8 +57,9 @@ export class ChassisMotion {
       Math.abs(this.roll) * (this.halfTrack + 0.12) +
       Math.abs(this.pitch) * this.halfLength +
       Math.abs(this.lift);
-    if (excursion > 0.04) {
-      const scale = 0.04 / excursion;
+    const remaining = 0.04 - Math.abs(road?.load?.twist ?? 0);
+    if (excursion > remaining) {
+      const scale = remaining / excursion;
       this.roll *= scale;
       this.pitch *= scale;
       this.lift *= scale;
