@@ -19,6 +19,26 @@ Probá dar un toque corto a A o D por encima de 43 km/h. La dirección entra má
 
 [Escuchar la muestra del motor](motor.mp3). Son diez segundos sintetizados con el mezclador Web Audio del juego y una secuencia de velocidad programada. Incluye el relé de los señaleros, ralentí, aceleración hasta 26 m/s, cambios de marcha, desaceleración y frenado.
 
+## Etapa 4 · GT y taxi
+
+[Comparar la conducción con sonido](manejo.mp4) · [Comparar los acabados de día y de noche](acabados.mp4)
+
+Al frenar en curva, el eje trasero pierde carga. Al invertir el giro, el peso tarda en pasar al otro lado. Al pisar un cordón con una rueda, el auto se inclina y pierde algo de agarre hasta asentarse. El GT tiene una suspensión más firme y el taxi tarda más en estabilizarse. La cámara de seguimiento acompaña parte del movimiento.
+
+Los cuatro puntos de contacto determinan la altura y la inclinación. El recorrido diagonal se limita a 38 mm por rueda. La transferencia de carga y el agarre se aproximan con un modelo de dos ejes. No hay simulación de cuatro resortes independientes.
+
+| Inicio | Prueba en Play | Entrada a 60 Hz |
+| --- | --- | --- |
+| 0 s | GT a 48 km/h de día | A durante 20 pasos, D durante 40, A durante 20 y W durante 40 |
+| 4 s | Taxi a 60 km/h de día | Espacio hasta detenerse |
+| 8,4 s | Taxi a 18 km/h junto al cordón | Avanzar por inercia desde (-110,6530, 189,8232), rumbo 0,25 rad |
+| 12,3 s | Taxi a 48 km/h de noche | Mismo zigzag del GT |
+| 16,3 s | GT a 60 km/h de noche y con lluvia | Espacio hasta detenerse |
+
+Se comparó el commit `cf97e76` con esta rama en Play WebGL 2 sin tránsito, a las 13 y a las 22 h. Se fijaron la velocidad inicial y el encuadre externo para aislar la respuesta de los vehículos. Se capturó un cuadro cada seis pasos (10 fps). La pausa repite el cuadro de mayor inclinación de la etapa 4 y muestra los máximos de cada pasada calculados a 60 Hz. El audio se sintetizó con el mezclador del juego y los datos de la nueva pasada.
+
+El segundo video reúne vistas fijas con la misma cámara en ambas versiones. Mirá la transparencia del parabrisas y la luneta, las líneas del desempañador y los reflejos en la pintura. También cambian las ópticas, los neumáticos y el sombreado junto a los guardabarros.
+
 ## Adherencia y derrapes
 
 [Ver la prueba del GT y el taxi en seco y con lluvia](derrapes.mp4)
