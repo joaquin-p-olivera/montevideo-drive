@@ -26,7 +26,10 @@ def threshold():
     return [x, y, tx, ty, 1.20]
 
 
-def capture(path, variant, mode, sequence=None, query="", weather="clear", *, play=False, fixed_exposure=True):
+def capture(
+    path, variant, mode, sequence=None, query="", weather="clear", *,
+    play=False, fixed_exposure=True, quality="ultra"
+):
     path.mkdir(parents=True, exist_ok=True)
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -67,7 +70,7 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear", *, pl
             ),
         )
         if play:
-            url = f'play.html?test=1&quality=ultra&hour=16&weather={weather}&fps=30&vehicle=gt'
+            url = f'play.html?test=1&quality={quality}&hour=16&weather={weather}&fps=30&vehicle=gt'
             if fixed_exposure:
                 url += '&exposure=fixed'
         else:
@@ -130,6 +133,8 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear", *, pl
 
         if sequence:
             sequence(page, resize, snap, set_hour)
+        if errors:
+            raise RuntimeError(errors)
         if mode in ('all', 'motion', 'drive'):
             resize(1280)
             for i in range(60):
