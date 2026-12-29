@@ -1,5 +1,6 @@
 # F0-122 · Suelo seco de Rivera y Donizetti
 
+> [Ajuste posterior del cordón de TaTa pedido por DA](cordon/README.md). Las láminas y las pasadas de esta página conservan el control original.
 [Pedido de DA](https://github.com/joaquin-p-olivera/montevideo-drive/issues/544) · [Criterios de revisión](https://github.com/joaquin-p-olivera/montevideo-drive/pull/543)
 
 Control `1cc78be` tras #536 y propuesta `868d9ce`. Capturas de Play WebGPU a las 12, despejado, exposición fija, calidad alta y asfalto 4096. Ambas series conservan la luz de la misma base, sin incorporar #540. El modo de prueba fija las cámaras. En Play detallado el acabado se aplica directamente, sin un selector nuevo.
