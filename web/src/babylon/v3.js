@@ -49,6 +49,7 @@ if (integral) {
 }
 const keys = new Set();
 const driveKeys = new Set([
+  'KeyX',
   'KeyW',
   'KeyS',
   'KeyA',

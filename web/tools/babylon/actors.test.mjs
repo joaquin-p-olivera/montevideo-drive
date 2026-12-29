@@ -109,6 +109,44 @@ test('WebGPU actors use the local GLBs, walkways, signals and directed traffic',
   }
 });
 
+for (const integral of [false, true]) {
+  test(`Rivera turn on wet roads with live traffic (integral=${integral})`, async (t) => {
+    const { city, ground, actors } = await district(t, integral);
+    const start = { x: -113.429369435, y: 187.6618306634, heading: 0.559 };
+    for (const model of ['gt', 'taxi']) {
+      const drive = createDrive(city, ground, { ...start, model }, integral);
+      drive.setVehicles(actors.vehicles);
+      for (const wet of [0.65, 1]) {
+        drive.reset();
+        actors.reset();
+        actors.update(0, drive.state(), 1);
+        const advance = route({
+          drive,
+          engine: { setPose() {} },
+          step(dt, keys) {
+            drive.car.wet = wet;
+            drive.step(dt, keys);
+            const state = drive.state();
+            assert.ok(!state.collided, `Contact on ${model} with wet=${wet} at ${state.distance} m`);
+            assert.ok(Number.isFinite(ground.roadAt(state.x, state.y)));
+            actors.update(dt, state, 1);
+          },
+        });
+        advance(260 / 60);
+        advance(520 / 60);
+        const { x, y, distance, heading } = drive.state();
+        assert.ok(Math.abs(heading + 0.93) < 0.02);
+        if (model === 'taxi') {
+          assert.ok(distance > (wet === 1 ? 90 : 105));
+        } else {
+          assert.ok(distance > 115);
+          assert.ok(Math.hypot(x + 34.42, y - 116.59) < 2, 'Arrive at Verdi');
+        }
+      }
+    }
+  });
+}
+
 test('full Buceo populations, parked LODs and an unobstructed filmed run in all five profiles', async (t) => {
   const { scene, city, ground, actors } = await district(t, true);
   const start = { x: -113.429369435, y: 187.6618306634, heading: 0.559 };

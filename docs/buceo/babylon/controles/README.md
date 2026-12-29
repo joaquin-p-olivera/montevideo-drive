@@ -7,6 +7,7 @@ Para probar los controles en el juego de escritorio, abrí [Rivera a las 22 h](h
 | W / S | Acelerar / frenar y luego retroceder. Shift ya no da potencia extra. |
 | A / D | Girar a izquierda / derecha. También sirven las flechas. |
 | Espacio | Frenar incluso con el acelerador apretado. |
+| X | Mantener para aplicar el freno de mano del GT o del taxi. Soltar para recuperar agarre. |
 | Q / E | Señalero izquierdo / derecho. Repetí la tecla para apagarlo. |
 | B | Encender o apagar las balizas. Reemplazan al señalero activo. |
 | L | Pasar de automático a baja, alta, apagado y volver a automático. |
@@ -17,6 +18,31 @@ Al completar un giro hacia el lado indicado y enderezar el volante, se cancela e
 Probá dar un toque corto a A o D por encima de 43 km/h. La dirección entra más gradualmente y se centra antes al soltar. El efecto aumenta hasta unos 79 km/h. A baja velocidad se conserva la respuesta para maniobrar.
 
 [Escuchar la muestra del motor](motor.mp3). Son diez segundos sintetizados con el mezclador Web Audio del juego y una secuencia de velocidad programada. Incluye el relé de los señaleros, ralentí, aceleración hasta 26 m/s, cambios de marcha, desaceleración y frenado.
+
+## Adherencia y derrapes
+
+[Ver la prueba del GT y el taxi en seco y con lluvia](derrapes.mp4)
+
+Para probarlo en Play, elegí el GT o el taxi y buscá un tramo despejado. A 50 km/h, soltá W, empezá a girar con A y mantené X durante medio segundo. Soltá A y X, corregí suavemente con D y volvé a acelerar cuando se enderece el auto. Para repetir hacia la derecha, invertí A y D. Espacio sigue siendo el freno de servicio y tiene prioridad sobre X.
+
+En el menú de clima, **Despejado** y **Nublado** usan asfalto seco. **Tras la lluvia** mantiene humedad residual. **Lluvia** reduce más la tracción, el agarre en curva y la eficacia del frenado. El cambio se aplica al volver a manejar. En el GT se simuló tracción trasera y en el taxi, delantera. El GT puede perder la cola al acelerar en plena curva y el taxi tiende a abrir la trayectoria.
+
+La cámara acompaña parte de la trayectoria durante el derrape. Con X se frenan las ruedas traseras y dejan dos huellas temporales en la calzada. En mojado se atenúan las huellas y el chirrido de los neumáticos y aumenta el ruido de rodadura.
+
+### Mediciones en Rivera y Solano López
+
+| Inicio | Maniobra | Seco | Lluvia |
+| --- | --- | ---: | ---: |
+| 0 s | GT desde 50 km/h con X | 23,5° | 40,8° |
+| 5,2 s | Taxi desde 50 km/h con X | 11,7° | 23,7° |
+| 10,4 s | GT desde 60 km/h acelerando en curva sin X | 1,1° | 18,7° |
+| 15,6 s | Taxi desde 60 km/h con Espacio | 17,9 m | 27,5 m |
+
+El ángulo máximo mide la separación entre el eje longitudinal y la dirección de avance simulada. La distancia de frenado empieza al pulsar Espacio. Son datos del juego sobre la pendiente del cruce. Las dos tomas usan las mismas teclas, posición y velocidad inicial, sin tránsito.
+
+La simulación corre a 60 Hz. Chromium WebGL 2 capturó una imagen cada seis pasos con la cámara exterior alineada con la avenida. La pausa después de cada maniobra deja leer el resultado. El sonido se generó con el sintetizador de Play y la telemetría de la toma en seco para el primer giro y de las tomas con lluvia para el resto.
+
+Para repetir las pruebas automáticas desde `web`, ejecutá `node --test tools/babylon/traction.test.mjs`.
 
 ## Manejo y suspensión
 

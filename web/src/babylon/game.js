@@ -771,7 +771,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         if (start && !drive.restore(start)) throw Error('Obstructed study start');
         const forward = new Set(['KeyW']);
         for (let i = 0; i < Math.round(seconds * 60); i++)
-          sim.step(1 / 60, start ? forward : routeKeys(i, drive.model));
+          sim.step(1 / 60, start ? forward : routeKeys(i, drive.model, drive.car.wet));
         nav.update(0);
         await sim.ready();
         present();
