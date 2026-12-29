@@ -143,7 +143,7 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
       run(walker, stride?.run, walker.walkSpeed !== undefined ? stride?.phase : undefined);
     // The playable walker can leave the ground. Blend into the suspended
     // part of the run clip without advancing the planted-foot odometer.
-    if (walker?.flight) run(walker, walker.flight, 5 / 23);
+    if (walker?.flight) run(walker, walker.flight, walker.flightPhase ?? 5 / 23);
     face?.move(time, motion.phase, motion.standing, stride?.run ?? walker?.run ?? 0, reaction);
     previousWalker = walker;
     if (!reaction) return;

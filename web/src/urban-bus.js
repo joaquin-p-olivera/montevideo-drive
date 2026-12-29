@@ -34,8 +34,8 @@ function face(end, z, y, d = 0) {
 // Keep only wheel state alive once the temporary authoring buffers
 // have been combined and uploaded.
 function bindWheels(wheels) {
-  return (distance) => {
-    wheels.place(0, distance, 0);
+  return (distance, steer = 0) => {
+    wheels.place(0, distance, steer);
     wheels.commit(1);
   };
 }
@@ -43,6 +43,7 @@ function bindWheels(wheels) {
 export function busModel(near, variant) {
   const electric = variant === 'electric';
   const sections = { body: [], glass: [], front: [], rear: [] };
+  if (electric) Object.assign(sections, { main: [], left: [], right: [], reverse: [] });
   const steps = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 
   // Merge by finish, including the small fittings. Glass vertex values
@@ -63,7 +64,7 @@ export function busModel(near, variant) {
       c.setXYZ(i, color.r * f, color.g * f, color.b * f);
     }
     g.setAttribute('color', c);
-    if (!variant || key !== 'front') g.deleteAttribute('uv');
+    if (!variant || (key !== 'front' && key !== 'main')) g.deleteAttribute('uv');
     sections[key].push(g.index ? g.toNonIndexed() : g);
   }
   function box(x, y, z, w, h, d, tint, r = 0, key = 'body') {
@@ -490,7 +491,7 @@ export function busModel(near, variant) {
   model.userData.roll = bindWheels(wheels);
   model.userData.roll(0);
   for (const key of Object.keys(sections)) {
-    const mesh = new Geo.Part(batch(key), carMaterials[key === 'driver' ? 'body' : key]);
+    const mesh = new Geo.Part(batch(key), carMaterials[key] ?? carMaterials.body);
     mesh.name = 'bus-' + key;
     mesh.castShadow = key === 'body';
     mesh.receiveShadow = true;

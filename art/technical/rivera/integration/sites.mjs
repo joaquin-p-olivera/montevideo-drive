@@ -1,3 +1,4 @@
+import { blockStops } from '../../../../web/src/rivera-lab/stop-sites.js';
 import { URL } from 'node:url';
 import process from 'node:process';
 // Exercise the same static placement functions as rivera-block.test.mjs.
@@ -33,5 +34,6 @@ const shop = { tenant: 'coffee', room: 'cafe' };
 solanoDetails(city, ground, undefined, undefined, true, true, true, shop, sites);
 const lights = new TrafficLights(props.lights, city.arrays, ground);
 blockTrees(pruneTrees(props.trees, lights.items), sites);
+blockStops(props.stops, sites);
 blockContainers(props.containers, sites);
 process.stdout.write(JSON.stringify({ blockAssets, sites, shop }));

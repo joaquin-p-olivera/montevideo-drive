@@ -48,10 +48,10 @@ export function taxiLight(shell, materials) {
         const front = point.local.x > 0,
           side = Math.sign(point.local.z);
         const x = front ? 5.84 : -5.91,
-          z = 1.11 * side;
+          z = (player.electric ? (front ? 1.034 : 0.88) : 1.11) * side;
         point.world.set(
           bus.x + 116 + c * x + s * z,
-          bus.y - 15 + pitch * x + (front ? 1.14 : 1.46),
+          bus.y - 15 + pitch * x + (player.electric ? (front ? 0.69 : 1.165) : front ? 1.14 : 1.46),
           bus.z + 188 - s * x + c * z
         );
         point.amber = flashing === 2 || flashing === -side ? filament * (1.35 + 0.8 * night) : 0;

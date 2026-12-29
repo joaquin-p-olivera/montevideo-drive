@@ -51,9 +51,9 @@ sidewalks/paint.png,18,0,822931,0,quality
 sidewalks/surface.png,18,0,797564,0,size
 signals/paint.png,9,0,472397,153619,selected
 signals/surface.png,9,0,9357,0,size
-stops/normal.png,9,0,136282,120851,selected
-stops/paint.png,9,0,569713,185915,selected
-stops/surface.png,9,0,558802,415803,selected
+stops/normal.png,9,1,136282,120851,selected
+stops/paint.png,9,1,569713,185915,selected
+stops/surface.png,9,1,558802,415803,selected
 surface.png,9,1,382606,0,size
 trees/bark.png,9,1,209171,73262,selected
 trees/sprays.png,9,1,106534,0,alpha

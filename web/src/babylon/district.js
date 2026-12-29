@@ -620,7 +620,7 @@ export async function district(enhanced = false, pilot = null) {
         ...(integral ? coast : palmInstances(riveraPalms(details, ground, props.palms))),
       ]
     : [];
-  const streets = integral ? streetLayers(props, ground) : null;
+  const streets = integral ? streetLayers(props, ground, pilot.blockSites) : null;
   if (streets) Object.assign(pilot.facades, streets.stats);
   const parts = [
     ...details,

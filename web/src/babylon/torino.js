@@ -51,13 +51,13 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
   heads.emissiveTexture = paint.albedoTexture;
   tails.emissiveTexture = paint.albedoTexture;
   const lamps = {};
-  for (const id of ['main', 'left', 'right']) {
+  for (const id of ['main', 'left', 'right', 'instruments']) {
     const lens = (lamps[id] = new PBRMaterial('027 ' + id, scene));
     lens.albedoTexture = paint.albedoTexture;
     lens.backFaceCulling = false;
     lens.roughness = 0.24;
   }
-  const dash = telltales(scene, group, texture);
+  const dash = telltales(lamps.instruments, texture);
   let steering;
   const axis = new Vector3(-0.32, 0.285, 0).normalize();
   const axles = [],
