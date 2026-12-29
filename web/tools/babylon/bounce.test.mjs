@@ -42,3 +42,19 @@ test('shop spill follows the front side of each registered bay and saturates wit
   assert.equal(full[at(0, 1)], 255);
   assert.equal(streetPools([], grid, [{ ...bay, angle: Math.PI }])[at(0, 1)], 0);
 });
+
+test('Play keeps lamp peaks but reduces overlap and preserves the shop spill', () => {
+  const grid = { nx: 65, ny: 65, w: 65, h: 65, cell: 1 };
+  const heads = [
+    [0, 0],
+    [32, 0],
+  ];
+  const standard = streetPools(heads, grid);
+  const play = streetPools(heads, grid, [], true);
+  const origin = 4 * (32 * 65 + 32);
+  assert.equal(play[origin], standard[origin]);
+  assert.ok(play[origin + 1] < standard[origin + 1]);
+  assert.ok(play[origin + 64] < standard[origin + 64] * 0.6);
+  const bay = { position: [0, 0, 0], width: 3, height: 2.7, angle: 0, tint: 0xfff4e2 };
+  assert.deepEqual(streetPools([], grid, [bay], true), streetPools([], grid, [bay]));
+});

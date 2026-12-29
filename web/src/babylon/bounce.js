@@ -33,7 +33,7 @@ export function groundCoords(group, ground) {
   }
 }
 
-export function streetPools(heads, { nx, ny, w, h, cell }, openings = []) {
+export function streetPools(heads, { nx, ny, w, h, cell }, openings = [], focused = false) {
   const direct = new Float32Array(nx * ny),
     scattered = new Float32Array(nx * ny);
   for (const [x, y] of heads) {
@@ -54,12 +54,14 @@ export function streetPools(heads, { nx, ny, w, h, cell }, openings = []) {
   // are temporary, so no extra map or draw is needed at night.
   shopSpill(out, nx, ny, w, h, openings);
   for (let i = 0; i < nx * ny; i++) {
-    const t = Math.min(240, lampLevel(direct[i], scattered[i]));
+    // Restrict overlap to a weak skirt. Keep distinct amber pools
+    // even where two sides of a crossing have their own lamp heads.
+    const t = Math.min(240, lampLevel(direct[i], focused ? scattered[i] * 0.21 : scattered[i]));
     const warm = out[4 * i + 2],
       cool = out[4 * i + 3];
     out[4 * i] = Math.min(255, t + 0.94 * warm + 0.73 * cool);
-    out[4 * i + 1] = Math.min(255, 0.81 * t + 0.75 * warm + 0.82 * cool);
-    out[4 * i + 2] = Math.min(255, 0.59 * t + 0.49 * warm + 0.97 * cool);
+    out[4 * i + 1] = Math.min(255, (focused ? 0.66 : 0.81) * t + 0.75 * warm + 0.82 * cool);
+    out[4 * i + 2] = Math.min(255, (focused ? 0.36 : 0.59) * t + 0.49 * warm + 0.97 * cool);
     out[4 * i + 3] = 255;
   }
   return out;
@@ -93,7 +95,8 @@ export function indirect(scene, pilot, materials) {
   }
   const day = map(bounce.data, 'Street bounce');
   const openings = pilot.store ? [...(pilot.shopOpenings ?? []), pilot.store.opening] : pilot.shopOpenings;
-  const lamps = streetPools(heads, ground, openings);
+  const play = pilot.stablePlay && pilot.riveraDetail;
+  const lamps = streetPools(heads, ground, openings, play);
   for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
@@ -106,7 +109,7 @@ export function indirect(scene, pilot, materials) {
   if (pilot.store?.shell) new WallBounce(pilot.store.shell, walls);
   let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
-  for (const mat of surfaces) new CrownShade(mat, wide);
+  for (const mat of surfaces) new CrownShade(mat, wide, play);
   let blended, lastMix, lastCover;
   let daytime = bounce.data;
   function set(dark, enabled, hour, energy) {
@@ -159,9 +162,10 @@ export function indirect(scene, pilot, materials) {
 // for broad ambient attenuation beyond the dynamic sun shadow frustum.
 // Blend into terrain shadows outside the local shadow map in Volume.
 class CrownShade extends CityMaterial {
-  constructor(mat, wide) {
+  constructor(mat, wide, play) {
     super(mat, 'Canopy cover', 187, {}, true, true);
     this.wide = wide;
+    this.play = play;
   }
   getClassName() {
     return 'BuceoCrownShade';
@@ -172,6 +176,16 @@ class CrownShade extends CityMaterial {
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
         #if defined(LIGHTMAP) && defined(REFLECTION)
           finalIrradiance *= 1. - .56*lightmapColor.a;
+          ${
+            this.play
+              ? `
+          // Babylon adds light maps after shading. Return the receiver
+          // colour here so lamp pools retain cracks, joints and paint.
+          let receiver: vec3f = clamp(.21+surfaceAlbedo*3.6,vec3f(.21),vec3f(1.48));
+          lightmapColor = vec4f(lightmapColor.rgb*receiver,lightmapColor.a);
+          `
+              : ''
+          }
           ${
             this.wide
               ? `

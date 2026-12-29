@@ -1,6 +1,7 @@
 import { traceEdges, temporalEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
+import { lampHalo } from './lamp-halo.js';
 import { LampReflections, nearestLights } from './lamp-reflections.js';
 import { eyeResponse } from './eye-light.js';
 import { AtmosphericSky } from './atmospheric-sky.js';
@@ -81,6 +82,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       .copyToArray(lights, 16 * i);
   });
   fixtures.thinInstanceSetBuffer('matrix', lights, 16, true);
+  const halo = settings.detailedPlay ? lampHalo(scene, lights) : null;
   const lamp = (fixtures.material = new StandardMaterial('Warm LED', scene));
   lamp.disableLighting = true;
   lamp.emissiveColor.set(3.3, 2.65, 1.84);
@@ -234,7 +236,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const { day, lamps } = sun;
     pilot.architecture?.illuminate(lamps);
     const shops = settings.detailedPlay ? shopLight(sun, style) : lamps;
-    pilot.store?.illuminate(shops);
+    pilot.store?.illuminate(settings.detailedPlay ? shops * 2.5 : shops);
     if (film?.trees) pilot.riveraModels?.illuminate(sun);
     if (film?.trees) pilot.fitted?.illuminate(sun);
     const night = lamps > 0.5;
@@ -253,7 +255,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     atmosphereMap.storm = storm ? 1 : cloudy ? 0.93 : 0;
     light.direction.set(...sun.direction);
     centerSun(light, pilot.rig.shadowFocus, pilot.shadowResolution);
-    const led = lamps * (settings.detailedPlay ? 2.35 : 1);
+    halo?.(style.bloom ? lamps : 0);
+    const led = lamps * (settings.detailedPlay ? 4.1 : 1);
     lamp.emissiveColor.set(3.3 * led, 2.65 * led, 1.84 * led);
     if (settings.detailedPlay) {
       const balance = daylightBalance(sun, style);
@@ -274,11 +277,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     materials.get('warm-room')?.emissiveColor.set(0.24 * lamps, 0.14 * lamps, 0.067 * lamps);
     materials.get('cool-room')?.emissiveColor.set(0.32 * lamps, 0.35 * lamps, 0.39 * lamps);
     for (const [mat, base, residential, k] of windows) {
+      // Fluorescent display cases stay neutral against tungsten room light.
+      const retail = settings.detailedPlay && mat.name === 'display';
       const glow = residential ? lamps : shops;
+      const emission = glow * k * (retail ? 3.6 : 1);
       mat.emissiveColor.set(
-        base.r * (1 - glow) + glow * k,
-        base.g * (1 - glow) + glow * k * 0.88,
-        base.b * (1 - glow) + glow * k * 0.74
+        base.r * (1 - glow) + emission,
+        base.g * (1 - glow) + emission * (retail ? 1.08 : 0.88),
+        base.b * (1 - glow) + emission * (retail ? 1.18 : 0.74)
       );
     }
     if (settings.detailedPlay) set(night, style.bounce, sun.hour, streetEnergy(sun, style));

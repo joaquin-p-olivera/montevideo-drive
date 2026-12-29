@@ -78,7 +78,7 @@ export function streetEnergy({ day, lamps, oblique }, { bounce, cloudy, storm, w
   const sunlight = bounce ? day * (storm ? 0.17 : cloudy ? 0.32 : 1) * (1 - lamps) : 0;
   const pavement = wet ? 0.72 : 1;
   return {
-    ground: sunlight * (0.129 + 0.027 * oblique) * pavement + lamps * 0.32,
+    ground: sunlight * (0.129 + 0.027 * oblique) * pavement + lamps * 0.46,
     wall: sunlight * (0.93 + 0.12 * oblique) * pavement + lamps * 0.48,
     lamps,
     cover: storm ? 0.87 : cloudy ? 0.74 : 0,
