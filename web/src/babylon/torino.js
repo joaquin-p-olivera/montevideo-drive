@@ -242,7 +242,8 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
       }
       for (const { door, side, pivot, base } of doors.values()) {
         const rest = doorPose('diesel', door, side, 0);
-        const pose = doorPose('diesel', door, side, driver.doors.leaves[door].travel);
+        const leafWidth = (local(openings[door][1]) - local(openings[door][0])) / 2;
+        const pose = doorPose('diesel', door, side, driver.doors.leaves[door].travel, leafWidth);
         pivot.position.set(base.x + pose.x - rest.x, 0, base.z + pose.z - rest.z);
         pivot.rotation.y = pose.yaw;
       }

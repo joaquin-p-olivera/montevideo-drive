@@ -4,7 +4,7 @@ Abrí `play.html` con el perfil Normal o Alta y tránsito habilitado. Desde el i
 
 ## Manejar el Torino 027
 
-[Puertas hacia afuera, volante y ocho destinos](torino-exterior.mp4) · [Cartel frontal](torino-cartel.jpg) · [Vista de cabina](torino-volante.jpg) · [Conducción anterior](manejar.mp4)
+[Giro de las puertas, volante y ocho destinos](torino-giro.mp4) · [141 Ciudadela](torino-cartel.jpg) · [142 Pza Independencia](torino-142.jpg) · [Giro a medio recorrido](torino-giro-entrada.jpg) · [Vista de cabina](torino-volante.jpg) · [Conducción anterior](manejar.mp4)
 
 Con tránsito habilitado y sin un viaje de navegación activo, pulsá **U** para tomar el volante del Torino. El auto queda donde estaba. Otra pulsación de U estaciona el Torino, pasa a la inspección del BYD y la siguiente vuelve al jugador. Con R se reinicia la simulación.
 
@@ -28,13 +28,13 @@ El motor se sintetiza en Web Audio con seis pulsos por dos vueltas de cigüeñal
 
 ### Puertas y cartel actualizados
 
-El [video de 22 segundos](torino-exterior.mp4) muestra el volante sin marca, el frente, las dos puertas desde el cordón a partir de 0:04 y los ocho destinos desde 0:10,8. Termina con las luces de gálibo de noche. Las puertas se capturaron en Chromium a diez muestras por segundo de simulación y se prolongó la pausa en posición abierta. El audio se sintetizó aparte con las funciones del juego.
+El [video de 22 segundos](torino-giro.mp4) muestra el volante sin marca, el frente, las dos puertas desde el cordón a partir de 0:04 y los ocho destinos desde 0:10,8. Termina con las luces de gálibo de noche. Las puertas se capturaron en Chromium a diez muestras por segundo de simulación y se prolongó la pausa en posición abierta. El audio se sintetizó aparte con las funciones del juego.
 
-La matriz de 164 × 26 puntos mantiene el paso de los LED entre servicios. La línea ocupa 21 filas y el destino ocupa 14. El marco inclinado acompaña el parabrisas y las cinco luces ámbar de posición se activan con los faros.
+La matriz de 164 × 26 puntos mantiene el paso de los LED entre servicios. La línea y el destino ocupan las mismas 14 filas, alineadas por la base como en las fotos de referencia del 105 GEANT y del 100 SARAVIA. El marco inclinado acompaña el parabrisas y las cinco luces ámbar de posición se activan con los faros.
 
 ### Prueba anterior de luces y puertas
 
-En el [video anterior](torino-luces.mp4), la prueba diurna empieza en 0:00 y la nocturna en 0:23,4. Primero se ven los señaleros y las balizas desde el frente, la parte trasera y el tablero. Después se comparan los faros apagados, cortas y largas desde la cabina y el exterior. A partir de 0:46,8 se ve el mecanismo anterior, reemplazado por la apertura exterior.
+En el [video anterior](torino-luces.mp4), la prueba diurna empieza en 0:00 y la nocturna en 0:23,4. Primero se ven los señaleros y las balizas desde el frente, la parte trasera y el tablero. Después se comparan los faros apagados, cortas y largas desde la cabina y el exterior. A partir de 0:46,8 se ve el mecanismo anterior, reemplazado por el giro con recogida interior.
 
 | Cortas | Largas |
 | --- | --- |
@@ -84,12 +84,12 @@ Con tránsito activo y sin un viaje de navegación en curso, pulsá **U** para p
 
 Los dos accesos del Torino y los tres del BYD tienen dos hojas cada uno. La foto lateral de Italo Sorrenti para ACLO muestra la junta central de cada acceso del BYD, la chapa inferior alta en las salidas y los pasamanos en V en la entrada. Las hojas se separan del marco unos centímetros, giran en sentidos opuestos y frenan antes de invertir la marcha. A 30 Hz la apertura tarda aproximadamente 1,07 s en el Torino y 1,10 s en el BYD. El cierre tarda 1,13 s y 1,17 s respectivamente. Son ajustes del simulador, sin medición en un coche real.
 
-Al abrir, los burletes se separan primero de la carrocería. En el Torino las dos hojas salen hacia la vereda y giran en sentidos opuestos hasta unos 88°. El ángulo y el desplazamiento son aproximados. El GLB original no incluye animaciones y las fotos disponibles muestran las puertas cerradas. En el BYD se conserva la apertura interior. Al cerrar, las hojas se alinean antes de comprimir los burletes. El piso del BYD continúa entre los pasos de rueda y los escalones del Torino quedan detrás del recorrido de las hojas. Las versiones procedurales usan texturas generadas en [bus-trim.js](../../../../web/src/babylon/bus-trim.js) para las llantas, los marcos y las juntas.
+Al abrir, los burletes se separan primero de la carrocería. En el Torino la junta central asoma unos centímetros mientras los extremos junto al marco giran hacia la escalera. Las hojas terminan dentro, a ambos lados del paso, con un giro de unos 88°. El ángulo y el desplazamiento son aproximados. El GLB original no incluye animaciones y las fotos disponibles muestran las puertas cerradas. En el BYD se conserva la apertura interior. Al cerrar, las hojas se alinean antes de comprimir los burletes. El piso del BYD continúa entre los pasos de rueda y los escalones del Torino quedan detrás del recorrido de las hojas. Las versiones procedurales usan texturas generadas en [bus-trim.js](../../../../web/src/babylon/bus-trim.js) para las llantas, los marcos y las juntas.
 
 | Entrada | Cerrada | Abierta |
 | --- | --- | --- |
-| Torino · entrada | ![Puerta blanca con dos paños de vidrio](torino-cerrada.jpg) | ![Apertura hacia afuera](torino-entrada.jpg) |
-| Torino · salida | ![Salida cerrada](torino-salida-cerrada.jpg) | ![Salida hacia afuera](torino-bajada.jpg) |
+| Torino · entrada | ![Puerta blanca con dos paños de vidrio](torino-cerrada.jpg) | ![Hojas recogidas en la entrada](torino-entrada.jpg) |
+| Torino · salida | ![Salida cerrada](torino-salida-cerrada.jpg) | ![Hojas recogidas en la salida](torino-bajada.jpg) |
 | BYD | ![Acceso con barras amarillas en V](byd-cerrada.jpg) | ![Acceso sin escalón interior](byd-abierta.jpg) |
 
 Los mandos de las puertas son independientes de la velocidad. El BYD recupera el ciclo automático al salir de la inspección.

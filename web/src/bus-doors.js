@@ -54,7 +54,7 @@ const ease = (x) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
 };
-export function doorPose(model, index, side, travel) {
+export function doorPose(model, index, side, travel, leafWidth) {
   const [a, b] = entrances[model][index];
   // Seal release, guided rotation, then cushioning near the open stop.
   // The cosine offset keeps the meeting edges apart throughout the arc.
@@ -72,11 +72,11 @@ export function doorPose(model, index, side, travel) {
     // rotate into the stairwell. Guide the free edges back inside on approach
     // to the stops. Reverse the same path if the driver interrupts the stroke.
     const reach = Math.sin(angle);
-    const halfLeaf = (b - a) / 2;
+    leafWidth ??= (b - a) / 2;
     const tip = 0.035 * lift + 0.09 * reach - 0.175 * reach * reach;
     return {
-      x: (side === 1 ? a : b) - side * 0.025 * reach,
-      z: 1.244 + tip - halfLeaf * reach,
+      x: (side === 1 ? a : b) + side * 0.007 * reach * reach,
+      z: 1.244 + tip - leafWidth * reach,
       yaw: -side * angle,
     };
   }

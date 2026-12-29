@@ -132,7 +132,7 @@ test('Both Torino entrances swing the leaves into the stairwell and leave the mi
       const rest = doorPose('diesel', door, sign, 0);
       const panes = parts.filter((part) => part.name.startsWith('leaf' + door + edge));
       for (let i = 0; i <= 100; i++) {
-        const pose = doorPose('diesel', door, sign, i / 100);
+        const pose = doorPose('diesel', door, sign, i / 100, Math.abs(pivot - center));
         const c = Math.cos(pose.yaw),
           s = Math.sin(pose.yaw);
         let gap = Infinity,
@@ -155,7 +155,7 @@ test('Both Torino entrances swing the leaves into the stairwell and leave the mi
         assert.ok(outer < 1.23);
         if (i === 10) assert.ok(outer > 1.17);
         if (i === 50) assert.ok(inner < 0.88 && outer > 1.11);
-        if (i === 100) assert.ok(gap > 0.39 && inner > 0.46 && outer < 1.12, [gap, inner, outer].join(','));
+        if (i === 100) assert.ok(gap > 0.38 && inner > 0.46 && outer < 1.12, [gap, inner, outer].join(','));
       }
     }
   }
@@ -187,10 +187,11 @@ test('Eight Torino services use one LED grid and keep the narrowest letters legi
     count = 0;
     destination(ctx, i);
     assert.equal(count, 164 * 26);
+    const split = number.length === 2 ? 32 : 44;
     for (const isNumber of [true, false]) {
       const rows = [...lit]
         .map((cell) => cell.split(',').map(Number))
-        .filter(([x]) => x < 40 === isNumber)
+        .filter(([x]) => (isNumber ? x < split : x >= split))
         .map(([, y]) => y);
       assert.equal(Math.min(...rows), 6);
       assert.equal(Math.max(...rows), 19);
