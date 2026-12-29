@@ -189,7 +189,12 @@ export function torinoRig(scene, root, asset, driver, texture, glass) {
   decal(512, 352, 512, 160, (u, v) => [local(12.285), 0.518 + 0.137 * v, 0.44 * (0.5 - u)]);
   decal(512, 352, 512, 160, (u, v) => [local(0.023), 1.09 + 0.136 * v, 0.44 * (u - 0.5)]);
   decal(704, 192, 320, 160, (u, v) => [local(12.266), 1.21 + 0.095 * v, 0.19 * (0.5 - u) + 0.41]);
-  decal(0, 0, 1024, 192, (u, v) => [local(9.54 + 0.855 * u), 1.562 + 0.155 * v, 1.259]);
+  // Upper pane immediately behind the front door. Follow the window
+  // rake and sit just proud of the sliding sash above the crossbar.
+  decal(0, 0, 1024, 192, (u, v) => {
+    const y = 2.605 + 0.226 * v;
+    return [local(9.9175) + 1.2 * (u - 0.5), y, 1.238 - 0.065 * (y - 1.84)];
+  });
   for (const side of [-1, 1]) {
     decal(0, 192, 704, 160, (u, v) => [
       local(8.94 + side * (u - 0.5) * 0.86),

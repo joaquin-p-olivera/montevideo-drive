@@ -29,23 +29,6 @@ test('Torino 027 carries four leaves with their panes, axles and independent lam
     'brakes',
   ])
     assert.ok(names.includes(name), name);
-  // A decimated sash used to bridge the window behind the centre bay.
-  // Cast from the curb through the lower pane, stopping before the seats.
-  const { attributes, index } = parts.find((p) => p.name === 'body').geometry;
-  const p = attributes.position.array;
-  const x = (5.9 - 6.15) * 0.966,
-    y = 2.01;
-  function side(a, b) {
-    return (p[a] - x) * (p[b + 1] - y) - (p[b] - x) * (p[a + 1] - y);
-  }
-  for (let k = 0; k < index.count; k += 3) {
-    const a = 3 * index.array[k],
-      b = 3 * index.array[k + 1],
-      c = 3 * index.array[k + 2];
-    if (Math.min(p[a + 2], p[b + 2], p[c + 2]) < 1.1) continue;
-    const edges = [side(a, b), side(b, c), side(c, a)];
-    assert.ok(!edges.every((v) => v > 0) && !edges.every((v) => v < 0), 'opaque surface across window');
-  }
   let triangles = 0;
   for (const { name, geometry } of parts) {
     triangles += geometry.index.count / 3;
@@ -65,6 +48,54 @@ test('Torino 027 carries four leaves with their panes, axles and independent lam
   assert.ok(triangles < 65000, String(triangles));
 });
 
+test('Five equal passenger windows have clear glass above a continuous belt', () => {
+  const bytes = gunzipSync(readFileSync(new URL('../../public/models/buceo/torino.glb.gz', import.meta.url)));
+  const { parts } = assetStreams(Uint8Array.from(bytes).buffer);
+  // Cast from the curb and stop at the inner seal. Mesh reduction must not
+  // leave an opaque triangle across a pane or bring back the old sign box.
+  function probe(name) {
+    const { attributes, index } = parts.find((part) => part.name === name).geometry;
+    const p = attributes.position.array;
+    return (x, y) => {
+      const side = (a, b) => (p[a] - x) * (p[b + 1] - y) - (p[b] - x) * (p[a + 1] - y);
+      const hits = [];
+      for (let k = 0; k < index.count; k += 3) {
+        const a = 3 * index.array[k],
+          b = 3 * index.array[k + 1],
+          c = 3 * index.array[k + 2];
+        if (Math.min(p[a + 2], p[b + 2], p[c + 2]) < 1.14) continue;
+        const i = side(b, c),
+          j = side(c, a),
+          l = side(a, b);
+        if (Math.min(i, j, l) * Math.max(i, j, l) < 0 || Math.abs(i + j + l) < 1e-9) continue;
+        hits.push((i * p[a + 2] + j * p[b + 2] + l * p[c + 2]) / (i + j + l));
+      }
+      return hits;
+    };
+  }
+  const glass = probe('glass'),
+    body = probe('body');
+  for (let bay = 0; bay < 5; bay++) {
+    const center = (3.19 + (bay + 0.5) * 1.495 - 6.15) * 0.966;
+    for (const dx of [-0.6, -0.28, 0.31, 0.6]) {
+      const x = center + dx;
+      for (const y of [2.03, 2.28, 2.53, 2.81]) {
+        const pane = glass(x, y);
+        assert.equal(pane.length, 1, 'missing or doubled glass in bay ' + bay);
+        // Allow the interior handrails and seat backs behind the glass.
+        assert.ok(
+          body(x, y).every((z) => z < pane[0] - 0.03),
+          'blocked glass in bay ' + bay
+        );
+      }
+      const belt = body(x, 1.645);
+      assert.equal(belt.filter((z) => z > 1.22).length, 1);
+      assert.ok(Math.abs(Math.max(...belt) - 1.233) < 0.002);
+    }
+    assert.ok(body(center, 2.4).length, 'missing crossbar');
+  }
+});
+
 test('Steering detaches from the column without dropping triangles', async () => {
   const { extractSteering } = await import('../../src/babylon/torino-wheel.mjs');
   const bytes = gunzipSync(readFileSync(new URL('../../public/models/buceo/torino.glb.gz', import.meta.url)));
@@ -81,7 +112,7 @@ test('Steering detaches from the column without dropping triangles', async () =>
   assert.equal(wheel.indices.length + body.indices.length, index.array.length);
   assert.ok(Math.max(...wheel.indices) < wheel.positions.length / 3);
   for (let i = 0; i < index.array.length; i += 3) {
-    const flags = index.array.slice(i, i + 3).map((v) => Number(v >= 49425 && v < 49879));
+    const flags = index.array.slice(i, i + 3).map((v) => Number(v >= 46332 && v < 46786));
     assert.equal(flags[0], flags[1]);
     assert.equal(flags[1], flags[2]);
   }

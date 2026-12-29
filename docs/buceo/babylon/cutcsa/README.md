@@ -26,9 +26,19 @@ El modelo de conducción usa 11.500 kg, 5,69 m entre ejes, dirección progresiva
 
 El motor se sintetiza en Web Audio con seis pulsos por dos vueltas de cigüeñal, ruido de inyección, turbo, rodadura y descarga de aire al soltar el freno. La vista interior atenúa los agudos. Para el video se reprodujo la telemetría a 30 Hz en el mismo sintetizador, aislado del ambiente. Las capturas de Chromium WebGL 2 usan entre 6 y 7,5 imágenes por segundo de simulación. La banda inferior se agregó al montar el video con las lecturas reales de cada toma.
 
+### Lateral derecho del 027
+
+[Perfil completo](torino-perfil.jpg) · [Vista desde la vereda](torino-derecha.jpg) · [142 PTA GORDA con la puerta abierta](torino-led-lateral.jpg)
+
+| Antes | Después |
+| --- | --- |
+| ![Vidrio opaco y paño angosto](torino-panos-antes.jpg) | ![Cinco ventanillas de igual ancho](torino-panos.jpg) |
+
+En el mismo ángulo de cámara se ve el interior a través del paño central. Los cinco marcos entre las puertas tienen el mismo ancho y siguen la inclinación de la carrocería. El cartel lateral comparte el servicio del frontal y ocupa la parte superior de la primera ventanilla detrás del acceso delantero. La franja roja pasa por debajo sin interrupciones.
+
 ### Puertas y cartel actualizados
 
-El [video de 22 segundos](torino-giro.mp4) muestra el volante sin marca, el frente, las dos puertas desde el cordón a partir de 0:04 y los ocho destinos desde 0:10,8. Termina con las luces de gálibo de noche. Las puertas se capturaron en Chromium a diez muestras por segundo de simulación y se prolongó la pausa en posición abierta. El audio se sintetizó aparte con las funciones del juego.
+El [video de 22 segundos](torino-giro.mp4) muestra el volante sin marca, el lateral derecho, las dos puertas desde el cordón a partir de 0:04 y los ocho destinos desde 0:10,8. Termina con las luces de gálibo de noche. Las puertas se capturaron en Chromium a diez muestras por segundo de simulación y se prolongó la pausa en posición abierta. El audio se sintetizó aparte con las funciones del juego.
 
 La matriz de 164 × 26 puntos mantiene el paso de los LED entre servicios. La línea y el destino ocupan las mismas 14 filas, alineadas por la base como en las fotos de referencia del 105 GEANT y del 100 SARAVIA. El marco inclinado acompaña el parabrisas y las cinco luces ámbar de posición se activan con los faros.
 
@@ -48,7 +58,7 @@ Los testigos y los intermitentes individuales usan el modelo GLB cercano. El mod
 
 [Video de las dos puertas y los faros](torino-027.mp4) · [Día](diesel.jpg) · [Noche](torino-noche.jpg) · [Licencia y conversión](../../../../web/public/models/buceo/torino.md)
 
-El modelo cercano usa [Marcopolo Torino VW17-230](https://sketchfab.com/3d-models/marcopolo-torino-vw17-230-dbb5b344102a493185d748f1e9be9bf8) de FrankFkN, adaptado bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La base es la versión 2011 del Torino 2007 sobre chasis Volksbus, con su interior y sus ruedas. Se cerró el acceso central y se reutilizó el marco de la ventanilla vecina. Los cuatro mecanismos usan las hojas del archivo fuente.
+El modelo cercano usa [Marcopolo Torino VW17-230](https://sketchfab.com/3d-models/marcopolo-torino-vw17-230-dbb5b344102a493185d748f1e9be9bf8) de FrankFkN, adaptado bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La base es la versión 2011 del Torino 2007 sobre chasis Volksbus, con su interior y sus ruedas. Se cerró el acceso central, se reconstruyó la chapa siguiendo el perfil del zócalo y se modelaron los marcos y vidrios del lateral derecho. Los cuatro mecanismos usan las hojas del archivo fuente.
 
 El video anterior de las puertas muestra la secuencia con las teclas 1 y 2 por separado y los cambios de L de noche. Se capturó en Chromium WebGL 2, con cámaras de inspección. Se tomaron seis muestras por segundo de simulación durante el movimiento. Se prolongaron las vistas fijas para comparar los estados. No tiene audio.
 
@@ -126,7 +136,7 @@ En la cabina procedural, el volante tiene pivote propio. A menos de 22 m aparece
 
 Cada modelo procedural genera una textura de 2048 × 1024, una máscara emisiva para la matriz LED y el tablero, una textura de suciedad de la carrocería y una atenuación radial para los faros. La luz en el asfalto se simula con planos aditivos, sin sombras dinámicas de los faros. El modelo cercano cambia al lejano a 72 m y vuelve a aparecer a 65 m. Se ocultan a 235 m. Los dos niveles procedurales mantienen presupuestos de 8000 y 1600 triángulos.
 
-Para el Torino se añade un nivel de 63.678 triángulos de malla importada al acercarse a menos de 40 m. Al alejarse a 46 m vuelve el nivel intermedio. Si no se puede cargar el GLB se usan los niveles procedurales. El radio de rodadura del modelo importado es de 0,514 m.
+Para el Torino se añade un nivel de 61.209 triángulos de malla importada al acercarse a menos de 40 m. Al alejarse a 46 m vuelve el nivel intermedio. Si no se puede cargar el GLB se usan los niveles procedurales. El radio de rodadura del modelo importado es de 0,514 m.
 
 En `web/`, ejecutá `node --test --test-isolation=none tools/torino-drive.test.mjs tools/bus-doors.test.mjs tools/urban-bus-model.test.mjs tools/babylon/actors.test.mjs tools/babylon/torino.test.mjs`. Se verifican el número de hojas por acceso, la separación de las hojas, la inversión de marcha de cada mecanismo, dimensiones, geometría, parada, giro de ruedas, visibilidad de cabina, reinicio y densidades de tránsito.
 

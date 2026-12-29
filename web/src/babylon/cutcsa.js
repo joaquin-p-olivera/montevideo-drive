@@ -105,7 +105,8 @@ function lettering(scene, texture, variant) {
     sticker(brand, electric ? (side > 0 ? 1.666 : 2.091) : 1.97, electric ? 1.065 : 1.256, 0.67, 0.162);
     sticker(id, -2.05, electric ? 0.982 : 1.06, 0.326, 0.168);
     if (side === 1) {
-      sticker([0, 0, 1024, 192], 3.24, 2.23, 1.33, 0.254, 0.042);
+      if (electric) sticker([0, 0, 1024, 192], 3.24, 2.23, 1.33, 0.254, 0.042);
+      else sticker([0, 0, 1024, 192], 3.487, 2.29, 1.2, 0.226, 0.042);
       sticker(access, 1.194, 0.863, 0.224, 0.224);
     }
     if (electric) {
