@@ -15,19 +15,19 @@ export function urbanLevel(distance, previous) {
 export async function urbanCast(scene, shadow) {
   const get = await catalog(scene);
   const looks = new Map();
-  return roster(
-    async (index) => {
-      if (!looks.has(index)) looks.set(index, get(index));
-      const actor = await loadCivilian(scene, 'urban-' + index, null, {
-        ...(await looks.get(index)),
-        manual: true,
-      });
-      actor.mesh.setEnabled(false);
-      return actor;
-    },
-    shadow,
-    scene
-  );
+  async function load(index, name = 'urban-' + index) {
+    if (!looks.has(index)) looks.set(index, get(index));
+    const actor = await loadCivilian(scene, name, null, {
+      ...(await looks.get(index)),
+      manual: true,
+    });
+    actor.mesh.setEnabled(false);
+    return actor;
+  }
+  const cast = roster(load, shadow, scene);
+  // F08 shares the atlas and packed data, never the NPC slot or its skeleton.
+  cast.loadPlayer = () => load(4, 'player');
+  return cast;
 }
 
 export function roster(load, shadow, scene) {
