@@ -1,4 +1,5 @@
 import { FleetSurface } from './fleet-surfaces.js';
+import { playerAwareness } from './player-awareness.js';
 import { extent, instanceView } from './instance-view.js';
 import { trafficSteps } from './cadence.js';
 import { startWalking } from '../sidewalk-behavior.mjs';
@@ -601,6 +602,7 @@ export async function createActors(
     traffic,
     submit,
     visibility: view?.stats,
+    awareness: urban ? playerAwareness(people, traffic, props.lamps ?? []) : null,
     vehicles: sim.vehicles,
     parkedBodies: sim.parked?.bodies ?? [],
     finish,

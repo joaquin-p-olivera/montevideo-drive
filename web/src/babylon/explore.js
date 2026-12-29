@@ -103,7 +103,7 @@ export function syncAvatar(scene, source, shadow, skin) {
 
 // OnFoot owns visibility, physics and the camera. Give the civilian mixer a
 // separate odometer so collisions, save restores and car trips never add steps.
-export function playerAvatar(actor, shadow) {
+export function playerAvatar(actor, shadow, awareness) {
   const root = actor.mesh;
   const advance = playerMotion();
   const secondary = secondaryMotion(actor);
@@ -117,7 +117,12 @@ export function playerAvatar(actor, shadow) {
     const { pos, speed, grounded } = walker;
     const x = pos.x + 116,
       z = 188 - pos.y;
-    const motion = advance(walker, dt, Math.hypot(x - root.position.x, z - root.position.z));
+    const motion = advance(
+      walker,
+      dt,
+      Math.hypot(x - root.position.x, z - root.position.z),
+      awareness?.(walker, dt)
+    );
     root.position.set(x, pos.z - 15, z);
     root.rotation.y = motion.playerPose.heading;
     time += dt;
@@ -168,10 +173,10 @@ function cameraInput(canvas, active) {
   return input;
 }
 
-export function createExplore({ scene, drive, ground, city, canvas, shadow, skin, player, hero }) {
+export function createExplore({ scene, drive, ground, city, canvas, shadow, skin, player, hero, awareness }) {
   const car = drive.car;
   const foot = new OnFoot(car, city.arrays);
-  foot.avatar = player ? playerAvatar(player, shadow) : createAvatar({ backpack: false });
+  foot.avatar = player ? playerAvatar(player, shadow, awareness) : createAvatar({ backpack: false });
   foot.avatar.mesh.visible = false;
   const render = player ? foot.avatar.sync : syncAvatar(scene, foot.avatar.mesh, shadow, skin);
   const drone = new Drone(ground);
