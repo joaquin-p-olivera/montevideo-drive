@@ -10,14 +10,14 @@ const forward = new Set(['KeyW']),
 // Recorded 60 Hz inputs for the Rivera turn. Pick a line for each surface
 // so the benchmark follows Solano López with the normal tyre physics.
 const gtTurn = [
-  { turn: 118, accelerate: 210, straighten: 230 },
-  { turn: 116, accelerate: 184, straighten: 239 },
-  { turn: 108, accelerate: 125, straighten: 235 },
+  { turn: 113, accelerate: 207, straighten: 224 },
+  { turn: 112, accelerate: 181, straighten: 234 },
+  { turn: 103, accelerate: 119, straighten: 233 },
 ];
 const taxiTurn = [
-  { turn: 146, accelerate: 258, straighten: 258 },
-  { turn: 114, accelerate: 114, straighten: 264 },
-  { turn: 126, accelerate: 126, straighten: 278 },
+  { turn: 153, accelerate: 234, straighten: 273 },
+  { turn: 111, accelerate: 117, straighten: 262 },
+  { turn: 124, accelerate: 144, straighten: 273 },
 ];
 const standardTurn = { turn: 136, accelerate: 248, straighten: 248 };
 

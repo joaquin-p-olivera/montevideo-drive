@@ -1,0 +1,55 @@
+{
+  "maxDelta": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "speed": 0,
+    "heading": 0.0,
+    "yaw": 0.0
+  },
+  "before": {
+    "frames": 84,
+    "calls": {
+      "median": 498.0,
+      "p95": 504
+    },
+    "activeIndices": {
+      "median": 2744169.0,
+      "p95": 2780118
+    },
+    "residentBytes": {
+      "median": 59337538.0,
+      "p95": 59337538
+    }
+  },
+  "after": {
+    "frames": 84,
+    "calls": {
+      "median": 498.0,
+      "p95": 504
+    },
+    "activeIndices": {
+      "median": 2744169.0,
+      "p95": 2780118
+    },
+    "residentBytes": {
+      "median": 59337538.0,
+      "p95": 59337538
+    }
+  },
+  "full": {
+    "frames": 360,
+    "calls": {
+      "median": 480.0,
+      "p95": 504
+    },
+    "activeIndices": {
+      "median": 2708589.0,
+      "p95": 2831979
+    },
+    "residentBytes": {
+      "median": 60937144.0,
+      "p95": 60937144
+    }
+  }
+}

@@ -179,6 +179,7 @@ export class DrivingState {
     this.pos.set(x, y);
     this.heading = heading;
     this.load?.reset();
+    this.automatic?.reset();
     this.drive?.reset();
     this.yawRate = this.wheelAngle = this.slide = this.pressure = 0;
     this.steer = 0;
@@ -210,6 +211,7 @@ export class DrivingState {
       handbrake: input.down('KeyX'),
       wet: this.wet,
       load: this.load,
+      automatic: this.automatic,
     };
     const next = this.drive
       ? this.drive.advance(dt, controls)

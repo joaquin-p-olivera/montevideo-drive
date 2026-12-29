@@ -1,3 +1,4 @@
+import { Automatic } from '../automatic.mjs';
 import { AxleLoad } from '../axle-load.mjs';
 import { VehicleLights } from '../vehicle-controls.mjs';
 import { splitterContact } from './pereyra-footprint.js';
@@ -33,6 +34,7 @@ export function createDrive(city, ground, start, integral = false) {
   const axles = start.axles ?? carContact(CAR_TYPES[shape]).axles;
   const car = new DrivingState(bounded, shape, axles, model);
   if (model === 'gt' || model === 'taxi') {
+    car.automatic = new Automatic(model === 'gt');
     car.load = new AxleLoad(car.axles, model === 'gt');
     const a = city.arrays;
     if (a?.sidewalk_idx) bounded.walkAt = pavementSampler(bounded, a);
@@ -130,7 +132,13 @@ export function createDrive(city, ground, start, integral = false) {
       pitch: car.pitch,
       roll: car.roll,
       distance,
-      rearDistance,
+      frontDistance: distance + (model === 'taxi' ? car.automatic.travel : 0),
+      rearDistance: rearDistance + (model === 'gt' ? car.automatic.travel : 0),
+      gear: car.automatic?.gear,
+      rpm: car.automatic?.rpm,
+      torque: car.automatic?.torque,
+      wheelspin: car.automatic?.spin,
+      frontDrive: !car.profile.rearDrive,
       slide: car.slide,
       pressure: car.pressure,
       wet: car.wet ?? 0,
@@ -149,7 +157,7 @@ export function createDrive(city, ground, start, integral = false) {
     return {
       eye: local(camera.eyeX, camera.eyeY, camera.eyeZ),
       aim: local(camera.aimX, camera.aimY, camera.aimZ),
-      fov: Math.PI / 3,
+      fov: Math.PI / 3 + (car.automatic ? camera.pace ** 2 * 0.095 : 0),
     };
   }
   function restore(p) {

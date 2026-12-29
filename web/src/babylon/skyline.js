@@ -111,7 +111,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   const front = Vector3.Zero();
   const spill =
     pilot.vehicle === 'taxi' || pilot.integral
-      ? taxiLight(pilot.vehicle === 'taxi' ? pilot.hero.shell : null, materials)
+      ? taxiLight(pilot.hero?.shell ?? null, materials, pilot.vehicle === 'gt', pilot.riveraTrial)
       : null;
   const rain = drizzle(scene);
   let dark = false,

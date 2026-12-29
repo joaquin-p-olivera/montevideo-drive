@@ -26,6 +26,9 @@ test('GT sedan fits the existing axles, casts and steers without extra v3 shells
     }
     const car = assembleHero(model, scene, pilot, shadow);
     assert.ok(car.triangles > 25000);
+    // The glass shader replaces exactly two baked 224-triangle wiper blades.
+    const body = model.find((m) => m.name === 'body').geometry;
+    assert.equal(scene.getMeshByName('GT body').getTotalIndices(), body.index.array.length - 2 * 224 * 3);
     assert.equal(scene.getMeshByName('car-paint'), null);
     assert.ok(scene.getMeshByName('car-plate'));
     assert.ok(scene.getMeshByName('contact'));
