@@ -17,8 +17,10 @@ GT, automatic exposure and temporal AA. The review runs in a fresh session.
 | Donizetti mortar in rain | [Original](before/don.jpg) | [New](after/don.jpg) |
 | Coastal bend | [Original](before/coast.jpg) | [New](after/coast.jpg) |
 
-The entrance is a visual interpretation of the uphill frontage. Its steps follow
-the grade without adding a playable interior. Both downhill halls have fixed panes.
+**Historical footage.** The uphill entrance shown here was inferred from the
+grade and has since been removed. See the [corrected Rivera fronts](../diamantis-fronts/)
+for all three towers and the separate covered stairs on Solano López.
+
 The far headland is an extrapolation beyond the terrain survey. Only the procedural
 perimeter uses the new crowns and support heights.
 
