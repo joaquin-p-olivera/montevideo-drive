@@ -1,5 +1,5 @@
 import { diamantis, podium, lobbies } from '../../src/rivera-lab/diamantis.js';
-import { glass, railingGlass, PLASTER } from '../../src/exterior.js';
+import { glass, railingGlass } from '../../src/exterior.js';
 import { openingMetrics, Apartment } from '../../src/babylon/apartment.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -215,8 +215,7 @@ test('all five Rivera spans share the fascia and expose the lower windows withou
       w
     );
     const fascia = pieces.find(
-      ([, h, , width, height, , , finish]) =>
-        finish === PLASTER && width === w && h === -1.2 && h + height === 0
+      ([, h, , width, height, , , finish]) => finish === 0 && width === w && h === -1.2 && h + height === 0
     );
     assert.ok(fascia);
     assert.ok(pieces.filter(([, h, , , , , color]) => h < -1.2 && color === glass).length >= 3);

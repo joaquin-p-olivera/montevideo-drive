@@ -18,7 +18,8 @@ export function podium(box, bay, w) {
   const n = Math.round(w / 4.9);
   const step = w / n;
   box(w / 2, -6, 0.23, w, 6, 1.15, 0x565555, PLASTER);
-  box(w / 2, -1.2, 0.92, w, 1.2, 0.38, 0xeeeae5, PLASTER);
+  // Smooth painted panels with fine joints instead of the rough clay wall finish.
+  box(w / 2, -1.2, 0.92, w, 1.2, 0.38, 0xeeeae5, 0);
   box(w / 2, -1.3, 0.96, w, 0.1, 0.36, 0x736f6b, METAL);
   box(w / 2, -0.05, 0.99, w, 0.09, 0.33, aluminium, METAL);
   const joints = Math.round(w / 1.48);
