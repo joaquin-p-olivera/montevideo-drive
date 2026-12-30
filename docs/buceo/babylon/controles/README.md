@@ -27,6 +27,14 @@ En Rivera, soltá el acelerador a 50 km/h y cambiá de dirección dos veces. El 
 
 El reparto entre las cuatro ruedas se calcula con la aceleración, la altura del centro de masa, la trocha y el reparto de rigidez al balanceo. La carga modifica la respuesta de los neumáticos y el tamaño de su sombra. Las cuatro sombras usan una sola malla adicional. El material del neumático, la óptica y la suciedad junto al guardabarros se calculan en los materiales existentes.
 
+### Revisión de carrocería
+
+[Comparar los acabados del GT y el taxi](revision-acabados.mp4). A la izquierda se ve la primera entrega de la etapa 7 (`16308ec`). A la derecha se ven los acabados revisados con los vehículos intactos en la rama de daños. Se repiten el encuadre y las condiciones de luz en Play a las 13 h, con WebGL 2 a 896 × 504 por vista.
+
+- GT desde el inicio. Las dos aletas de cada entrada inferior comparten la malla de las molduras. Cada faro tiene un borde y un núcleo de distinta intensidad.
+- Taxi desde 3,2 s. El material modula la emisión de cada reflector antes del mapeo de tonos. Desde 6,4 s se ven la junta del baúl y el relieve del paragolpes trasero. Se mantiene la gráfica del coche.
+- Los tiempos de rendimiento publicados abajo corresponden a la entrega original.
+
 ### Cómo leer los videos
 
 Cada toma repite la posición, velocidad inicial, hora, clima y controles de `652696a`. La escena diurna usa la cámara jugable. La toma nocturna sigue de costado la frenada y la de lluvia sigue el derrape desde atrás. La lluvia se probó a las 13 h en el GT y a las 22 h en el taxi. Los ángulos indican balanceo y cabeceo respecto de la calzada o deslizamiento entre rumbo y trayectoria. El sonido se reconstruyó con el sintetizador del juego y la telemetría de la rama. La repetición a media velocidad es silenciosa. En cada vista se capturaron diez imágenes por segundo de simulación a 60 Hz.
