@@ -81,7 +81,7 @@ export function roster(load, shadow, scene) {
     slot.shadow = false;
     slot.walker = slot.info = null;
     slot.lod = slot.last = undefined;
-    slot.trail = null;
+    slot.motor = slot.trail = null;
   }
   function update(people, eye, time, level) {
     const poses = people.torso.instanceMatrix.array,
@@ -110,7 +110,8 @@ export function roster(load, shadow, scene) {
     const order = [...visible.entries()].sort(
       ([, a], [, b]) => Number(!!b.hit) - Number(!!a.hit) || a.distance - b.distance
     );
-    let close = 0;
+    let close = 0,
+      driven = 0;
     const pairs = new Map();
     for (const [walker, info] of order) {
       const { i, index, distance, hit } = info;
@@ -143,14 +144,25 @@ export function roster(load, shadow, scene) {
       const changed = slot.last === undefined || time < slot.last;
       const response = people.reactions?.get(walker);
       const idle = response?.stopped ?? walker.pause > 0;
-      if (detailed || response?.encounter?.balance) {
+      const balance = response?.encounter?.balance;
+      const event = hit ?? balance;
+      // Vehicle impacts already sort first. Bound the extra solver work
+      // independently of the graphics preset or the number of visible NPCs.
+      if (event && a.motors && distance < 16 && driven < 4) {
+        driven++;
+        mesh.rotation.y = yaw;
+        if (changed || slot.motor?.event !== event) slot.motor = a.motors(event);
+        slot.motor.begin(hit ? time - hit.time : balance.age);
+      } else slot.motor = null;
+      if (response) response.ragdoll = !!slot.motor;
+      if (detailed || balance || slot.motor) {
         mesh.rotation.y = yaw;
         slot.mesh = mesh;
         const visual = rejoin(slot, walker, hit, time, people.supportHeight);
         a.move(time, visual !== walker || idle, changed, visual, response, people.supportHeight);
-        a.fall(time, hit, people.supportHeight, people.barriers, people.impactVehicles);
+        a.fall(time, hit, people.supportHeight, people.barriers, people.impactVehicles, slot.motor);
         slot.last = time;
-        if (walker.social && !hit) pairs.set(walker.pair, slot);
+        if (walker.social && !event) pairs.set(walker.pair, slot);
       } else if (
         changed ||
         slot.lod !== lod ||
@@ -162,8 +174,8 @@ export function roster(load, shadow, scene) {
         a.move(time, idle, changed, walker, response);
         slot.last = time;
       }
-      const balance = response?.encounter?.balance;
-      if (!hit && balance) a.balance(balance, people.supportHeight);
+      if (!hit && balance) a.balance(balance, people.supportHeight, false, slot.motor);
+      slot.motor?.finish(people);
       if (slot.lod !== lod) a.detail(distance, lod);
       Object.assign(slot, { lod, detailed, info });
     }

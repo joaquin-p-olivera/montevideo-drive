@@ -70,7 +70,9 @@ test('a witness notices a fall with delay and yields to danger', () => {
   impacts(frame, null, traffic, 6, 0.1);
   assert.ok(!victim.hit);
 });
-test('both rigs settle, brace and resume with bounded joint motion', async (t) => {
+test('both rigs settle, brace and resume with bounded joint motion', (t) => checkRigs(t, false));
+test('active motors stay within the same anatomical and floor limits', (t) => checkRigs(t, true));
+async function checkRigs(t, active) {
   const tmp = await mkdtemp(join(tmpdir(), 'calle-'));
   const engine = new NullEngine();
   t.after(async () => {
@@ -114,9 +116,36 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
       actor.fall(t, hit, ground, [barrier]);
       assert.ok(position('Pelvis').x < 1.32);
     }
+    if (active) {
+      // Identical control trajectory, different sample rates and reactions
+      // from an obstacle alongside the forearm. Measure the live hand.
+      function reach(hz, boxes = []) {
+        const r = loseBalance({ x: 0, y: 0, pushX: 1, pushY: 0, strength: 4 }, 0, {
+          floorAt: () => 0,
+          canStand: () => true,
+        });
+        actor.mesh.rotation.y = 0;
+        const motor = actor.motors(r);
+        for (let i = 0; i <= hz / 3; i++) {
+          r.age = i / hz;
+          actor.move(r.age, true, !i, walker, null, () => 0);
+          motor.begin(r.age);
+          actor.balance(r, () => 0, false, motor);
+          motor.finish({ supportHeight: () => 0, impactVehicles: boxes });
+        }
+        return position('L Hand');
+      }
+      const hand = reach(60);
+      for (const hz of [30, 120]) assert.ok(hand.subtract(reach(hz)).length() < 0.055);
+      const box = { ...barrier, x: hand.x - 0.1, z: hand.z, half: 0.16, height: 2 };
+      assert.ok(hand.subtract(reach(60, [box])).length() > 0.01);
+      // A remote obstacle must have no effect.
+      assert.ok(hand.subtract(reach(60, [{ ...box, x: 20 }])).length() < 1e-5);
+    }
     for (const speed of [1.7, 4.2, 8.33]) {
       const h = { ...contact(person, bumper, speed, 0.05), time: 0 };
       const previous = new Map();
+      const motor = active ? actor.motors(h) : null;
       let peak = 0;
       let low = Infinity,
         ankle = Infinity,
@@ -126,7 +155,9 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
         actor.mesh.rotation.y = 0;
         actor.move(time, true, i === 0, walker, null, ground);
         const start = performance.now();
-        actor.fall(time, time < h.duration ? h : null, ground);
+        motor?.begin(time);
+        actor.fall(time, time < h.duration ? h : null, ground, [], [], motor);
+        if (time < h.duration) motor?.finish({ supportHeight: ground });
         if (i > 10 && i < 130 && speed > 3) timings.push(performance.now() - start);
         // Compare rotations in parent space. A pole flip can leave the
         // endpoints close together while rotating the mesh almost 180°.
@@ -154,7 +185,7 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
             hand = Math.min(hand, palm.y - ground(palm.x));
           }
       }
-      t.diagnostic([index, speed, low, Number.isFinite(hand) ? hand : 'n/a', ankle, peak].join(' '));
+      t.diagnostic([active, index, speed, low, Number.isFinite(hand) ? hand : 'n/a', ankle, peak].join(' '));
       assert.ok(peak < 8);
       assert.ok(position('Pelvis').y > 0.79);
       if (speed < 2.8) assert.ok(low > 0.6);
@@ -176,6 +207,7 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
         floorAt: () => 0,
         canStand: () => true,
       });
+      const motor = active ? actor.motors(event) : null;
       let peak = 0,
         low = Infinity,
         palm = Infinity,
@@ -186,7 +218,9 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
         event.age = time;
         actor.mesh.rotation.y = 0;
         actor.move(time, true, i === 0, walker, null, () => 0);
-        actor.balance(event, () => 0);
+        motor?.begin(time);
+        actor.balance(event, () => 0, false, motor);
+        motor?.finish({ supportHeight: () => 0 });
         const pelvis = position('Pelvis');
         if (last) peak = Math.max(peak, Math.abs(pelvis.y - last.y));
         last = pelvis;
@@ -202,7 +236,7 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
           }
         }
       }
-      t.diagnostic([index, event.direction, low, peak, palm, knee].join(' '));
+      t.diagnostic([active, index, event.direction, low, peak, palm, knee].join(' '));
       assert.ok(low < (pushX === 1 ? 0.56 : pushX === -1 ? 0.2 : 0.28) && peak < 0.06);
       if (pushX === 1) assert.ok(palm < 0.16 && knee < 0.14);
       assert.ok(last.y > 0.79);
@@ -249,7 +283,7 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
       ' p95=' +
       timings[Math.floor(timings.length * 0.95)]
   );
-});
+}
 
 test('rejoining a moving route is bounded and cannot carry over to a new walker', () => {
   const slot = { mesh: { position: { x: 0, y: 0, z: 0 } } },

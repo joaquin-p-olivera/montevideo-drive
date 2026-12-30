@@ -1,4 +1,4 @@
-"""Capture v1 and v2 in two built Play directories using the same in-game controls."""
+"""Capture paired NPC responses in two built Play directories using the same in-game controls."""
 from pathlib import Path
 import sys
 
@@ -6,12 +6,18 @@ import json
 import subprocess
 from PIL import Image, ImageDraw, ImageFont
 
-from player_contact import FPS, LENGTH, record, events, metrics, nearest, rows, distance
+from player_contact import FPS, LENGTH, record, events, group_keys, metrics, nearest, rows, distance
 
 clips = {'caida': (165, 470), 'tropiezo': (165, 340)}
 
 
 def capture(name, root):
+    if name == 'active-group':
+        # Keep the recovering walker in view until the end of the push-off.
+        keys = {i: v for i, v in group_keys.items() if i not in (240, 350, 440)}
+        keys.update({345: 'w a', 455: '', 465: 's d'})
+        record('group', root, group=keys)
+        return
     if name == 'group':
         record(name, root)
         return
@@ -44,7 +50,11 @@ def reactions(records):
     return by_id
 
 
-def compare(clip, dest):
+def driven(data):
+    return sum(any(p.get('ragdoll') for p in r['crowd']) for r in data)
+
+
+def compare(clip, dest, active):
     start, end = clips[clip]
     ticks = list(range(start, end, 5))
     runs, report = {}, {}
@@ -60,7 +70,13 @@ def compare(clip, dest):
     fall = clip == 'caida'
     expected = 'fall-forward' if fall else 'trip'
     assert expected in report['after']['responses']
-    assert 'bump' in report['before']['responses']
+    if active:
+        assert expected in report['before']['responses']
+        assert not driven(runs['before'])
+        report['after']['activeFrames'] = driven(runs['after'])
+        assert report['after']['activeFrames'] > 10
+    else:
+        assert 'bump' in report['before']['responses']
     heading = 'Alcance en carrera' if fall else 'Frenada antes del contacto'
     font = ImageFont.truetype('DejaVuSans-Bold.ttf', 32)
     small = ImageFont.truetype('DejaVuSans.ttf', 27)
@@ -72,8 +88,11 @@ def compare(clip, dest):
             for i, tick in enumerate(ticks):
                 frame = Image.new('RGB', (1920, 1080), ink)
                 layers = [('before', 0, '#eeeeee', 'ANTES   /   V1'), ('after', 960, mint, 'AHORA   /   V2')]
+                if active:
+                    layers = [('before', 0, '#eeeeee', 'ANTES   /   #569'), ('after', 960, mint, 'RAGDOLL ACTIVO')]
                 if replay:
-                    layers = [('after', 0, mint, 'V2    /    REPETICIÓN    0,5×')]
+                    label = 'RAGDOLL ACTIVO' if active else 'V2'
+                    layers = [('after', 0, mint, label + '    /    REPETICIÓN    0,5×')]
                 d = ImageDraw.Draw(frame, 'RGBA')
                 for version, x, color, label in layers:
                     width = 1920 if replay else 960
@@ -92,7 +111,7 @@ def compare(clip, dest):
                 d.text((32, 1033), heading, font=font, fill='white', anchor='lm')
                 d.text((1888, 1033), 'RIVERA    /    PLAY', font=small, fill=mint, anchor='rm')
                 d.rectangle((0, 1071, 1920*(i+1)/len(ticks), 1080), fill=mint)
-                if not replay and tick == (260 if fall else 220):
+                if not replay and tick == ((225 if active else 260) if fall else 220):
                     frame.save(dest / (clip + '.jpg'), quality=93)
                 pixels = frame.tobytes()
                 encoder.stdin.write(pixels)
@@ -104,14 +123,17 @@ def compare(clip, dest):
     return report
 
 
-def export(dest, full):
+def export(dest, full, active):
     dest.mkdir(parents=True, exist_ok=True)
-    stats = {clip: compare(clip, dest) for clip in clips}
+    stats = {clip: compare(clip, dest, active) for clip in clips}
     if full:
         group = rows('group')
         assert [r['tick'] for r in group] == list(range(0, 1800, 5))
         stats['group'] = dict(metrics(group), responses=reactions(group),
                               nearestM=round(min(distance(r, p) for r in group for p in r['crowd']), 3))
+        if active:
+            stats['group']['activeFrames'] = driven(group)
+            assert driven(group) > 10
         subprocess.run(ffmpeg + ['-framerate', str(FPS), '-i', 'group%03d.jpg', '-frames:v', str(LENGTH)]
                        + codec + [str(dest / 'rivera-30s.mp4')], check=True)
     (dest / 'play.json').write_text(json.dumps(stats, indent=2) + '\n')
@@ -119,7 +141,7 @@ def export(dest, full):
 
 if __name__ == '__main__':
     name, path = sys.argv[1:]
-    if name in ('compare', 'pairs'):
-        export(Path(path), name == 'compare')
+    if name in ('compare', 'pairs', 'active-compare', 'active-pairs'):
+        export(Path(path), name.endswith('compare'), name.startswith('active-'))
     else:
         capture(name, Path(path))
