@@ -410,10 +410,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
   if (pilot?.riveraDetail && pilot.deepFronts && (settings.loadCivilian || settings.urban)) {
-    pilot.architecture = await installArchitecture(scene, shadow, materials).catch((error) => {
-      console.warn('Keeping the original Rivera elevations', error);
-      return null;
-    });
+    pilot.architecture = await installArchitecture(scene, shadow, materials, settings.detailedPlay).catch(
+      (error) => {
+        console.warn('Keeping the original Rivera elevations', error);
+        return null;
+      }
+    );
   }
   if (pilot?.storefront?.anchor) {
     pilot.store = await installStore(scene, shadow, pilot);
