@@ -33,18 +33,19 @@ export function blockTransform({ x, y, z, scale, yaw }) {
 
 // These models were authored in survey orientation. Match the pruned
 // positions rather than relying on the order of props.json.
-const ash = [
-  [-80.44, 187.66, 'tree-273', 10.4, 4.46, 5.5],
-  [-84.17, 192.7, 'tree-297', 10.1, 3.53, 5.3],
+const streetTrees = [
+  [-80.44, 187.66, 'Fresno americano', 'tree-273', 10.4, 4.46, 5.5],
+  [-84.17, 192.7, 'Fresno americano', 'tree-297', 10.1, 3.53, 5.3],
+  [-203.27, 121.72, 'Tipa', 'tree-172', 13.4, 6.4, 6.5],
 ];
 
 export function blockTrees(stands, sites) {
   if (!sites) return;
   for (const [x, y, z, height, radius, species, clearance] of stands) {
-    if (species !== 'Fresno americano' || clearance >= height - 1) continue;
-    const match = ash.find(([u, v]) => Math.hypot(x - u, y - v) < 0.025);
+    if (clearance >= height - 1) continue;
+    const match = streetTrees.find(([u, v, kind]) => species === kind && Math.hypot(x - u, y - v) < 0.025);
     if (!match) continue;
-    const [, , model, tip, fork, spread] = match;
+    const [, , , model, tip, fork, spread] = match;
     const width = radius / spread;
     sites.push({
       family: 'trees',
