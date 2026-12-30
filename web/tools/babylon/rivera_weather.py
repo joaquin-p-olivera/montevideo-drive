@@ -48,13 +48,14 @@ def run(folder, mode):
             resize(1920)
             for key, pose in SHOTS.items():
                 shot(key, pose)
+        if mode in ('all', 'stills', 'shoreline'):
             resize(480)
             coast()
             resize(1920)
             shot('coast')
 
         for route in ('walk', 'drive'):
-            if mode not in ('all', route):
+            if mode not in ('all', route) and not (mode == 'shoreline' and route == 'drive'):
                 continue
             resize(480)
             page.keyboard.press('r')
@@ -147,7 +148,7 @@ def compare(before, after, target):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
-    parser.add_argument('--mode', default='all', choices=['all', 'stills', 'walk', 'drive', 'rain'])
+    parser.add_argument('--mode', default='all', choices=['all', 'stills', 'walk', 'drive', 'rain', 'shoreline'])
     parser.add_argument('--compare', nargs=2, type=Path, metavar=('BEFORE', 'AFTER'))
     args = parser.parse_args()
     if args.compare:
