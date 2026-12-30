@@ -187,3 +187,45 @@ test('a pivot follows the simulation even between distant pose updates', () => {
     assert.ok(Math.abs(actors[0].mesh.rotation.y - 0.18) < 1e-6);
   });
 });
+
+test('only four near NPCs get motors, vehicle first, with no carry across events or culling', async () => {
+  const { people, actors, step, cast } = setup(6);
+  for (let i = 0; i < 6; i++) people.torso.instanceMatrix.array[16 * i + 12] = i;
+  for (let i = 0; i < 2; i++) {
+    step(0);
+    await cast.ready();
+  }
+  const responses = people.people.map(() => ({ encounter: { balance: { age: 0.1 } } }));
+  people.reactions = new Map(people.people.map((w, i) => [w, responses[i]]));
+  const hit = { time: 0, speed: 1 };
+  responses[5].hit = hit;
+  const started = [];
+  for (const a of actors) {
+    a.balance = () => {};
+    a.motors = (event) => {
+      started.push(event);
+      return { event, begin() {}, finish() {} };
+    };
+  }
+  step(0);
+  step(0);
+  assert.deepEqual(
+    responses.map((r) => r.ragdoll),
+    [true, true, true, false, false, true]
+  );
+  assert.equal(started.length, 4);
+  assert.equal(started[0], hit);
+  responses[5].hit = null;
+  responses[0].encounter = null;
+  step(0);
+  assert.deepEqual(
+    responses.map((r) => r.ragdoll),
+    [false, true, true, true, true, false]
+  );
+  step(23);
+  assert.ok(responses.every((r) => !r.ragdoll));
+  step(0);
+  step(120);
+  step(0);
+  assert.equal(started.length, 14);
+});

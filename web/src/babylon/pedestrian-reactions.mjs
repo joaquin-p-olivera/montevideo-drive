@@ -164,6 +164,7 @@ export function updateReactions(people, eye, time, braking) {
       p.vy = (y - p.y) / dt;
     }
     Object.assign(p, { x, y, z: poses[k + 13], yaw: Math.atan2(-poses[k + 2], poses[k]), id, i });
+    p.ragdoll = false;
     frame.push(p);
   }
   impacts(frame, driver, traffic, time, elapsed);

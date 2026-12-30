@@ -88,7 +88,7 @@ globalThis.start = async (page, street) => {
       return p;
     })
   );
-  if (street === 'balance') {
+  if (street === 'balance' || street === 'ragdoll') {
     // Isolate the two directions that cannot be reliably forced on a live route.
     canvas.width = 1920;
     canvas.height = 1080;
@@ -114,6 +114,7 @@ globalThis.start = async (page, street) => {
     for (const a of actors.slice(2)) a.mesh.setEnabled(false);
     camera.position.set(0, 1.78, 4.85);
     camera.setTarget(new V(0, 0.86, 0));
+    const motors = street === 'ragdoll' ? tests.map((r, i) => actors[i].motors(r)) : [];
     globalThis.balanceShot = (t) => {
       tests.forEach((r, i) => {
         const a = actors[i];
@@ -121,7 +122,10 @@ globalThis.start = async (page, street) => {
         a.mesh.rotation.y = i ? -Math.PI / 2 : 0;
         a.mesh.position.set(r.x + carry(r) * r.dx, 0, -carry(r) * r.dy);
         a.move(t, true, !t, walkers[i], null, ground);
-        a.balance(r, ground);
+        const motor = motors[i];
+        motor?.begin(r.age);
+        a.balance(r, ground, false, motor);
+        motor?.finish({ supportHeight: ground });
       });
       scene.render();
       return canvas.toDataURL('image/jpeg', 0.96).split(',')[1];

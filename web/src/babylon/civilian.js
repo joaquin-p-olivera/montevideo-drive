@@ -1,3 +1,4 @@
+import { activeRagdoll } from './active-ragdoll.js';
 import { balancePose } from './balance-pose.js';
 import { bodyRig, fallController } from './fall.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
@@ -182,7 +183,9 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
   actor.move = strideController(actor);
   const body = bodyRig(actor);
   actor.fall = fallController(actor, body);
-  actor.balance = (event, ground, player) => balancePose(actor, body, event, ground, player);
+  actor.motors = (event) => activeRagdoll(actor, body, event);
+  actor.balance = (event, ground, player, motor) =>
+    balancePose(actor, motor ? { nodes: body.nodes, rotate: motor.rotate } : body, event, ground, player);
   return actor;
 }
 

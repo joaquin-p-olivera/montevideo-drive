@@ -615,7 +615,7 @@ export async function createActors(
       const reactions = updateReactions(people, observer, sim.clock, player.braking);
       people.impactVehicles ??= [];
       people.impactVehicles.length = 0;
-      if (reactions.some((p) => p.hit)) {
+      if (reactions.some((p) => p.hit || p.encounter?.balance)) {
         const add = (b) => {
           if (!b || Math.abs(b.x - observer.x) > 32 || Math.abs(b.y - observer.y) > 32) return;
           const x = b.x + 116,
