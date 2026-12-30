@@ -1,3 +1,4 @@
+import { crumple } from './crumple.js';
 import { tyreShade } from './tyre-shade.js';
 import { brakes } from './brakes.js';
 import { coachFinish } from './coach-finish.js';
@@ -75,7 +76,9 @@ function mount(pilot, root, triangles, front, rear) {
       ? brakes(root, pilot.vehicle === 'taxi')
       : null;
   const patches = calipers ? tyreShade(root, pilot.start.axles) : null;
+  const crash = crumple(shell);
   function suspend(player) {
+    crash(player.damage);
     patches?.(player);
     shell.position.y = player.bodyLift ?? 0;
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);

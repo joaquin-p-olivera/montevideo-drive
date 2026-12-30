@@ -1,3 +1,5 @@
+import { damageAt } from './crash-damage.mjs';
+
 // Tangential span of the support feature of a rectangle. Intersect the
 // two spans so a centred bumper hit doesn't produce fictitious torque.
 function support(body, angle, nx, ny, direction) {
@@ -20,6 +22,7 @@ export class ImpactResponse {
     this.reset();
   }
   reset() {
+    this.damage = undefined;
     this.spin = this.side = this.energy = this.scrape = this.jolt = 0;
   }
   // Resolve both the player sweep and an NPC arriving between player ticks.
@@ -55,7 +58,10 @@ export class ImpactResponse {
     const change = impulse / shape.mass;
     this.side = clamp(this.side - change * lat, 14);
     this.spin = clamp(this.spin - (impulse * arm) / inertia(shape), 3.5);
-    this.pulse(change, Math.abs(speed * lat));
+    const reach = shape.half * Math.abs(long) + shape.width * Math.abs(lat);
+    const slide = Math.abs(speed * lat);
+    this.damage = damageAt(this.damage, long * reach + lat * arm, long * arm - lat * reach, change, slide);
+    this.pulse(change, slide);
     if (free) {
       const d = (driver.deflection ??= { x: 0, y: 0, yaw: 0, vx: 0, vy: 0, omega: 0 });
       const gain = impulse / other.mass;
@@ -68,6 +74,17 @@ export class ImpactResponse {
       d.omega = clamp(d.omega + (impulse * lever) / inertia(other), 3.5);
     }
     return Math.max(-7, Math.min(42, speed - change * long));
+  }
+  wall(hit, x, y, angle, speed, after) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    const dx = hit.x - x,
+      dy = hit.y - y;
+    const lateral = (hit.ny ?? 0) * c - (hit.nx ?? 0) * s;
+    const a = Number.isFinite(dx) ? dx * c + dy * s : Math.abs(lateral) > 0.82 ? 0 : Math.sign(speed) * 2.16;
+    const b = Number.isFinite(dy) ? dx * s - dy * c : -lateral * 0.9;
+    const normal = Math.sqrt(Math.max(0, speed * speed - after * after));
+    this.damage = damageAt(this.damage, a, b, normal, Math.abs(after));
   }
   pulse(delta, slide) {
     this.energy = Math.max(this.energy, Math.min(1, delta / 7));

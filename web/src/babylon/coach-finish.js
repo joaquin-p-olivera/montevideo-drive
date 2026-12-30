@@ -1,3 +1,4 @@
+import { scars, flatten } from './crash-finish.js';
 import { droplets, windshield, roadFilm } from './road-film.js';
 import { Material } from '@babylonjs/core';
 import { CityMaterial } from './city-material.js';
@@ -79,12 +80,19 @@ class CoachFinish extends CityMaterial {
     return {
       ubo: [
         { name: 'carRoad', size: 4, type: 'vec4' },
+        { name: 'damageCorners', size: 4, type: 'vec4' },
+        { name: 'damageFrame', size: 4, type: 'vec4' },
         { name: 'carFilm', size: 4, type: 'vec4' },
       ],
     };
   }
   bindForSubMesh(buffer, scene) {
-    const { time, water, rain } = roadFilm(scene);
+    const { time, water, rain, damage, centerX = 0, centerZ = 0, heading = 0 } = roadFilm(scene);
+    const wheel = this.kind === 'wheel';
+    const zones = wheel ? damage?.flats : damage?.zones;
+    buffer.updateFloat4('damageCorners', zones?.[0] ?? 0, zones?.[1] ?? 0, zones?.[2] ?? 0, zones?.[3] ?? 0);
+    if (wheel) buffer.updateFloat4('damageFrame', centerX, centerZ, Math.cos(heading), -Math.sin(heading));
+    else buffer.updateFloat4('damageFrame', zones?.[4] ?? 0, zones?.[5] ?? 0, 0, 0);
     const { speed = 0, front = 0.5, side = 0, detail = 1 } = roadFilm(scene);
     buffer.updateFloat4('carRoad', speed, front, side, detail);
     buffer.updateFloat4('carFilm', time, water, rain, scene.environmentIntensity);
@@ -100,6 +108,7 @@ class CoachFinish extends CityMaterial {
           let bulge: f32 = lowerSidewall*(1.-smoothstep(.297,.324,finalWorld[3].y-worldPos.y));
           let sideSpread: f32 = (.007+.017*flexLoad)*bulge*sign(vertexInputs.position.z);
           worldPos=worldPos+vec4f(finalWorld[2].xyz*sideSpread+vec3f(0.,.002*lowerSidewall,0.),0.);
+          ${flatten}
           vertexOutputs.vPositionW=worldPos.xyz;
         `
             : '',
@@ -119,11 +128,8 @@ class CoachFinish extends CityMaterial {
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:
         this.kind === 'cabin'
           ? 'finalColor=vec4f(finalColor.rgb+vec3f(.05,.15,.165)*dashGlow,finalColor.a);'
-          : this.kind === 'lens'
-            ? 'finalColor=vec4f(finalColor.rgb*reflector,finalColor.a);'
-            : glass
-              ? 'finalColor=mix(finalColor,vec4f(.036,.043,.049,1.),wiper);'
-              : '',
+          : (scars[this.kind] ?? '') +
+            (glass ? 'finalColor=mix(finalColor,vec4f(.036,.043,.049,1.),wiper);' : ''),
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: coat
         ? `
         #ifdef REFLECTION
