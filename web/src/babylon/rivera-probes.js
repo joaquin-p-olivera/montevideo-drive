@@ -1,3 +1,4 @@
+import { lobbies } from '../rivera-lab/diamantis.js';
 import { RawTexture, Texture } from '@babylonjs/core';
 import { CityMaterial } from './city-material.js';
 
@@ -62,6 +63,7 @@ export function probeAtlas({ w, h, cell, nx, ny }, data, centres = sites) {
 
 const receivers = new Set([
   'window',
+  'store',
   'Solano glazing',
   'Rivera rail',
   'Rivera glass',
@@ -90,7 +92,8 @@ export function installProbes(scene, ground, columns, deep = false) {
   map.wrapU = Texture.WRAP_ADDRESSMODE;
   map.wrapV = Texture.CLAMP_ADDRESSMODE;
   map.gammaSpace = false;
-  for (const mat of scene.materials) if (receivers.has(mat.name)) new LocalReflection(mat, map, deep);
+  for (const mat of scene.materials)
+    if (receivers.has(mat.name) && (mat.name !== 'store' || deep)) new LocalReflection(mat, map, deep);
 }
 
 class LocalReflection extends CityMaterial {
@@ -140,28 +143,39 @@ class LocalReflection extends CityMaterial {
     finalRadianceScaled = finalRadianceScaled*(1.-influence*reflectedField.a)+influence*reflectedField.rgb*probeGain;
   }
 }
-${this._material.name === 'window' ? (this.deep ? furnishedLobby : lobby) : ''}
+${this._material.name === 'window' ? (this.deep ? furnishedLobby : lobby) : this._material.name === 'store' ? arcade : ''}
 #endif`,
     };
   }
 }
-// Diamantis, frontage 725. The surveyed wall chord and the glass offset
-// come from solano.js. Trace the transmitted ray inside a shallow lobby
-// behind the existing mullions. All interior dimensions are estimates.
-function lobbyLayer(interior) {
+// Resolve the local opening in survey space once per material. A ray
+// intersects at most one lobby, even at the two changes of setback.
+function lobbyLayer(interior, retail = false) {
+  const endpoints = lobbies.map((q) => 'vec4f(' + q.map((v) => v.toFixed(3)).join(',') + ')');
+  const opening = retail
+    ? `let chord: vec2f = station - vec2f(125.,11.1);
+       let tangentST: vec2f = vec2f(1.,0.);
+       let outside: vec2f = vec2f(0.,1.);
+       let span: f32 = 31.;`
+    : `let boundsST: vec4f = select(${endpoints[0]},select(${endpoints[1]},${endpoints[2]},station.y>80.),station.y>42.);
+       let chord: vec2f = station - boundsST.xy;
+       let span: f32 = length(boundsST.zw-boundsST.xy);
+       let tangentST: vec2f = (boundsST.zw-boundsST.xy)/span;
+       let outside: vec2f = vec2f(-tangentST.y,tangentST.x);`;
   return `
 {
   let coord: vec2f = (fragmentInputs.vPositionW.xz-vec2f(82.27766,71.87003))*vec2f(1.,-1.);
-  let chord: vec2f = vec2f(dot(coord,vec2f(-.59271852,.80540968)),dot(coord,vec2f(.80540968,.59271852)))-vec2f(123.98,12.67);
-  let u: f32 = dot(chord,vec2f(-.13405,.99098));
-  let depth: f32 = dot(chord,vec2f(-.99098,-.13405));
+  let station: vec2f = vec2f(dot(coord,vec2f(-.59271852,.80540968)),dot(coord,vec2f(.80540968,.59271852)));
+  ${opening}
+  let u: f32 = dot(chord,tangentST);
+  let depth: f32 = dot(chord,outside);
   let h: f32 = fragmentInputs.vPositionW.y+.2;
-  if(abs(depth-.77)<.055 && u>=0. && u<18.81 && h>=0. && h<=4.91){
+  if(abs(depth-${retail ? '.088' : '.77'})<.055 && u>=0. && u<span && h>=0. && h<=4.91){
     let transmission: vec3f = -viewDirectionW;
     let rayST: vec2f = vec2f(dot(transmission.xz,vec2f(-.59271852,-.80540968)),dot(transmission.xz,vec2f(.80540968,-.59271852)));
-    let du: f32 = dot(rayST,vec2f(-.13405,.99098));
-    let dz: f32 = max(.08,dot(rayST,vec2f(.99098,.13405)));
-    let dx: f32 = abs(select(u,18.80-u,du>0.))/max(.001,abs(du));
+    let du: f32 = dot(rayST,tangentST);
+    let dz: f32 = max(.08,dot(rayST,-outside));
+    let dx: f32 = abs(select(u,span-u,du>0.))/max(.001,abs(du));
     let dy: f32 = abs(select(h,4.9-h,transmission.y>0.))/max(.001,abs(transmission.y));
     let hit: f32 = min(5.2/dz,min(dx,dy));
     let wall: vec2f = vec2f(u,h)+hit*vec2f(du,transmission.y);
@@ -176,8 +190,8 @@ function lobbyLayer(interior) {
       room=select(vec3f(.14,.128,.11)*exp(-.26*hit*dz),ceiling,transmission.y>0.);
     }
     ${interior}
-    let through: f32 = .86*(1.-pow(1.-dz,4.));
-    finalDiffuse=mix(finalDiffuse,room*(.29+.42*uniforms.probeLight),through);
+    let through: f32 = .91*(1.-pow(1.-clamp(dz,.08,1.),4.));
+    finalDiffuse=mix(finalDiffuse,room*(.65+.68*uniforms.probeLight),through);
     finalIrradiance*=1.-through;
     finalRadianceScaled*=1.34;
   }
@@ -187,11 +201,15 @@ function lobbyLayer(interior) {
 export const lobby = lobbyLayer('');
 // Intersect an intermediate colonnade before the far wall. Keep the light
 // wells on the rear plane so the columns can pass in front as the car moves.
-export const furnishedLobby = lobbyLayer(`
+const colonnade = `
     let recess: f32 = 1.-smoothstep(.035,.065,abs(bay-.355));
     let glow: f32 = exp(-7.*bay*bay-1.7*abs(3.16-wall.y));
     if(hit*dz>5.19){
-      room+=vec3f(.53,.32,.17)*glow;
+      // A warm wall wash and low stone plinth behind the cooler outer pane.
+      room+=vec3f(.94,.59,.33)*glow;
+      let trimLine: f32 = 1.-smoothstep(.03,.075,abs(wall.y-.89));
+      let openingMark: f32 = 1.-smoothstep(.10,.13,abs(bay-.29));
+      room += trimLine*vec3f(.22,.17,.12)+openingMark*reveal*vec3f(.048,.064,.072);
       room*=1.-.64*recess;
       if(wall.y<.17){room*=.34;}
     }
@@ -209,4 +227,6 @@ export const furnishedLobby = lobbyLayer(`
         room=vec3f(.12,.093,.071)+strip*vec3f(1.35,1.02,.66);
       }
     }
-`);
+`;
+export const furnishedLobby = lobbyLayer(colonnade);
+export const arcade = lobbyLayer(colonnade, true);

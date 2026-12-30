@@ -1,3 +1,4 @@
+import { openingMetrics, Apartment } from '../../src/babylon/apartment.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -174,4 +175,25 @@ test('the intermediate lobby plane translates to the WebGL dialect', () => {
   const shader = glslChunk(furnishedLobby);
   assert.match(shader, /inner<hit/);
   assert.doesNotMatch(shader, /vec[234]f|let |var |fragmentInputs\.|uniforms\./);
+});
+
+test('each apartment has constant metric bounds on all four vertices, including setback floors', () => {
+  const sites = new Set();
+  for (const mesh of gltf.meshes) {
+    for (const primitive of mesh.primitives) {
+      if (gltf.materials[primitive.material].name !== 'Rivera room') continue;
+      sites.add(mesh.name.split(/[-_]/)[0]);
+      const xyz = Float32Array.from(values(primitive.attributes.POSITION).flat());
+      const profile = openingMetrics(xyz);
+      for (let i = 0; i < profile.length; i += 12) {
+        assert.ok(profile[i] > 0 && profile[i + 1] > 0);
+        assert.ok(profile[i + 2] >= 0 && profile[i + 2] <= 1);
+        for (let k = 3; k < 12; k++) assert.equal(profile[i + k], profile[i + (k % 3)]);
+      }
+    }
+  }
+  for (const tower of towers) assert.ok(sites.has(tower));
+  assert.throws(() => openingMetrics(new Float32Array(12)));
+  const shader = Apartment.prototype.chunks('fragment').CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION;
+  assert.doesNotMatch(glslChunk(shader), /vec[234]f|let |var |fragmentInputs\.|uniforms\./);
 });

@@ -58,33 +58,32 @@ def sample(folder, name, width):
     return (data['hour'], data['weather'], observer['mode'], state['clock'], pose), values
 
 
-def check_video(path):
+def check_video(path, samples=SAMPLES, hold=4):
     info = subprocess.check_output([
         'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-of', 'json',
         '-show_entries', 'stream=width,height,avg_frame_rate,nb_frames', str(path)
     ])
     stream = json.loads(info)['streams'][0]
-    # Each pass holds a sample for four frames, then the split holds it for eight.
+    # The half-speed split lasts as long as both normal passes together.
     if (stream['width'], stream['height'], stream['avg_frame_rate']) != (1280, 720, '30/1') or (
-        int(stream['nb_frames']) != 16 * SAMPLES
+        int(stream['nb_frames']) != 4 * hold * samples
     ):
         raise ValueError(f'Unexpected comparison format at {path}: {stream}')
 
 
-def film(before, after, route, target, replay=False):
+def film(before, after, route, target, replay=False, *, samples=SAMPLES, hold=4):
     args = ['ffmpeg', '-y', '-loglevel', 'error', '-filter_complex_threads', '1']
     filters = []
     for i, (folder, title) in enumerate([(before, 'Before'), (after, 'After')]):
         if replay and i == 0:
             # Reuse the full-frame candidate segment of the published comparison.
-            # Four output frames correspond to each simulation sample.
             clip = folder / (route + '.mp4')
-            check_video(clip)
+            check_video(clip, samples, hold)
             args.extend(['-threads', '2', '-i', str(clip)])
-            source = f'trim=start_frame={4 * SAMPLES}:end_frame={8 * SAMPLES},setpts=PTS-STARTPTS,fps=30'
+            source = f'trim=start_frame={hold * samples}:end_frame={2 * hold * samples},setpts=PTS-STARTPTS,fps=30'
         else:
-            args.extend(['-framerate', '15/2', '-i', str(folder / (route + '%03d.jpg'))])
-            source = f'trim=end_frame={SAMPLES},fps=30'
+            args.extend(['-framerate', f'30/{hold}', '-i', str(folder / (route + '%03d.jpg'))])
+            source = f'trim=end_frame={samples},fps=30'
         box = 'drawbox=x=12:y=12:w=120:h=46:color=black:t=fill,' if replay else ''
         filters.append(
             f'[{i}:v]{source},format=yuv420p,{box}split=2[full{i}][detail{i}];'
@@ -99,15 +98,15 @@ def film(before, after, route, target, replay=False):
         '-filter_complex', ';'.join(filters), '-map', '[out]', '-an', '-c:v', 'libx264',
         '-threads', '2', '-crf', '23' if replay else '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(target)
     ], check=True)
-    check_video(target)
+    check_video(target, samples, hold)
 
 
-def preview(video):
+def preview(video, *, samples=SAMPLES, hold=4):
     # Embed the split replay in the PR for clients that cannot play a linked MP4.
-    start = 2 * SAMPLES * 2 / 15
+    start = 2 * samples * hold / 30
     subprocess.run([
         'ffmpeg', '-y', '-loglevel', 'error', '-threads', '2', '-ss', str(start), '-i', str(video),
-        '-vf', 'fps=15/4,scale=768:432:flags=lanczos', '-an', '-c:v', 'libwebp_anim',
+        '-vf', f'fps=15/{hold},scale=768:432:flags=lanczos', '-an', '-c:v', 'libwebp_anim',
         '-quality', '78', '-loop', '0', str(video.with_suffix('.webp'))
     ], check=True)
 

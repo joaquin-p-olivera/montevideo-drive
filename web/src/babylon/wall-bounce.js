@@ -46,7 +46,7 @@ export class WallBounce extends CityMaterial {
   bindForSubMesh(buffer) {
     const { ground, texture, gain } = this.state;
     buffer.setTexture('wallField', texture);
-    buffer.updateFloat4('wallGrid', 1 / ground.w, 1 / ground.h, gain, 0);
+    buffer.updateFloat4('wallGrid', 1 / ground.w, 1 / ground.h, gain, this.state.lamps ?? 0);
   }
   chunks(stage) {
     if (stage !== 'fragment') return null;
@@ -77,7 +77,7 @@ export class WallBounce extends CityMaterial {
         }
         // Conserve skylight on exposed faces and darken the wall/pavement joint.
         let contact: f32 = .42+.38*smoothstep(0.,.24,wallH)+.20*smoothstep(.12,1.45,wallH);
-        let falloff: f32 = (1.-smoothstep(.1,8.,wallH))*(1.-abs(normalW.y));
+        let falloff: f32 = (1.-smoothstep(.1+2.7*grid.w,8.+5.*grid.w,wallH))*(1.-abs(normalW.y));
         finalDiffuse = (finalDiffuse + reflected*grid.z*surfaceAlbedo*falloff*vec3f(1.09,1.,.89))*contact;
         #ifdef REFLECTION
           finalIrradiance *= contact;
@@ -132,7 +132,12 @@ class TravelerBounce extends WallBounce {
         let heightAGL: f32 = max(0.,fragmentInputs.vPositionW.y+15.-field.a*63.75);
         let pavementView: f32 = (.56-.44*normalW.y)*(1.-smoothstep(.6,3.5,heightAGL));
         let contact: f32 = .68+.32*smoothstep(.015,.25,heightAGL);
-        finalDiffuse += surfaceAlbedo*field.rgb*(grid.z*pavementView*.71);
+        // Sample the facing side of the pool. The lamp-facing edge of a
+        // pedestrian stays readable when the adjacent sidewalk is brighter.
+        let acrossUV: vec2f = streetUV + 2.8*normalW.xz*grid.xy;
+        let skirt: vec3f = textureSampleLevel(wallField,wallFieldSampler,acrossUV,0.).rgb;
+        let lateral: f32 = grid.w*(1.-abs(normalW.y))*smoothstep(.02,.82,heightAGL);
+        finalDiffuse += surfaceAlbedo*grid.z*(field.rgb*pavementView*.71+skirt*.92*lateral);
         #ifdef REFLECTION
           finalIrradiance *= contact;
         #endif

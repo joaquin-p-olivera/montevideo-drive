@@ -71,6 +71,12 @@ test('integral rain toggles the planar pass independently of exposure and surfac
       assert.equal(mat.albedoColor.r, s.tint[0] * (wet ? 0.83 : 1.07));
     }
   }
+  toggle(0.5, true);
+  assert.equal(pilot.mirror.level, 0.33);
+  assert.equal(roads[0].mat.bumpTexture.level, (0.65 + 0.18) / 2);
+  assert.equal(roads[0].mat.reflectionTexture, pilot.mirror);
+  toggle(0, true);
+  assert.equal(roads[0].mat.reflectionTexture, null);
   assert.equal(scene.textures.length, before);
 });
 

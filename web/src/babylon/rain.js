@@ -64,7 +64,11 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
     mat.useRoughnessFromMetallicTextureGreen = true;
     mat.useMetallnessFromMetallicTextureBlue = true;
   }
+  const fullReflection = mirror.level;
   return (wet, planar) => {
+    const mix = (dry, damp) => (1 - wet) * dry + wet * damp;
+    // Keep the existing mirror alive until the last wet frame.
+    if (integral) mirror.level = fullReflection * wet;
     for (const { mat, s } of roads) {
       mat.reflectionTexture = wet && planar ? mirror : null;
       if (integral) {
@@ -72,18 +76,18 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
         mat.metallicTexture = wet ? maps.wet : maps.dry;
         // Keep the scanned aggregate between pools, with a smoother film
         // on the wet peak. Never brighten the dry road or the SSR-only path.
-        const film = studio && wet && planar;
+        const film = studio && planar;
         // Dry polished aggregate has a broader sky reflection than the standing water.
-        const polished = pilot.riveraDetail && pilot.film?.materials && !wet;
-        mat.roughness = film ? wetRoughness : polished ? 0.89 : 1;
+        const polished = pilot.riveraDetail && pilot.film?.materials;
+        mat.roughness = mix(polished ? 0.89 : 1, film ? wetRoughness : 1);
         mat.metallic = 1;
-        mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(film ? 0.74 : wet ? 0.83 : 1.07);
+        mat.albedoColor.copyFromFloats(...s.tint).scaleInPlace(mix(1.07, film ? 0.74 : 0.83));
         // Counter the brown cast of the concrete scan in broad daylight.
         if (s.kind === 'road_concrete') {
           mat.albedoColor.g *= 1.13;
           mat.albedoColor.b *= 1.38;
         }
-        mat.bumpTexture.level = film ? (pilot.film?.glass ? 0.143 : 0.104) : wet ? 0.18 : 0.65;
+        mat.bumpTexture.level = mix(0.65, film ? (pilot.film?.glass ? 0.143 : 0.104) : 0.18);
         continue;
       }
       mat.metallicTexture = wet ? mask : null;

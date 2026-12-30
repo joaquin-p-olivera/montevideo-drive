@@ -56,7 +56,7 @@ export function streetPools(heads, { nx, ny, w, h, cell }, openings = [], focuse
   for (let i = 0; i < nx * ny; i++) {
     // Restrict overlap to a weak skirt. Keep distinct amber pools
     // even where two sides of a crossing have their own lamp heads.
-    const t = Math.min(240, lampLevel(direct[i], focused ? scattered[i] * 0.21 : scattered[i]));
+    const t = Math.min(240, lampLevel(direct[i], focused ? scattered[i] * 0.39 : scattered[i]));
     const warm = out[4 * i + 2],
       cool = out[4 * i + 3];
     out[4 * i] = Math.min(255, t + 0.94 * warm + 0.73 * cool);
@@ -100,7 +100,13 @@ export function indirect(scene, pilot, materials) {
   for (let i = 3; i < lamps.length; i += 4) lamps[i] = bounce.data[i];
   const night = map(lamps, 'Municipal luminaires');
   const bytes = new Uint8Array(lamps.length);
-  const walls = { texture: map(bytes, 'Vertical bounce'), ground, gain: 0, block: pilot.riveraBlock };
+  const walls = {
+    texture: map(bytes, 'Vertical bounce'),
+    ground,
+    gain: 0,
+    lamps: 0,
+    block: pilot.riveraBlock,
+  };
   if (pilot.stablePlay && pilot.riveraDetail) attachStreetField(scene, walls);
   for (const [kind, mat] of materials) {
     if (wallKinds.has(kind)) new WallBounce(mat, walls);
@@ -109,7 +115,7 @@ export function indirect(scene, pilot, materials) {
   if (pilot.store?.shell) new WallBounce(pilot.store.shell, walls);
   let wallSource;
   const surfaces = [...receivers].map((k) => materials.get(k)).filter(Boolean);
-  for (const mat of surfaces) new CrownShade(mat, wide, play);
+  for (const mat of surfaces) new CrownShade(mat, wide, play, walls);
   let blended, lastMix, lastCover;
   let daytime = bounce.data;
   function set(dark, enabled, hour, energy) {
@@ -129,6 +135,11 @@ export function indirect(scene, pilot, materials) {
       spread?.(bounce.data);
       lastQuarter = quarter;
     }
+    // Bound full-field uploads during a fade. The shader light gains
+    // still interpolate at simulation frequency.
+    if (energy && ![0, 0.74, 0.87].includes(energy.cover)) {
+      energy = { ...energy, cover: Math.round(energy.cover * 10) / 10 };
+    }
     // Update only on a clock or weather change. Reuse the daylight
     // texture and its sampler throughout twilight, including on walls.
     if (!useLamps && (rebuild || energy?.lamps !== lastMix || energy?.cover !== lastCover)) {
@@ -147,6 +158,7 @@ export function indirect(scene, pilot, materials) {
       walls.texture.update(wallField(bytes, source, ground.height));
       wallSource = source;
     }
+    walls.lamps = energy?.lamps ?? 0;
     walls.gain =
       energy?.wall ?? (dark ? 0.35 : enabled ? (courtyard ? 1.04 : wide ? 0.83 : spread ? 0.66 : 0.54) : 0);
     const tex = useLamps ? night : day;
@@ -162,13 +174,20 @@ export function indirect(scene, pilot, materials) {
 // for broad ambient attenuation beyond the dynamic sun shadow frustum.
 // Blend into terrain shadows outside the local shadow map in Volume.
 class CrownShade extends CityMaterial {
-  constructor(mat, wide, play) {
+  constructor(mat, wide, play, walls) {
     super(mat, 'Canopy cover', 187, {}, true, true);
     this.wide = wide;
     this.play = play;
+    this.walls = walls;
   }
   getClassName() {
     return 'BuceoCrownShade';
+  }
+  getUniforms() {
+    return { ubo: [{ name: 'streetNight', size: 1, type: 'float' }] };
+  }
+  bindForSubMesh(buffer) {
+    buffer.updateFloat('streetNight', this.walls.lamps);
   }
   chunks(stage) {
     if (stage !== 'fragment') return null;
@@ -182,7 +201,11 @@ class CrownShade extends CityMaterial {
           // Babylon adds light maps after shading. Return the receiver
           // colour here so lamp pools retain cracks, joints and paint.
           let receiver: vec3f = clamp(.21+surfaceAlbedo*3.6,vec3f(.21),vec3f(1.48));
-          lightmapColor = vec4f(lightmapColor.rgb*receiver,lightmapColor.a);
+          // Lift the shoulder of distant pools without brightening lamp
+          // cores, unlit courtyards, or the car's immediate headlight beam.
+          let roadRange: f32 = length(scene.vEyePosition.xyz-fragmentInputs.vPositionW);
+          let streetLift: f32 = uniforms.streetNight*smoothstep(24.,83.,roadRange)*(1.-smoothstep(.055,.25,lightmapColor.r));
+          lightmapColor = vec4f(lightmapColor.rgb*receiver*(1.+streetLift*1.32),lightmapColor.a);
           `
               : ''
           }
