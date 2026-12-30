@@ -256,3 +256,52 @@ test('entering a car releases the walker but does not pop a fallen pedestrian up
   space.reset();
   assert.equal(space.get(npc), undefined);
 });
+
+for (const hz of [30, 60, 120]) {
+  test('leaving the car preserves the fall and the return to the route at ' + hz + ' Hz', (t) => {
+    const { walker, space, npc, body } = strike(t, 5);
+    const fall = body.balance;
+    const dt = 1 / hz;
+    let x = 0.56;
+    function tick(player) {
+      const before = { x: body.x, y: body.y };
+      if (!body.wait) x += 1.2 * dt;
+      space.begin(player, dt);
+      const current = space.place(npc, x, 0, 0, 0, dt);
+      space.end();
+      const step = Math.hypot(current.x - before.x, current.y - before.y);
+      assert.ok(step < 3 * dt, 'unexpected step of ' + step + ' m');
+      assert.equal(current, body);
+      return step;
+    }
+    // Relative to the impact, board at 128/60 s and get out at 158/60 s.
+    for (let i = 1; i < Math.round((128 * hz) / 60); i++) tick(walker);
+    for (let i = 0; i < hz / 2; i++) tick(null);
+    assert.equal(walker.contacts, null);
+    walker.place(-0.5, 0, 0);
+    assert.equal(tick(walker), 0);
+    assert.equal(body.balance, fall);
+    assert.ok(body.wait);
+    assert.equal(walker.contacts.stumble, null);
+    for (let i = 0; i < 2 * hz && body.balance; i++) tick(walker);
+    assert.equal(body.balance, null);
+    assert.ok(body.returning && !body.wait);
+    tick(null);
+    for (let i = 0; i < 1.6 * hz; i++) tick(walker);
+    assert.ok(!body.returning && !body.wait);
+    assert.ok(Math.hypot(body.ox, body.oy) < 0.04);
+    assert.ok(x > 2);
+  });
+}
+
+test('teleporting on foot or explicitly resetting in the car discards a pending fall', (t) => {
+  for (const inCar of [false, true]) {
+    const { walker, space, npc } = strike(t, 5);
+    if (inCar) space.begin(null);
+    assert.ok(space.get(npc).balance);
+    if (inCar) space.reset();
+    walker.place(10, 8, 0);
+    space.begin(walker);
+    assert.equal(space.get(npc), undefined);
+  }
+});
