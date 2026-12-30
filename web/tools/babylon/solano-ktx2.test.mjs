@@ -85,5 +85,6 @@ test('All Showcase tiers preserve geometry and PNG fallback with optional Basis 
       }
     }
   }
-  assert.deepEqual([models.length, maps.size, chosen.size], [63, 23, 15]);
+  for (const lod of [0, 1, 2]) assert.ok(models.includes(`trees/tree-172-${lod}.glb`));
+  assert.deepEqual([models.length, maps.size, chosen.size], [66, 23, 15]);
 });
