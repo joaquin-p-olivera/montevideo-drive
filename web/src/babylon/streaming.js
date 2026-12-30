@@ -252,9 +252,9 @@ export function streaming(
     const dx = focus ? center.x - focus.center.x : 0;
     const dz = focus ? center.z - focus.center.z : 0;
     const distance = Math.hypot(dx, dz);
-    // A reset or a jump can replace hundreds of meshes at once. Apply the
-    // same bounded retirement as on drone return, without pinning a view.
-    if (smoothUploads && !flying && residentTiles > 64 && distance > 48) dispersing = true;
+    // A bus-to-bus jump can replace hundreds of meshes while the car
+    // remains pinned. Retire only the unpinned area, in bounded batches.
+    if (smoothUploads && residentTiles > 64 && distance > 48) dispersing = true;
     const lead = smoothUploads && !flying && distance > 0 && distance < 24 ? 12 / distance : 0;
     focus = {
       center: { x: center.x, z: center.z },
