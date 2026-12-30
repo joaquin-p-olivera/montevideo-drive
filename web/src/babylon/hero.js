@@ -1,3 +1,4 @@
+import { tyreShade } from './tyre-shade.js';
 import { brakes } from './brakes.js';
 import { coachFinish } from './coach-finish.js';
 import { elyseeParts } from './elysee.js';
@@ -73,7 +74,9 @@ function mount(pilot, root, triangles, front, rear) {
     pilot.integral && (pilot.vehicle === 'gt' || pilot.vehicle === 'taxi')
       ? brakes(root, pilot.vehicle === 'taxi')
       : null;
+  const patches = calipers ? tyreShade(root, pilot.start.axles) : null;
   function suspend(player) {
+    patches?.(player);
     shell.position.y = player.bodyLift ?? 0;
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
     lighting(player);

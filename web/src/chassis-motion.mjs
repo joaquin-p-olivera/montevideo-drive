@@ -1,8 +1,8 @@
 // Sprung body relative to the road plane through the four wheel contacts.
 // Natural frequency (rad/s), damping ratio and radians per m/s² of load.
 const standard = { frequency: 16, damping: 0.85, roll: 0.004, pitch: 0.0025 };
-const sport = { frequency: 12, damping: 0.61, roll: 0.0052, pitch: 0.00345 };
-const comfort = { frequency: 9.3, damping: 0.535, roll: 0.0075, pitch: 0.0046 };
+const sport = { frequency: 13.6, damping: 0.69, roll: 0.0049, pitch: 0.0031 };
+const comfort = { frequency: 8.4, damping: 0.51, roll: 0.0084, pitch: 0.0049 };
 
 export class ChassisMotion {
   constructor([halfLength, halfTrack], model) {
@@ -24,6 +24,14 @@ export class ChassisMotion {
     const travel = (speed + previousSpeed) * 0.5 * dt;
     const lateral = (travel * yawDelta) / (dt * dt);
     const { frequency, damping, roll, pitch } = this.tune;
+    // Part of the load reaches the body immediately through geometry,
+    // the rest through the springs. Don't excite roll in free flight.
+    const load = road?.load;
+    const support = (road?.corners?.contacts ?? 4) / 4;
+    const lat = load ? 0.36 * lateral + (0.64 * load.side * 9.81 * load.track) / load.height : lateral;
+    const fore = load
+      ? 0.4 * longitudinal - (0.6 * load.fore * 9.81 * load.wheelbase) / load.height
+      : longitudinal;
     // Only a change of plane or an unexpected step excites the springs.
     // Constant grades don't keep compressing the suspension.
     if (road && !road.corners) {
@@ -49,8 +57,8 @@ export class ChassisMotion {
       this[axis] = target + delta * (c + decay * s) + velocity * s;
       this[rate] = velocity * (c - decay * s) - frequency ** 2 * delta * s;
     };
-    spring('roll', 'rollRate', Math.max(-0.055, Math.min(0.055, lateral * roll)));
-    spring('pitch', 'pitchRate', Math.max(-0.033, Math.min(0.033, longitudinal * pitch)));
+    spring('roll', 'rollRate', Math.max(-0.055, Math.min(0.055, lat * roll * support)));
+    spring('pitch', 'pitchRate', Math.max(-0.033, Math.min(0.033, fore * pitch * support)));
     spring('lift', 'liftRate', 0);
     // Leave clearance inside the 49 mm arches even at combined peak travel.
     const excursion =

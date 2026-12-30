@@ -13,6 +13,10 @@ const details = {
     let sill: f32 = 1.-smoothstep(.17,.68,coachP.y);
     let shoulder: f32 = smoothstep(.45,.92,coachP.y);
     let arch: f32 = 1.-smoothstep(.35,.55,length(vec2f(abs(coachP.x)-1.32,coachP.y-.32)));
+    // Fine dry dirt trails the arches and washes darker in rain.
+    let trailD: f32 = abs(abs(coachP.x+.44)-1.32);
+    let fanD: f32 = (1.-smoothstep(.08,.54,trailD))*(1.-smoothstep(.26,.68,coachP.y));
+    let flecksD: f32 = smoothstep(.55,.96,jitterRain.y)*filmFilter;
     let grit: f32 = jitterRain.x;
     let sparkle: f32 = (fract(grit*79.3+jitterRain.y*131.9)-.5)*filmFilter;
     let qualityCar: f32 = step(.5,uniforms.carRoad.w);
@@ -22,6 +26,8 @@ const details = {
     let seam: f32 = (1.-smoothstep(.0015,.006,abs(abs(coachP.x+.17)-.913)))*smoothstep(.74,.82,abs(coachP.z))*(1.-smoothstep(.85,.97,coachP.y));
     surfaceAlbedo*=1.-qualityCar*seam*.32;
     surfaceAlbedo+=vec3f(.13,.11,.085)*chip*qualityCar;
+    let mudD: f32 = qualityCar*fanD*(.13+.51*flecksD)*smoothstep(.56,.76,abs(coachP.z));
+    surfaceAlbedo=mix(surfaceAlbedo,vec3f(.18,.134,.093)*(1.-.53*uniforms.carFilm.y),mudD);
     let occlusion: f32 = (1.-.37*sill)*(1.-.29*arch);
     surfaceAlbedo = surfaceAlbedo*occlusion*(.82+.18*shoulder+.073*sparkle-.18*uniforms.carFilm.y-grime)+vec3f(.12,.087,.055)*grime;
   `,
@@ -44,14 +50,19 @@ const details = {
     let blockTyre: f32 = smoothstep(.45,.91,cos(56.*atan2(coachP.y,coachP.x+.00001)+49.*acrossTyre));
     let treadTyre: f32 = smoothstep(.288,.312,radius)*(1.-smoothstep(.001,.008,length(fwidth(coachP))));
     let rotating: f32 = smoothstep(4.,23.,uniforms.carRoad.x);
-    let sidewall: f32 = .94+.09*bead+.052*ribs*(1.-rotating)+.48*ridge;
+    let rubberEdge: f32 = smoothstep(.25,.286,radius)*(1.-smoothstep(.29,.32,radius));
+    let sidewall: f32 = .74+.19*bead+.13*ribs*(1.-rotating)+.72*ridge+.37*rubberEdge;
+    let scuff: f32 = (1.-smoothstep(.001,.007,abs(radius-.266)))*(.6+.4*ribs);
     surfaceAlbedo=mix(surfaceAlbedo,vec3f(.19,.185,.18),.39*rotating*smoothstep(.045,.09,radius)*(1.-rubber));
-    surfaceAlbedo = mix(surfaceAlbedo*1.16,surfaceAlbedo*(sidewall-.49*treadTyre*max(groove,blockTyre))*(1.-.35*uniforms.carFilm.y)+vec3f(.006,.006,.007),rubber);
+    surfaceAlbedo = mix(surfaceAlbedo*1.16,surfaceAlbedo*(sidewall-.49*treadTyre*max(groove,blockTyre))*(1.-.35*uniforms.carFilm.y)+vec3f(.007,.007,.008)+vec3f(.024,.02,.015)*scuff,rubber);
   `,
   lens: `
     let prism: f32 = cos(410.*coachP.z)*(1.-smoothstep(.001,.009,fwidth(coachP.z)));
     let flute: f32 = cos(254.*coachP.y)*(1.-smoothstep(.001,.013,fwidth(coachP.y)));
-    surfaceAlbedo *= .83 + .18*prism+.17*flute;
+    let lensFacing: f32 = abs(dot(viewDirectionW,normalW));
+    let facets: f32 = .84 + .16*prism+.13*flute;
+    surfaceAlbedo *= facets;
+    let reflector: f32 = .72+.41*lensFacing+.12*prism+.085*flute;
   `,
 };
 
@@ -86,8 +97,9 @@ class CoachFinish extends CityMaterial {
             ? `
           let lowerSidewall: f32 = smoothstep(.244,.313,finalWorld[3].y-worldPos.y);
           let flexLoad: f32 = clamp(.5+abs(uniforms.carRoad.y-.5)*1.6+abs(uniforms.carRoad.z),.35,1.);
-          let sideSpread: f32 = (.005+.011*flexLoad)*lowerSidewall*sign(vertexInputs.position.z);
-          worldPos=worldPos+vec4f(finalWorld[2].xyz*sideSpread+vec3f(0.,.005*lowerSidewall,0.),0.);
+          let bulge: f32 = lowerSidewall*(1.-smoothstep(.297,.324,finalWorld[3].y-worldPos.y));
+          let sideSpread: f32 = (.007+.017*flexLoad)*bulge*sign(vertexInputs.position.z);
+          worldPos=worldPos+vec4f(finalWorld[2].xyz*sideSpread+vec3f(0.,.002*lowerSidewall,0.),0.);
           vertexOutputs.vPositionW=worldPos.xyz;
         `
             : '',
@@ -107,9 +119,11 @@ class CoachFinish extends CityMaterial {
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:
         this.kind === 'cabin'
           ? 'finalColor=vec4f(finalColor.rgb+vec3f(.05,.15,.165)*dashGlow,finalColor.a);'
-          : glass
-            ? 'finalColor=mix(finalColor,vec4f(.036,.043,.049,1.),wiper);'
-            : '',
+          : this.kind === 'lens'
+            ? 'finalColor=vec4f(finalColor.rgb*reflector,finalColor.a);'
+            : glass
+              ? 'finalColor=mix(finalColor,vec4f(.036,.043,.049,1.),wiper);'
+              : '',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: coat
         ? `
         #ifdef REFLECTION

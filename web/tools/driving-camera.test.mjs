@@ -96,3 +96,17 @@ test('terrain never intersects the camera, including at an intermediate crest', 
   drivingCamera(vehicle, 1 / 60, view);
   assert.ok(view.eyeX > -5);
 });
+
+test('loaded camera pulls in under braking and settles after steering is released', () => {
+  const vehicle = car();
+  vehicle.v = 16;
+  vehicle.load = { fore: 0, side: 0 };
+  const view = drivingCamera(vehicle, 0);
+  const rest = view.distance;
+  vehicle.load = { fore: 0.15, side: 0.24 };
+  advance(vehicle, view, 0.6);
+  assert.ok(view.distance < rest - 0.5 && view.eyeY > 0.4);
+  vehicle.load = { fore: 0, side: 0 };
+  advance(vehicle, view, 2);
+  assert.ok(Math.abs(view.distance - rest) < 0.01 && Math.abs(view.eyeY) < 0.002);
+});

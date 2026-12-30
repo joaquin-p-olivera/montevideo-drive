@@ -133,17 +133,25 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const previous = state.yawRate ?? 0;
   // Weight still on the inside of the new turn delays a direction change.
   const reversal = Math.max(0, -steer * (load?.side ?? 0));
-  const inertia = profile.yawTime * (1 + 4 * reversal);
+  // A saturated outside front tyre widens the line. Reversing the
+  // steering first unloads the old outside wheel, especially on the taxi.
+  const balance = (load?.frontLoss ?? 0) - (load?.rearLoss ?? 0);
+  const push = Math.max(0, balance) * (profile.rearDrive ? 0.16 : 0.36);
+  const inertia =
+    profile.yawTime * (1 + (profile.rearDrive ? 4 : 6) * reversal + 0.23 * (load?.frontLoss ?? 0));
   const yawRate = speed
-    ? previous + (target * (1 - front) + spin - previous) * (1 - Math.exp(-dt / inertia))
+    ? previous + (target * (1 - front) * (1 - push) + spin - previous) * (1 - Math.exp(-dt / inertia))
     : 0;
   const yaw = Math.max(-0.23 * speed, Math.min(0.23 * speed, yawRate));
 
   // Only part of the rotation can be followed by the contact patches.
   // A countersteer shortens recovery without snapping the travel direction.
-  const recovery = (restoring ? 4.6 : 2.65) * traction * (1 - 0.85 * lock);
+  // The saloon takes longer to catch a large slide. Once the tyres
+  // point along the road again, grip should quickly cancel residual slip.
+  const align = load && !profile.rearDrive ? 1.34 - 0.5 * Math.min(1, Math.abs(slide) / 0.09) : 1;
+  const recovery = (restoring ? 4.6 : 2.65) * align * traction * (1 - 0.85 * lock);
   const release = slide * (1 - Math.exp(-recovery * dt));
-  const free = slide + (yaw - target * (1 - front)) * Math.min(1, rear) * dt - release;
+  const free = slide + (yaw - target * (1 - front) * (1 - push)) * Math.min(1, rear) * dt - release;
   const maxSlip = pace * 0.96;
   const nextSlide = Math.max(-maxSlip, Math.min(maxSlip, free));
   // Rear grip returning pulls the nose back toward the existing path.
