@@ -1,0 +1,129 @@
+{
+  "caida": {
+    "before": {
+      "frames": 61,
+      "calls": {
+        "median": 601,
+        "p95": 602
+      },
+      "activeIndices": {
+        "median": 3438552,
+        "p95": 3447912
+      },
+      "residentBytes": {
+        "median": 60057354,
+        "p95": 60509886
+      },
+      "nearestM": 0.604,
+      "responses": {
+        "brush": 0.5,
+        "bump": 0.583,
+        "yield": 2.333
+      }
+    },
+    "after": {
+      "frames": 61,
+      "calls": {
+        "median": 601,
+        "p95": 602
+      },
+      "activeIndices": {
+        "median": 3438552,
+        "p95": 3447912
+      },
+      "residentBytes": {
+        "median": 56972828,
+        "p95": 60509886
+      },
+      "nearestM": 0.582,
+      "responses": {
+        "brush": 0.5,
+        "fall-forward": 0.583,
+        "bump": 4.333,
+        "yield": 4.667
+      }
+    }
+  },
+  "tropiezo": {
+    "before": {
+      "frames": 35,
+      "calls": {
+        "median": 601,
+        "p95": 602
+      },
+      "activeIndices": {
+        "median": 3445590,
+        "p95": 3447912
+      },
+      "residentBytes": {
+        "median": 56075540,
+        "p95": 59849976
+      },
+      "nearestM": 0.615,
+      "responses": {
+        "brush": 0.583,
+        "bump": 0.667,
+        "yield": 2.333
+      }
+    },
+    "after": {
+      "frames": 35,
+      "calls": {
+        "median": 601,
+        "p95": 602
+      },
+      "activeIndices": {
+        "median": 3445590,
+        "p95": 3447912
+      },
+      "residentBytes": {
+        "median": 58300850,
+        "p95": 60509886
+      },
+      "nearestM": 0.577,
+      "responses": {
+        "brush": 0.583,
+        "trip": 0.667,
+        "bump": 2.0,
+        "yield": 2.417
+      }
+    }
+  },
+  "group": {
+    "frames": 360,
+    "calls": {
+      "median": 508.5,
+      "p95": 534
+    },
+    "activeIndices": {
+      "median": 2691945.0,
+      "p95": 2895621
+    },
+    "residentBytes": {
+      "median": 60950244.0,
+      "p95": 60950244
+    },
+    "responses": {
+      "279": {
+        "yield": 0.0,
+        "brush": 1.0
+      },
+      "188": {
+        "brush": 2.333,
+        "fall-forward": 2.417,
+        "bump": 6.083,
+        "yield": 6.5
+      },
+      "281": {
+        "yield": 11.5
+      },
+      "0": {
+        "yield": 23.667
+      },
+      "14": {
+        "yield": 23.833
+      }
+    },
+    "nearestM": 0.56
+  }
+}
