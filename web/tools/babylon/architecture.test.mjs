@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { floorTransforms, frontageRange } from '../../src/babylon/architecture.js';
-import { furnishedLobby } from '../../src/babylon/rivera-probes.js';
+import { arcade, furnishedLobby } from '../../src/babylon/rivera-probes.js';
 import { glslChunk } from '../../src/babylon/city-material.js';
 import { roomDepth, retailRoom } from '../../src/babylon/retail-room.js';
 
@@ -176,6 +176,8 @@ test('the old room depth and both corner clearances survive the new shop lightin
 test('the intermediate lobby plane translates to the WebGL dialect', () => {
   const shader = glslChunk(furnishedLobby);
   assert.match(shader, /inner<hit/);
+  assert.match(shader, /skyShare/);
+  assert.doesNotMatch(arcade, /skyShare/);
   assert.doesNotMatch(shader, /vec[234]f|let |var |fragmentInputs\.|uniforms\./);
 });
 
