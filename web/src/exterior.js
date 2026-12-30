@@ -17,6 +17,7 @@ export function loadTiled(name, srgb = true) {
   return tiles.get(key);
 }
 
+export const glass = 0x364551;
 export const railingGlass = 0xb9c3cf;
 export const GRILLE = Symbol('vertical grille'),
   RAIL = Symbol('horizontal rail');

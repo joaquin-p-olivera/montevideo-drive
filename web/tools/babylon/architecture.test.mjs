@@ -1,5 +1,5 @@
-import { lobbies } from '../../src/rivera-lab/diamantis.js';
-import { podiumReturns } from '../../src/rivera-lab/corner-returns.js';
+import { diamantis, podium, lobbies } from '../../src/rivera-lab/diamantis.js';
+import { glass, railingGlass, PLASTER } from '../../src/exterior.js';
 import { openingMetrics, Apartment } from '../../src/babylon/apartment.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -200,29 +200,36 @@ test('each apartment has constant metric bounds on all four vertices, including 
   assert.doesNotMatch(glslChunk(shader), /vec[234]f|let |var |fragmentInputs\.|uniforms\./);
 });
 
-test('all three Diamantis halls expose two panes, with stairs only at the uphill entrance', () => {
-  for (const [i, [x, y, a, b]] of lobbies.entries()) {
+test('all five Rivera spans share the fascia and expose the lower windows without street steps', () => {
+  for (let i = 0; i < lobbies.length * 2 - 1; i++) {
+    const tower = i % 2 === 0;
+    const [x, y, a, b] = lobbies.flat().slice(2 * i, 2 * i + 4);
     const w = Math.hypot(a - x, b - y);
-    const pitch = w / Math.round(w / 1.62);
     const pieces = [];
-    const drop = [0.88, 3.67, 5.12][i];
-    podiumReturns(
+    const build = tower ? diamantis : podium;
+    build(
       (...p) => pieces.push(p),
-      w,
-      () => -drop
+      () => {},
+      w
     );
-    for (const bay of [0, 1, 2, 3]) {
-      const covered = pieces.some(
-        ([u, h, d, width, height, depth]) =>
-          Math.abs(u - (bay + 0.5) * pitch) < width / 2 &&
-          h < 1.55 &&
-          h + height > 1.55 &&
-          d + depth / 2 > 0.77
-      );
-      assert.equal(covered, bay === 0 || bay === 3);
+    const fascia = pieces.find(
+      ([, h, , width, height, , , finish]) =>
+        finish === PLASTER && width === w && h === -1.2 && h + height === 0
+    );
+    assert.ok(fascia);
+    assert.ok(pieces.filter(([, h, , , , , color]) => h < -1.2 && color === glass).length >= 3);
+    assert.ok(pieces.every(([, h, d, , , depth]) => h >= 0 || d + depth / 2 < 1.2));
+    if (!tower) {
+      assert.ok(pieces.some(([, h, , width, , , color]) => h === 0 && width === w && color === railingGlass));
+      continue;
     }
-    const steps = pieces.filter(([, bottom, , , , depth]) => bottom < 0 && depth >= 1);
-    assert.equal(steps.length, i === 0 ? 6 : 0);
-    assert.ok(steps.every(([, bottom]) => bottom < -drop));
+    const pane = pieces.find(([, h, , width, , , color]) => h === 0 && width === w && color === glass);
+    assert.ok(pane && pane[4] >= 4.8);
+    assert.equal(pane[2] + pane[5] / 2, 0.77);
+    // Only thin mullions and transoms may project in front of the ray surface.
+    for (const [, h, d, width, height, depth] of pieces) {
+      if (h + height <= 0.05 || h >= 4.8 || d + depth / 2 <= 0.77) continue;
+      assert.ok(Math.min(width, height) < 0.08 && d + depth / 2 < 0.9);
+    }
   }
 });

@@ -99,59 +99,6 @@ export function pharmacyEdge(box, w) {
   for (let i = 0; i <= n; i++) box((w * i) / n, 3.88, 1.13, 0.038, 0.55, 0.063, 0x4d4e49, METAL);
 }
 
-// The towers share a slab datum. Only the uphill end is within a short
-// flight of the walk. The downhill galleries have fixed glazing instead.
-function lobbyPortal(box, pitch, drop) {
-  const u = 2 * pitch;
-  const span = 2 * pitch;
-  const trim = 0xb9aa8f;
-  const entry = drop >= 0 && drop <= 1.2;
-  for (const sign of [-1, 1]) {
-    const jamb = u + sign * pitch;
-    box(jamb, 0, 0.99, 0.19, 3.48, 0.44, bronze, METAL);
-    box(jamb, 0, 1.215, 0.105, 3.48, 0.035, trim, METAL);
-    if (entry) {
-      box(u + sign * 1.04, 0, 0.883, 0.082, 2.61, 0.109, trim, METAL);
-      box(u + sign * 0.52, 0.05, 0.873, 0.96, 0.145, 0.084, bronze, METAL);
-      box(u + sign * 0.15, 0.79, 1.018, 0.046, 1.13, 0.048, edge, METAL);
-      for (const h of [0.87, 1.8]) box(u + sign * 0.15, h, 0.91, 0.035, 0.04, 0.22, bronze, METAL);
-    }
-  }
-  box(u, 2.58, 0.893, span, 0.104, 0.135, trim, METAL);
-  box(u, 3.41, 0.992, span, 0.15, 0.44, bronze, METAL);
-  if (!entry) return;
-  // A thin fascia over a deeper shadow line leaves the transom exposed.
-  box(u, 3.21, 1.74, span + 0.61, 0.17, 1.92, bronze, METAL);
-  box(u, 3.325, 1.75, span + 0.7, 0.11, 2.05, trim, METAL);
-  box(u, 3.18, 1.78, span - 0.3, 0.04, 1.52, 0x9c7753, METAL);
-  const steps = Math.max(1, Math.ceil(drop / 0.17));
-  for (let i = 0; i < steps; i++) {
-    const top = 0.045 - (i * drop) / steps;
-    const depth = 1.02 + i * 0.3;
-    box(u, -drop - 0.18, 0.85 + depth / 2, span + 0.28, top + drop + 0.18, depth, 0x928e86, STONE);
-    box(u, top - 0.05, 0.85 + depth, span + 0.3, 0.05, 0.055, edge, METAL);
-  }
-}
-
-export function podiumReturns(box, w, threshold) {
-  const n = Math.round(w / 1.62);
-  const pitch = w / n;
-  lobbyPortal(box, pitch, -threshold(2 * pitch, 3));
-  for (let i = 0; i < n; i++) {
-    const x = (w * (i + 0.5)) / n;
-    const width = w / n - 0.14;
-    box(x, 4.85, 1.34, width, 0.081, 0.27, 0x2d3032, METAL);
-    // The opaque spandrel projects past the 0.77 m glass surface.
-    // Leave both entrance panes clear for the existing interior rays.
-    if (i === 1 || i === 2) continue;
-    box(x, 0.23, 0.785, width, 3.47, 0.022, [0x243537, 0x344042, 0x26343b, 0x404343][i % 4], METAL);
-    box(x, 0.88, 0.845, width, 0.063, 0.109, 0x999990, METAL);
-    if (i % 4 === 2) box(x, 3.19, 0.822, width, 0.58, 0.045, 0x504f4b, METAL);
-  }
-  box(w / 2, 5.5, 1.47, w, 0.068, 0.114, 0x59544d, METAL);
-  box(w / 2, 5.025, 1.48, w, 0.061, 0.12, edge, PLASTER);
-}
-
 // March 2025 corner reference looking past the post on Solano. Keep the
 // other fascia unlettered where the street sign obscures its identity.
 export function neighboringShops(box, sign, w) {
