@@ -65,3 +65,19 @@ also apply to ordinary Play.
 ```sh
 python tools/babylon/rivera_live.py /tmp/rivera-live /tmp/rivera-live.mp4 --native
 ```
+
+## Continuous GT capture
+
+[Uncut 720p MP4](live.mp4) · [Accelerated preview](fast.webp) · [Browser timestamps](stream.json)
+
+This Chromium run used SwiftShader on two CPU cores. It took **27:59.158**
+to present 50 frames. The HUD rounds to 0 fps. The game limits each simulation
+step to 100 ms, so the automatic test completed 4.57 s of simulation during
+that interval. Rain was selected at 01:59.89 and clearing at 14:11.73 of the
+recording. GPU queueing delays the visible response. A native GPU pass is
+still needed to judge frame pacing at the 30 fps target.
+
+The MP4 uses the actual presentation intervals, including stalls. Each packet
+timestamp matches the corresponding browser timestamp relative to the first
+frame within 0.5 ms. The abbreviated WebP plays the frame sequence at 9 Hz,
+without timestamp holds. It only illustrates the weather change.
