@@ -7,7 +7,7 @@ import struct
 import sys
 from pathlib import Path
 
-from .dry_ground import d, r, serve, sync_playwright
+from .dry_ground import d, r, serve, station, sync_playwright
 
 cameras = {
     "front": r(-4.3, 3.54, 16.55) + r(-4.3, 6.54, 15.13),
@@ -113,7 +113,29 @@ def capture(root, out):
                 json.dumps([state, p.evaluate("study.work()")])
             )
 
-        if os.getenv("DRIVE"):
+        if os.getenv("MORTAR"):
+            resize(1280)
+            p.add_style_tag(content="body>*:not(#world){display:none!important}")
+            for label, weather in (
+                ("dry", "clear"),
+                ("wet", "wet"),
+                ("return", "clear"),
+            ):
+                p.locator("#weather").select_option(weather, force=True)
+                for key in ("don", "don45"):
+                    snap(
+                        label + "-" + key, p.evaluate("v=>study.view(v)", cameras[key])
+                    )
+            # Oblique control at a surveyed curb, 61 degrees off Rivera.
+            curb = station(53.468, 253.841, -0.510)
+            for key, position in [
+                ("oblique", curb(-3, -1.9, 9.46)),
+                ("along", curb(-6, -0.6, 9.57)),
+            ]:
+                snap(
+                    key, p.evaluate("v=>study.view(v)", position + curb(0, 1.35, 7.81))
+                )
+        elif os.getenv("DRIVE"):
             resize(640)
             drive(-26)
             p.keyboard.down("w")

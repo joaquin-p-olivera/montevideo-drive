@@ -1,3 +1,4 @@
+import { ShaderLanguage } from '@babylonjs/core';
 import { CityMaterial } from '../babylon/city-material.js';
 
 // Survey metres: east, north, heading from east. Maintenance cuts are
@@ -121,6 +122,15 @@ export class DryGround extends CityMaterial {
     if (this.damage) buffer.setTexture('walkWear', this.damage);
     buffer.updateFloat('dryFinish', +this.dry);
   }
+  getCustomCode(stage, language) {
+    const code = super.getCustomCode(stage, language);
+    // One fragment-local mask for both PBR hooks. Babylon evaluates the
+    // reflectivity function after BEFORE_LIGHTS, in a separate scope.
+    if (code && this.damage)
+      code.CUSTOM_FRAGMENT_DEFINITIONS +=
+        language === ShaderLanguage.WGSL ? 'var<private> walkMortar: f32;' : 'float walkMortar;';
+    return code;
+  }
   chunks(stage) {
     if (stage !== 'fragment') return null;
     const [finish, lo, hi] = treatments[this._material.name];
@@ -132,6 +142,7 @@ export class DryGround extends CityMaterial {
     // masks modify the common surface, in both dry and wet conditions.
     const damage = this.damage
       ? `
+      walkMortar=0.;
       let gapPoint:vec2f=sd0-vec2f(${center('broken')});
       #ifdef VERTEXCOLOR
       if(abs(gapPoint.x)<.601 && abs(gapPoint.y)<.301 && fragmentInputs.vColor.r>fragmentInputs.vColor.g*1.2){
@@ -145,10 +156,15 @@ export class DryGround extends CityMaterial {
       let lod:f32=max(0.,log2(max(.001,pixel*210.)));
       if(max(abs(q.x),abs(q.y))<.49){
         let wear:vec3f=textureSampleLevel(walkWear,walkWearSampler,vec2f(.5)+vec2f(q.x,-q.y)*vec2f(.97,.94),lod).rgb;
-        let mortar:f32=smoothstep(.1,.93,wear.g);
-        let split:f32=smoothstep(.03,.80,wear.r);
-        let grout:vec3f=vec3f(.163,.159,.145)*(.42+1.05*wear.b);
-        surfaceAlbedo=select(surfaceAlbedo*(1.-.82*split),mix(surfaceAlbedo,grout,mortar)*(1.-1.4*mortar*(1.-mortar)),patchSide);
+        if(patchSide){
+          walkMortar=smoothstep(.1,.93,wear.g);
+          let cement: vec3f=mix(vec3f(.046,.055,.060),vec3f(.126,.123,.112),uniforms.dryFinish);
+          let grout: vec3f=cement*(.42+1.05*wear.b);
+          surfaceAlbedo=mix(surfaceAlbedo,grout,walkMortar)*(1.-1.4*walkMortar*(1.-walkMortar));
+          normalW=normalize(mix(normalW,geometricNormalW,walkMortar));
+        }else{
+          surfaceAlbedo*=1.-.82*smoothstep(.03,.80,wear.r);
+        }
       }
     `
       : '';
@@ -171,12 +187,22 @@ export class DryGround extends CityMaterial {
           let grain: f32 = sin(sd.x*113.+sd.y*91.+3.*sin(sd.y*43.))*sin(sd.y*137.-sd.x*49.)*(1.-smoothstep(.006,.024,pixel));
           var finish: vec3f = vec3f(1.);
           ${finish}
-          surfaceAlbedo*=mix(vec3f(1.),finish,weight);
+          surfaceAlbedo*=mix(vec3f(1.),finish,weight${this.damage ? '*(1.-walkMortar)' : ''});
         }
       }`,
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `{
         ${footprint}
         metallicRoughness.g=mix(metallicRoughness.g,clamp(metallicRoughness.g,${lo},${hi}),weight);
+        ${
+          this.damage
+            ? `
+        metallicRoughness.g=mix(metallicRoughness.g,mix(.39,.81,uniforms.dryFinish),walkMortar);
+        #if defined(REFLECTIVITY) && defined(AOSTOREINMETALMAPRED)
+        outParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor,vec3f(.94),walkMortar);
+        #endif
+        `
+            : ''
+        }
       }`,
     };
   }

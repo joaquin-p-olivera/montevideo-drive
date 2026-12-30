@@ -4,6 +4,7 @@ import { NullEngine, PBRMaterial, Scene, ShaderLanguage } from '@babylonjs/core'
 import { cornerFinish } from '../../src/babylon/corner-finish.js';
 import { dampPaving } from '../../src/babylon/ground.js';
 import { DryGround, sections } from '../../src/rivera-lab/dry-ground.js';
+import { walkSites } from '../../src/rivera-lab/walk-kit.js';
 import { streetSurvey } from './street-survey.mjs';
 
 test('dry finishes follow the material weather switch, including paint', () => {
@@ -56,6 +57,48 @@ test('only the detailed curb gives the corner paint a shared dry wear mask', () 
       assert.equal(weather.includes('tataWear'), kind === 'curb');
       if (kind === 'curb') assert.match(weather, /tataWear=weight\*tata/);
     }
+  }
+  engine.dispose();
+});
+
+test('one per-fragment mortar mask excludes tile relief, joints, AO and roughness in both dialects', () => {
+  const engine = new NullEngine();
+  const mat = new PBRMaterial('sidewalk', new Scene(engine));
+  const finish = new DryGround(mat);
+  const materials = new Map([['sidewalk', mat]]);
+  finish.sites = walkSites;
+  finish.damage = {};
+  const samplers = [];
+  finish.getSamplers(samplers);
+  assert.deepEqual(samplers, ['walkWear']);
+  for (const wet of [false, true, false]) {
+    dampPaving(materials, wet, true);
+    let dry;
+    finish.bindForSubMesh({
+      setTexture(name, map) {
+        assert.equal(name, 'walkWear');
+        assert.equal(map, finish.damage);
+      },
+      updateFloat(name, value) {
+        if (name === 'dryFinish') dry = value;
+      },
+    });
+    assert.equal(dry, wet ? 0 : 1);
+  }
+  for (const language of [ShaderLanguage.GLSL, ShaderLanguage.WGSL]) {
+    const code = finish.getCustomCode('fragment', language);
+    const defs = code.CUSTOM_FRAGMENT_DEFINITIONS;
+    const light = code.CUSTOM_FRAGMENT_BEFORE_LIGHTS;
+    const reflect = code.CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS;
+    assert.match(defs, language === ShaderLanguage.WGSL ? /var<private> walkMortar/ : /float walkMortar/);
+    assert.match(light, /walkMortar=0\.;/);
+    assert.match(light, /cement:?.*dryFinish/);
+    assert.match(light, /mix\(normalW,geometricNormalW,walkMortar\)/);
+    assert.match(light, /weight\*\(1\.-walkMortar\)/);
+    assert.match(reflect, /metallicRoughness\.g=.*dryFinish.*walkMortar/);
+    assert.match(reflect, /ambientOcclusionColor=.*walkMortar/);
+    if (language === ShaderLanguage.GLSL)
+      assert.doesNotMatch(Object.values(code).join(' '), /fragmentInputs|uniforms\.|vec[234]f|var<private>/);
   }
   engine.dispose();
 });
