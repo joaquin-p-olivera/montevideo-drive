@@ -3,6 +3,22 @@
 import { buildFillerCity, buildSurroundings, fillerTrees } from '../../src/surroundings.js';
 import { Ground } from '../../src/data.js';
 
+// The perimeter tapers towards the sea, while Ground.heightAt clamps to
+// the last survey sample. Interpolate on the exact b-c diagonal drawn by
+// buildSurroundings, including its submerged overlap with the district.
+export function perimeterHeight(p, x, y) {
+  const n = Math.sqrt(p.count);
+  const u = (x - p.getX(0)) / (p.getX(1) - p.getX(0));
+  const v = (-y - p.getZ(0)) / (p.getZ(n) - p.getZ(0));
+  if (!(u >= 0 && v >= 0 && u < n - 1 && v < n - 1)) return -Infinity;
+  const i = Math.floor(u) + n * Math.floor(v);
+  const a = u - Math.floor(u);
+  const b = v - Math.floor(v);
+  return a + b <= 1
+    ? (1 - a - b) * p.getY(i) + a * p.getY(i + 1) + b * p.getY(i + n)
+    : (a + b - 1) * p.getY(i + n + 1) + (1 - a) * p.getY(i + n) + (1 - b) * p.getY(i + 1);
+}
+
 export function bakeBackdrop(city) {
   const ground = new Ground(city);
   const { geometry: land } = buildSurroundings(city, ground);
@@ -38,6 +54,14 @@ export function bakeBackdrop(city) {
       1
     );
   }
-  for (const [x, y, z, height, r] of trees) floats.push(x + 116, z - 15, -y + 188, height, r);
-  return Float32Array.from([vertices, blocks.count, trees.length, ...floats]);
+  let count = 0;
+  for (const [x, y, , height, r] of trees) {
+    // Only procedural stand-ins are filtered. Leave a clear beach between
+    // the water and the first trees, including a crown radius on slopes.
+    const z = perimeterHeight(p, x, y);
+    if (z < 0.45 || perimeterHeight(p, x, y - r - 15) < 0.1) continue;
+    floats.push(x + 116, z - 15, -y + 188, height, r);
+    count++;
+  }
+  return Float32Array.from([vertices, blocks.count, count, ...floats]);
 }
