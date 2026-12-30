@@ -1,3 +1,4 @@
+import { lobbies } from './rivera-lab/diamantis.js';
 import { bay, bayAnchor, cutBay } from './rivera-lab/solano-bay.js';
 import * as Geo from './geometry/index.js';
 import {
@@ -68,9 +69,9 @@ const elevations = [
   [608, 13.09, 204.71, 13.75, 236.37, 30.85, verdiFence, -1],
   [745, -14.8, 191.77, -5.13, 193.02, 25.88, verdiSide, 1, 25.74],
   // Diamantis. Different terrain heights, same podium elevation (~14.8 m).
-  [725, 123.98, 12.67, 121.46, 31.3, 1.59, diamantis, -1, 1.57],
-  [606, 118.25, 52.53, 115.79, 69.35, 4.18, diamantis, -1],
-  [568, 112.7, 91.27, 110.06, 109.21, 5.4, diamantis, -1, 5.39],
+  [725, ...lobbies[0], 1.59, diamantis, -1, 1.57],
+  [606, ...lobbies[1], 4.18, diamantis, -1],
+  [568, ...lobbies[2], 5.4, diamantis, -1, 5.39],
   // Transverse streets can override the outward normal and the far eave.
   [868, 6.7, 13.4, 6.8, 22.2, 8.9, verdiCorner, -1, 8],
   [868, 6.8, 22.2, 6.9, 31, 8, verdiCorner, -1],
