@@ -268,8 +268,8 @@ export function atmosphere(
     if (film?.detail) {
       // Limit sharpening of emissive edges and subpixel glints in rain.
       post.sharpen.edgeAmount = pilot.riveraDetail
-        ? 0.087 + day * (style.wet ? 0.024 : 0.062)
-        : 0.125 + day * (style.wet ? 0.04 : 0.084);
+        ? 0.087 + day * (0.062 - 0.038 * (air.wet ?? 0))
+        : 0.125 + day * (0.084 - 0.044 * (air.wet ?? 0));
     }
     const old = dark;
     dark = lamps > 0.001;

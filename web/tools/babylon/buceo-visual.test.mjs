@@ -101,7 +101,12 @@ test('street joints collect sediment and wet surfaces recover their dry response
   dampPaving(materials, false);
   assert.equal(tile.roughness, dry);
   dampPaving(materials, true, true);
-  assert.ok(tile.environmentIntensity > 1 && tile.roughness < 0.5);
+  assert.ok(
+    tile.environmentIntensity > 1 &&
+      tile.environmentIntensity < 1.15 &&
+      tile.roughness > 0.6 &&
+      tile.roughness < dry
+  );
   dampPaving(materials, false, true);
   assert.equal(tile.environmentIntensity, 1);
   assert.equal(tile.roughness, dry);
