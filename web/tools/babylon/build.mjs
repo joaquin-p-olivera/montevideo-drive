@@ -1,6 +1,8 @@
+import { gzipSync } from 'node:zlib';
+import { walkModels } from '../../src/rivera-lab/walk-kit.js';
 import { publishKits } from './solano-ktx2.mjs';
 import { blockAssets } from '../../src/rivera-lab/block-assets.js';
-import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { publishCast } from './diversity-assets.mjs';
 import { build } from 'esbuild';
 await build({
@@ -55,3 +57,11 @@ for (const [family, models] of Object.entries({ ...blockAssets, '': ['coffee', '
 }
 
 await publishKits(modelsToPack, '../art/technical/rivera', 'public/babylon/solano-ktx2');
+
+// Publish only the four selected source meshes. Play decodes geometry
+// streams directly and shares a single cropped atlas between both sites.
+await mkdir('public/babylon/walk-kit', { recursive: true });
+for (const [key, path] of Object.entries(walkModels)) {
+  const source = await readFile('../art/technical/rivera/' + path + '.glb');
+  await writeFile('public/babylon/walk-kit/' + key + '.glb.gz', gzipSync(source, { level: 9 }));
+}

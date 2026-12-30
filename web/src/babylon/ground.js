@@ -1,3 +1,4 @@
+import { walkSource, walkSites } from '../rivera-lab/walk-kit.js';
 import { DryGround } from '../rivera-lab/dry-ground.js';
 import { filmTexture } from './film.js';
 import { Texture } from '@babylonjs/core';
@@ -165,10 +166,38 @@ export function ageSidewalk(p, orm, field, size) {
     }
 }
 
-function sidewalk(texture, tiles, rough, stone, district) {
+// Rebuild the full repeating field from the kit's four healthy faces.
+// Sample past atlas gutters, then weather the continuous 18 x 18 grid once.
+function fieldPixels(atlas, size) {
+  const ctx = layer(size);
+  ctx.imageSmoothingQuality = 'high';
+  const edge = (i) => Math.round((i * size) / 18);
+  for (let y = 0; y < 18; y++)
+    for (let x = 0; x < 18; x++) {
+      const key = (x * 13 + y * 17 + x * y * 7 + (x ^ (y * 3)) * 5 + (x >> 1) + (y >> 2)) % 4;
+      ctx.drawImage(
+        atlas,
+        key * 256 + 7,
+        7,
+        242,
+        242,
+        edge(x),
+        edge(y),
+        edge(x + 1) - edge(x),
+        edge(y + 1) - edge(y)
+      );
+    }
+  const image = ctx.getImageData(0, 0, size, size);
+  ctx.canvas.width = 0;
+  return image;
+}
+function sidewalk(texture, tiles, rough, stone, district, atlas) {
   const size = district ? 2048 : 1024;
-  const image = pixels(tiles, size, 3),
-    orm = pixels(rough, size, 3);
+  const image = atlas ? fieldPixels(atlas, size) : pixels(tiles, size, 3),
+    orm = atlas ? new ImageData(size, size) : pixels(rough, size, 3);
+  if (atlas)
+    for (let i = 0; i < image.data.length; i += 4)
+      orm.data[i + 1] = Math.min(226, 190 + (160 - image.data[i + 1]) * 0.48);
   const mask = layer(256);
   mask.putImageData(new ImageData(rainField(256, 0.45), 256, 256), 0, 0);
   ageSidewalk(image.data, orm.data, pixels(mask.canvas, size).data, size);
@@ -177,7 +206,9 @@ function sidewalk(texture, tiles, rough, stone, district) {
     // black joints turning the shaded pavement into a grid at distance.
     const grain = pixels(stone, size, 2).data;
     for (let i = 0; i < image.data.length; i += 4) {
-      const grey = 0.57 * image.data[i + 1] + 0.42 * grain[i];
+      const grey = atlas
+        ? 0.58 * image.data[i + 1] + 0.31 * grain[i]
+        : 0.57 * image.data[i + 1] + 0.42 * grain[i];
       image.data[i] = grey * 1.043;
       image.data[i + 1] = grey * 1.012;
       image.data[i + 2] = grey * 0.948;
@@ -272,22 +303,33 @@ export async function finishGround(
     return;
   }
   if (!['road', 'road_concrete', 'mark', 'sidewalk', 'curb'].includes(kind)) return;
-  if (block && district) new DryGround(mat);
+  const atlas = kind === 'sidewalk' && block && district && walkSource();
+  if (block && district) {
+    const finish = new DryGround(mat);
+    if (atlas) {
+      const mask = layer(512);
+      mask.canvas.height = 256;
+      mask.drawImage(atlas, 0, 256, 512, 256, 0, 0, 512, 256);
+      finish.damage = upload(texture, mask, 1, true);
+      finish.sites = walkSites;
+    }
+  }
   if (kind === 'curb') {
     mat.metallicTexture = texture('./textures/concrete_pavement_rough_1k.jpg');
     mat.metallicTexture.gammaSpace = false;
     mat.roughness = 0.87;
     mat.metallic = 0;
   } else if (kind === 'sidewalk') {
-    const [tiles, rough] = await Promise.all(
-      ['concrete_tiles_diff_1k.jpg', 'concrete_tiles_rough_1k.jpg'].map(scan)
-    );
+    const [tiles, rough] = atlas
+      ? []
+      : await Promise.all(['concrete_tiles_diff_1k.jpg', 'concrete_tiles_rough_1k.jpg'].map(scan));
     const maps = sidewalk(
       texture,
       tiles,
       rough,
       block && (await scan(high ? 'film/concrete_pavement_diff_2k.jpg' : 'concrete_pavement_diff_1k.jpg')),
-      district
+      district,
+      atlas
     );
     mat.albedoTexture = maps.color;
     mat.metallicTexture = maps.orm;

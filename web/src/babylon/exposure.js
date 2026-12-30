@@ -145,6 +145,9 @@ class Exposure extends CityMaterial {
           }
         : {};
     const paving = road || ['sidewalk', 'promenade'].includes(this._material.name);
+    // A second rotated sample of the sidewalk kit would project a diagonal
+    // grid of joints across the actual tile grooves. Keep the broad patina.
+    const continuous = this._material.pluginManager?.getPlugin('Dry ground')?.damage;
     // Register this hook even during construction, before field is assigned.
     if (paving)
       grain.CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS =
@@ -162,7 +165,7 @@ class Exposure extends CityMaterial {
         masonry && this.field?.granular && this.field.patina
           ? mineralRelief
           : paving && this.field?.patina
-            ? pavementResponse(road, this.field.play && this._material.name)
+            ? pavementResponse(road, !continuous && this.field.play && this._material.name)
             : '',
       CUSTOM_FRAGMENT_DEFINITIONS: `
  ${this.field?.block ? 'var blockWearMapSampler: sampler; var blockWearMap: texture_2d<f32>;' : ''}

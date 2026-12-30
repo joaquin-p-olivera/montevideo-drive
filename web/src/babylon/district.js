@@ -1,3 +1,4 @@
+import { loadWalkKit, replaceWalk, walkUV, walkSites } from '../rivera-lab/walk-kit.js';
 import { pavementShade } from './solano-skin.js';
 import { postWidth } from './trim-coverage.js';
 import { wireRibbon } from './wire-coverage.js';
@@ -97,7 +98,7 @@ class Channel {
   }
 }
 
-function batcher(tiled = false, integral = false, stablePlay = false) {
+function batcher(tiled = false, integral = false, stablePlay = false, walkKit = null) {
   const groups = new Map();
   function add(kind, g, m = id, tint = white, map = null, r = 0, tile = 0) {
     // Bucket triangles by their first vertex. Keep long edges intact and
@@ -184,7 +185,8 @@ function batcher(tiled = false, integral = false, stablePlay = false) {
           b.positions.push(p.x - origin[0], p.y - origin[1], p.z - origin[2]);
           b.normals.push(n.x, n.y, n.z);
           b.colors.push(c.r, c.g, c.b, width);
-          if (tile) {
+          if (walkKit && kind === 'sidewalk') b.uv.push(...walkUV(p.x, p.z));
+          else if (tile) {
             const top = Math.abs(n.y) > 0.6;
             b.uv.push((top || Math.abs(n.z) > 0.6 ? p.x : p.z) / tile, (top ? -p.z : p.y) / tile);
           } else b.uv.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0);
@@ -221,7 +223,7 @@ function districtPlane(city, ground) {
   );
 }
 
-function cityLayers(city, ground, add, enhanced, pilot) {
+function cityLayers(city, ground, add, enhanced, pilot, walkKit) {
   const a = city.corridor
     ? { ...city.arrays, ...city.corridor.roads }
     : pilot?.integral && !city.tiles
@@ -298,6 +300,14 @@ function cityLayers(city, ground, add, enhanced, pilot) {
             if (paving) bedPaving(city.plane, city.grid, paving);
           }
           pereyraTiles(part, add);
+          if (walkKit && !city.corridor)
+            for (const site of walkSites) {
+              const cut = replaceWalk(part, walkKit, site);
+              if (!cut) continue;
+              bedPaving(city.plane, city.grid, cut.insert);
+              add('sidewalk', cut.border, id, white, null, 0, 1.85);
+              add('sidewalk', cut.insert, id, white, null, 0, 1.85);
+            }
         }
         add(name, part, id, white, null, 0, name === 'sidewalk' ? 1.85 : 0);
       }
@@ -524,10 +534,11 @@ export async function district(enhanced = false, pilot = null) {
   };
   const legacy = () =>
     Promise.all([read('city.json'), read('city.b64.txt', false)]).then(([m, r]) => decodeCity(m, r));
-  const [city, props, tree] = await Promise.all([
+  const [city, props, tree, walkKit] = await Promise.all([
     pilot?.integral && typeof DecompressionStream !== 'undefined' ? loadCore() : legacy(),
     read('props.json'),
     treeTextures(),
+    pilot?.stablePlay && pilot.riveraBlock ? loadWalkKit() : null,
   ]);
   props.containers = containerSites(props.containers);
   fitStreetProps(props);
@@ -550,7 +561,7 @@ export async function district(enhanced = false, pilot = null) {
   flattenSetbacks(city, ground);
   gradeVerge(details, ground);
   const integral = !!pilot?.integral;
-  const { add, finish } = batcher(!!pilot, integral, pilot?.stablePlay);
+  const { add, finish } = batcher(!!pilot, integral, pilot?.stablePlay, walkKit);
   const coast = [];
   if (integral) {
     city.rambla = props.rambla;
@@ -598,7 +609,8 @@ export async function district(enhanced = false, pilot = null) {
     ground,
     add,
     enhanced,
-    pilot
+    pilot,
+    walkKit
   );
   if (integral) {
     parkPaving(ground, add);
