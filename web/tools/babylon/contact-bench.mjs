@@ -134,8 +134,8 @@ for (let i = 0; i < 8; i++) {
   }
 }
 const report = { before: before.result(), after: after.result() };
-assert.ok(report.before.nearestM < 0.2 && report.after.nearestM >= 0.55);
-assert.ok(report.after.events.includes('bump') && report.after.events.includes('yield'));
+assert.ok(report.before.events.includes('bump') && report.before.nearestM >= 0.55);
+assert.ok(report.after.events.includes('fall-forward') && report.after.nearestM >= 0.55);
 console.log(JSON.stringify(report));
 globalThis.fetch = saved;
 engine.dispose();
