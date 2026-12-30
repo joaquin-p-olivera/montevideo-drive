@@ -58,3 +58,20 @@ test('Play keeps lamp peaks but reduces overlap and preserves the shop spill', (
   const bay = { position: [0, 0, 0], width: 3, height: 2.7, angle: 0, tint: 0xfff4e2 };
   assert.deepEqual(streetPools([], grid, [bay], true), streetPools([], grid, [bay]));
 });
+
+test('Play connects both sides of a long lamp interval without filling an unlit block', () => {
+  const grid = { nx: 101, ny: 101, w: 101, h: 101, cell: 1 };
+  const play = streetPools(
+    [
+      [-16, 0],
+      [16, 0],
+    ],
+    grid,
+    [],
+    true
+  );
+  const red = (x, y) => play[4 * ((50 + y) * 101 + 50 + x)];
+  assert.equal(red(16, 0), 170);
+  assert.ok(red(0, 0) >= 15 && red(0, 0) < 28);
+  assert.equal(red(0, 43), 0);
+});

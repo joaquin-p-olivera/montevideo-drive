@@ -192,3 +192,10 @@ test('weather changes ease the sun, visibility, shop lights and street return wi
     assert.equal(previous[4], end.energy.wall);
   }
 });
+
+test('clear nights carry the next block while rain still limits visibility', () => {
+  const transmission = (mode) => Math.exp(-((sample(22, mode).balance.density * 180) ** 2));
+  assert.ok(transmission('clear') > 0.6);
+  assert.ok(transmission('cloudy') < transmission('clear'));
+  assert.ok(transmission('rain') < 0.05);
+});

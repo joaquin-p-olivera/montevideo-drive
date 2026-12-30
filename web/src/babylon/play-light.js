@@ -14,21 +14,21 @@ export function daylightBalance(sun, { cloudy = 0, storm = 0, wet = 0, bounce })
   // Keep a second row of trees visible through dry cloud. Rain still
   // shortens the sight line and a damp road retains a shallow veil.
   const density =
-    (1 - storm - cloudy) * (0.00235 - 0.00051 * low + 0.00031 * wet) + 0.0069 * storm + 0.00365 * cloudy;
+    (1 - storm - cloudy) * (0.00209 - 0.00042 * low + 0.00031 * wet) + 0.0069 * storm + 0.00365 * cloudy;
   const key = tint([1.02, 0.988, 0.947], [1.74, 0.68, 0.235], low);
-  const sky = tint([0.41, 0.68, 1.27], [0.79, 0.87, 0.98], cover);
+  const sky = tint([0.475, 0.7, 1.13], [0.79, 0.87, 0.98], cover);
   const returnLight = tint([0.54, 0.46, 0.425], [0.46, 0.43, 0.39], cover);
   // Broad dry aggregate scatters a high sun. Limit the direct contribution
   // on the carriageway independently of lane paint and wet reflections.
   const highSun = Math.max(0, sun.elevation) ** 3 * ((1 - wet) * clear);
   return {
     roadDirect: 0.69 * (1 - 0.26 * highSun),
-    horizon: tint([0.018, 0.029, 0.054], horizon, day),
-    density: mix(mix(0.0052, 0.0105, storm), density, day) + 0.0004 * dusk,
+    horizon: tint([0.024, 0.038, 0.072], horizon, day),
+    density: mix(mix(0.00372 + 0.0011 * cloudy, 0.0105, storm), density, day) + 0.0004 * dusk,
     sunColor: tint([0.44, 0.56, 0.83], tint(key, [0.92, 0.95, 1], cover), day),
     sunPower: sun.sun * (1.045 + 0.37 * clear - 0.31 * lamps),
     skyColor: tint([0.46, 0.59, 0.89], sky, day),
-    skyPower: mix(0.21, 0.47 + 0.71 * cover + 0.13 * low, day),
+    skyPower: mix(0.275, 0.47 + 0.71 * cover + 0.13 * low, day),
     groundColor: tint([0.18, 0.17, 0.2], returnLight, day).map((v) => v * (bounce ? pavement : 0.5)),
     environment: sun.sky * (0.83 + 0.13 * day - 0.17 * low - 0.1 * cover * day),
     // Separate a soft overcast penumbra from the sharp contact at a foot.
@@ -80,7 +80,7 @@ export function streetEnergy({ day, lamps, oblique }, { bounce, cloudy = 0, stor
   const pavement = 1 - 0.28 * wet;
   return {
     ground: sunlight * (0.129 + 0.027 * oblique) * pavement + lamps * 0.46,
-    wall: sunlight * (0.93 + 0.12 * oblique) * pavement + lamps * 0.48,
+    wall: sunlight * (0.93 + 0.12 * oblique) * pavement + lamps * 0.61,
     lamps,
     cover: 0.87 * storm + 0.74 * cloudy,
   };
