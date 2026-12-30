@@ -22,7 +22,7 @@ export class Estuary extends CityMaterial {
   }
   update(clock, rain) {
     this.time = clock;
-    this.energy = rain ? 1.38 : 1;
+    this.energy = 1 + 0.38 * rain;
     const bump = this._material.bumpTexture;
     if (bump) {
       bump.uOffset = clock * 0.013;

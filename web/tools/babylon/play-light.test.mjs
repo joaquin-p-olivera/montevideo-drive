@@ -1,3 +1,4 @@
+import { weatherTransition } from '../../src/babylon/weather-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solar } from '../../src/babylon/solar.js';
@@ -143,4 +144,51 @@ test('clear evening has an amber horizon with cool fill and early window light',
   assert.ok(evening.sunColor[0] > 4 * evening.sunColor[2]);
   assert.ok(evening.skyColor[2] > 2 * evening.skyColor[0]);
   assert.ok(shopLight(solar(18.5), weatherFlags('clear')) > 0.3);
+});
+
+test('weather fades start at the saved preset, tolerate pauses and retarget from the visible sky', () => {
+  const fade = weatherTransition(2);
+  fade.select(weatherFlags('clear'));
+  assert.equal(fade.advance(0.5), false);
+  fade.select(weatherFlags('rain'));
+  assert.equal(fade.advance(0), false);
+  assert.equal(fade.advance(-1), false);
+  assert.equal(fade.advance(1), true);
+  const halfway = { cloudy: 0, wet: 0.5, storm: 0.5 };
+  assert.deepEqual(fade.current, halfway);
+  fade.select(weatherFlags('cloudy'));
+  assert.deepEqual(fade.current, halfway);
+  fade.advance(1);
+  fade.select(weatherFlags('cloudy'));
+  assert.deepEqual(fade.current, { cloudy: 0.5, wet: 0.25, storm: 0.25 });
+  fade.advance(3);
+  assert.deepEqual(fade.current, { cloudy: 1, wet: 0, storm: 0 });
+  assert.equal(fade.advance(1), false);
+});
+
+test('weather changes ease the sun, visibility, shop lights and street return without a hard switch', () => {
+  const fade = weatherTransition();
+  fade.select(weatherFlags('clear'));
+  let previous;
+  for (const mode of ['clear', 'cloudy', 'rain', 'wet', 'clear']) {
+    fade.select(weatherFlags(mode));
+    for (let i = 0; i <= 50; i++) {
+      fade.advance(1 / 30);
+      const air = { ...fade.current, bounce: true };
+      const sun = solar(16, air.storm, air.cloudy);
+      const light = daylightBalance(sun, air);
+      const values = [
+        light.density * 150,
+        light.sunPower / 6,
+        light.skyPower,
+        shopLight(sun, air),
+        streetEnergy(sun, air).wall,
+      ];
+      if (previous) assert.ok(values.every((value, k) => Math.abs(value - previous[k]) < 0.05));
+      previous = values;
+    }
+    const end = sample(16, mode);
+    assert.equal(previous[0], end.balance.density * 150);
+    assert.equal(previous[4], end.energy.wall);
+  }
 });

@@ -1,3 +1,4 @@
+import { weatherTransition } from './weather-transition.js';
 import { traceEdges, temporalEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
@@ -106,6 +107,8 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
       ? taxiLight(pilot.hero?.shell ?? null, materials, pilot.vehicle === 'gt', pilot.riveraTrial)
       : null;
   const rain = drizzle(scene);
+  const weather = settings.detailedPlay ? weatherTransition() : null;
+  let drift = 0;
   let dark = false,
     storm = false,
     nightLevel = 0,
@@ -132,10 +135,15 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   if (dome) scene.onBeforeRenderObservable.add(() => dome.position.copyFrom(camera.position));
   const surf = sea && new Estuary(sea);
   function update(p, clock, bus) {
+    const dt = clock - time;
     time = clock;
-    rain(storm, pilot.rig.focus, clock);
-    sky.albedoTexture.uOffset = (clock * (storm ? 0.00063 : 0.00021)) % 1;
-    surf?.update(clock, storm);
+    if (weather?.advance(dt)) hour(currentSun.hour, false);
+    const intensity = weather?.current?.storm ?? storm;
+    rain(intensity, pilot.rig.focus, clock);
+    // Integrate the wind so changing speed cannot jump the cloud texture.
+    drift = (dt < 0 ? clock : dt) * (0.00021 + 0.00042 * intensity) + (dt < 0 ? 0 : drift);
+    sky.albedoTexture.uOffset = drift % 1;
+    surf?.update(clock, intensity);
     const coach = bus?.doors.lighting;
     if (coach) {
       const { x, y, heading } = bus.body;
@@ -230,12 +238,14 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     }
   }
   let attached = true;
-  function hour(h) {
-    const cloudy = !!style.cloudy && !storm;
-    const sun = (currentSun = solar(h, storm, cloudy));
+  function hour(h, refresh = true) {
+    const air = weather ? { ...style, ...weather.current } : style;
+    const cloudy = weather ? air.cloudy : !!style.cloudy && !storm;
+    const rainAmount = weather ? air.storm : storm;
+    const sun = (currentSun = solar(h, rainAmount, cloudy));
     const { day, lamps } = sun;
     pilot.architecture?.illuminate(lamps, settings.detailedPlay);
-    const shops = settings.detailedPlay ? shopLight(sun, style) : lamps;
+    const shops = settings.detailedPlay ? shopLight(sun, air) : lamps;
     pilot.store?.illuminate(settings.detailedPlay ? shops * 2.5 : shops);
     if (film?.trees) pilot.riveraModels?.illuminate(sun);
     if (film?.trees) pilot.fitted?.illuminate(sun);
@@ -249,21 +259,21 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     const old = dark;
     dark = lamps > 0.001;
     nightLevel = lamps;
-    glints.level = style.wet && style.planar ? lamps : 0;
+    glints.level = style.planar ? lamps * Number(air.wet ?? 0) : 0;
     if (pilot.actors?.finish) pilot.actors.finish.lights = lamps;
     atmosphereMap.sun = sun;
-    atmosphereMap.storm = storm ? 1 : cloudy ? 0.93 : 0;
+    atmosphereMap.storm = Number(rainAmount) + 0.93 * cloudy;
     light.direction.set(...sun.direction);
     centerSun(light, pilot.rig.shadowFocus, pilot.shadowResolution);
     halo?.(style.bloom ? lamps : 0);
     const led = lamps * (settings.detailedPlay ? 4.1 : 1);
     lamp.emissiveColor.set(3.3 * led, 2.65 * led, 1.84 * led);
     if (settings.detailedPlay) {
-      const balance = daylightBalance(sun, style);
+      const balance = daylightBalance(sun, air);
       lightStreet(scene, light, fill, shadow, balance);
       for (const road of roads) road.directIntensity = balance.roadDirect;
       atmosphereMap.horizon = balance.horizon;
-      if (style.graded) baseExposure = gradeStreet(scene.imageProcessingConfiguration, post, sun, style);
+      if (style.graded) baseExposure = gradeStreet(scene.imageProcessingConfiguration, post, sun, air);
     } else {
       studyLighting(sun, cloudy);
     }
@@ -296,9 +306,9 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
         base.b * (1 - glow) + emission * (retail ? 1.18 : 0.74)
       );
     }
-    if (settings.detailedPlay) set(night, style.bounce, sun.hour, streetEnergy(sun, style));
+    if (settings.detailedPlay) set(night, style.bounce, sun.hour, streetEnergy(sun, air));
     else set(night, style.bounce && !storm && !cloudy, sun.hour);
-    update(pilot.drive.state(), time);
+    if (refresh) update(pilot.drive.state(), time);
     return night;
   }
   // Keep the original isolated rendering studies and WebGL comparison intact.
@@ -440,6 +450,7 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   }
   function apply(s) {
     style = { ...s };
+    weather?.select(s);
     storm = !!s.storm;
     const image = scene.imageProcessingConfiguration;
     grade(image, s.graded);

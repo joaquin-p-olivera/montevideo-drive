@@ -129,6 +129,11 @@ export function indirect(scene, pilot, materials) {
       spread?.(bounce.data);
       lastQuarter = quarter;
     }
+    // Bound full-field uploads during a fade. The shader light gains
+    // still interpolate at simulation frequency.
+    if (energy && ![0, 0.74, 0.87].includes(energy.cover)) {
+      energy = { ...energy, cover: Math.round(energy.cover * 10) / 10 };
+    }
     // Update only on a clock or weather change. Reuse the daylight
     // texture and its sampler throughout twilight, including on walls.
     if (!useLamps && (rebuild || energy?.lamps !== lastMix || energy?.cover !== lastCover)) {
