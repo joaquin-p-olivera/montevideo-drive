@@ -118,6 +118,7 @@ function advanceWalker(p, dt, t, traffic, index, companion, people, horn) {
     if (p.pause <= 0) p.social = 0;
     return false;
   }
+  if (!companion && traffic?.walker?.contacts?.waiting(p)) return false;
   if (p.pace && !path.dir && !sidewalkStep(p, len, companion)) return false;
   const step = p.dir * p.speed;
   const smooth = p.walkSpeed !== undefined && !path.dir;
@@ -324,6 +325,8 @@ export class Pedestrians {
         : null;
     const horn = dt > 0 && this.traffic?.pedestrianHorn;
     if (horn) this.traffic.pedestrianHorn = false;
+    const space = this.space;
+    space?.begin(this.traffic?.walker);
     let moving;
     this.people.forEach((p, id) => {
       const before = p.s,
@@ -362,7 +365,11 @@ export class Pedestrians {
         ny = Math.cos(q.h); // lateral offset keeps people from walking single file
       const x = q.x + nx * p.side,
         y = q.y + ny * p.side;
-      this._p.set(x, q.z + 0.02, -y);
+      const body =
+        space && this.traffic?.walker && !this.reactions?.get(p)?.hit
+          ? space.place(p, x, y, q.z, heading, dt)
+          : null;
+      this._p.set(body?.x ?? x, (body?.z ?? q.z) + 0.02, -(body?.y ?? y));
       // Simulation stays in ID order. Pack only the visible poses, preserving
       // the original outfit even when the preceding people change every frame.
       if (windowTest) {
@@ -416,6 +423,7 @@ export class Pedestrians {
         this.forearms.setMatrixAt(j, this._shin.premultiply(this._l));
       }
     });
+    space?.end();
     for (const { mesh, stride } of this._batches) {
       mesh.count = visible * stride;
       if (!visible) continue;
