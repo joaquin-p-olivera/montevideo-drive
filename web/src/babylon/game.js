@@ -472,8 +472,10 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   select('weather', [], settings.storm ? 'rain' : session.weather, (v) => {
     Object.assign(settings, weatherFlags(v));
+    // The launch screen has no simulation clock. Select its initial sky
+    // immediately, then use the same weight for the road and the mirror.
+    engine.style(settings, playing);
     engine.wet(settings.wet);
-    engine.style(settings);
     updateTime(settings.hour);
   });
   if (!webgl && settings.stablePlay && !settings.solano) {

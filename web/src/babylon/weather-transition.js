@@ -8,11 +8,11 @@ export function weatherTransition(duration = 1.6) {
     get current() {
       return current;
     },
-    select(style) {
+    select(style, animate = true) {
       const next = Object.fromEntries(keys.map((key) => [key, Number(!!style[key])]));
-      if (target && keys.every((key) => target[key] === next[key])) return;
+      if (animate && target && keys.every((key) => target[key] === next[key])) return;
       target = next;
-      source = current;
+      source = animate ? current : undefined;
       current = { ...(source ?? target) };
       elapsed = source ? 0 : duration;
     },

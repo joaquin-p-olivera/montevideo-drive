@@ -637,10 +637,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     carDetail(value) {
       settings.carDetail = value;
     },
-    style(options) {
+    style(options, animateWeather = true) {
       if (!reflection) return;
       reflection.strength = options.ssr ? gain : 0;
-      pilot.sky.apply(options);
+      pilot.sky.apply(options, animateWeather);
     },
     name: !engine.isWebGPU
       ? 'Babylon · WebGL 2'

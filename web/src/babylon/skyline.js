@@ -463,9 +463,9 @@ export function atmosphere(
       post.bloomWeight += 0.033 * low;
     }
   }
-  function apply(s) {
+  function apply(s, animateWeather = true) {
     style = { ...s };
-    weather?.select(s);
+    weather?.select(s, animateWeather);
     storm = !!s.storm;
     const image = scene.imageProcessingConfiguration;
     grade(image, s.graded);

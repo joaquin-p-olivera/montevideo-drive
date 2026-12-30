@@ -199,3 +199,16 @@ test('clear nights carry the next block while rain still limits visibility', () 
   assert.ok(transmission('cloudy') < transmission('clear'));
   assert.ok(transmission('rain') < 0.05);
 });
+
+test('pre-game weather switches the wet surface and sky together without a running clock', () => {
+  const fade = weatherTransition();
+  fade.select(weatherFlags('wet'));
+  fade.select(weatherFlags('cloudy'), false);
+  assert.deepEqual(fade.current, { cloudy: 1, storm: 0, wet: 0 });
+  assert.equal(fade.advance(0), false);
+  fade.select(weatherFlags('rain'));
+  fade.advance(0.8);
+  assert.deepEqual(fade.current, { cloudy: 0.5, storm: 0.5, wet: 0.5 });
+  fade.select(weatherFlags('rain'), false);
+  assert.deepEqual(fade.current, { cloudy: 0, storm: 1, wet: 1 });
+});
