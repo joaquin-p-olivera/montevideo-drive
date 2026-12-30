@@ -48,6 +48,8 @@ export function gameNavigation({ ground, city, props, car, drone, foot, launch, 
     if (player !== previous && gps.state.destination) {
       gps.setDestination(gps.state.destination, player.pos, travel());
     } else gps.update(player.pos, travel(), dt);
+    // Taxi owns its stop until boarding or drop-off completes.
+    if (gps.state.status === 'arrived' && !gps.state.destination?.taxi) gps.clear();
     previous = player;
     hud.update(view(getMode()));
     if (open) map.update(mapView());
