@@ -203,7 +203,7 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
         }
       }
       t.diagnostic([index, event.direction, low, peak, palm, knee].join(' '));
-      assert.ok(low < (pushX === 1 ? 0.56 : 0.38) && peak < 0.09);
+      assert.ok(low < (pushX === 1 ? 0.56 : pushX === -1 ? 0.2 : 0.28) && peak < 0.06);
       if (pushX === 1) assert.ok(palm < 0.16 && knee < 0.14);
       assert.ok(last.y > 0.79);
     }

@@ -38,7 +38,7 @@ export function balancePose(actor, { nodes, rotate }, r, sample, player = false)
   const tip = -front * (17 * recoil + 12 * wall);
   const pitch =
     tip + (forward ? -78 : lateral ? -9 : 87) * down + (forward ? -47 : lateral ? 5 : 32) * kneel - 18 * push;
-  const roll = -side * ((lateral ? 84 : 4) * down + (lateral ? 26 : 3) * kneel + 7 * recoil);
+  const roll = -side * ((lateral ? 81 : forward ? 4 : 1) * down + (lateral ? 26 : 3) * kneel + 7 * recoil);
   const twist = side * (lateral ? 17 : 5) * (down + kneel);
   rotate('Pelvis', blend, pitch, roll, twist);
   rotate('Spine', blend, 0);
@@ -68,10 +68,10 @@ export function balancePose(actor, { nodes, rotate }, r, sample, player = false)
       14 * wall +
       17 * step +
       21 * stride +
-      (forward ? 75 : lateral ? (first ? 24 : 43) : first ? 22 : 5) * down +
+      (forward ? 75 : lateral ? (first ? 24 : 43) : first ? 28 : 11) * down +
       (forward ? (first ? 108 : 42) : first ? 94 : 72) * kneel +
       (first ? 109 : 91) * push;
-    rotate(name + 'Thigh', blend, hip, sign * (6 * recoil + 5 * wall + 4 * push + (lateral ? -3 : 5) * down));
+    rotate(name + 'Thigh', blend, hip, sign * (6 * recoil + 5 * wall + 4 * push + (lateral ? -8 : 5) * down));
     rotate(name + 'Calf', blend, -Math.min(125, bend));
     rotate(name + 'Foot', blend, Math.max(-30, Math.min(30, bend - hip - pitch)) - (forward ? 46 * down : 0));
     const reach = forward ? 1 : lateral ? (first ? 0.6 : 0.36) : 0;
@@ -80,12 +80,12 @@ export function balancePose(actor, { nodes, rotate }, r, sample, player = false)
       14 * stride +
       43 * protect * reach +
       (front > 0 ? 72 : -22) * wall +
-      (forward ? 59 : lateral ? (first ? 71 : 31) : 3) * down +
+      (forward ? 59 : lateral ? (first ? 71 : 31) : 12) * down +
       (forward ? 32 : -28) * kneel +
       21 * push;
-    const spread = 7 + 32 * recoil + 17 * wall + 12 * protect + (lateral && first ? 6 : 10) * down;
+    const spread = 7 + 32 * recoil + 17 * wall + 12 * protect + (lateral && first ? -15 : 10) * down;
     rotate(name + 'Clavicle', blend, 0);
-    rotate(name + 'UpperArm', blend, arm, sign * spread);
+    rotate(name + 'UpperArm', blend, arm, sign * spread, lateral && first ? -sign * 16 * down : 0);
     rotate(
       name + 'Forearm',
       blend,
