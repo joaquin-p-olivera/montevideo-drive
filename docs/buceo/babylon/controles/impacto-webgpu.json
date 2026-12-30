@@ -1,0 +1,273 @@
+{
+  "resolution": [
+    1280,
+    720
+  ],
+  "renderer": "Chromium WebGPU SwiftShader CPU",
+  "hz": 60,
+  "units": "ms",
+  "samples": {
+    "gt": [
+      {
+        "tick": 0,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 0,
+        "kmh": 79.2,
+        "damage": null,
+        "stepMs": 0.5,
+        "submitMs": 50.89999999944121,
+        "frameMs": 9519.299999999814,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 12,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 10.599999999627471,
+        "kmh": 78.80793157508337,
+        "damage": null,
+        "stepMs": 23,
+        "submitMs": 113,
+        "frameMs": 12150.200000000186,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 13,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 1.2000000001862645,
+        "kmh": 78.74445308933697,
+        "damage": null,
+        "stepMs": 1.5,
+        "submitMs": 63.59999999962747,
+        "frameMs": 11562.299999999814,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 14,
+        "impact": {
+          "tick": 14,
+          "ms": 98.09999999962747
+        },
+        "panelMs": 93,
+        "worst": 98.09999999962747,
+        "kmh": 39.64555471209663,
+        "damage": [
+          0.6170903806128052,
+          0.9396603522967648,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stepMs": 98.40000000037253,
+        "submitMs": 54.39999999944121,
+        "frameMs": 10428.200000000186,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 15,
+        "impact": null,
+        "panelMs": 0.09999999962747097,
+        "worst": 1.7999999998137355,
+        "kmh": 39.61275017289955,
+        "damage": [
+          0.6170903806128052,
+          0.9396603522967648,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stepMs": 2,
+        "submitMs": 30.799999999813735,
+        "frameMs": 10314.799999999814,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 16,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 1.6000000005587935,
+        "kmh": 39.57673869755791,
+        "damage": [
+          0.6170903806128052,
+          0.9396603522967648,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stepMs": 1.7000000001862645,
+        "submitMs": 33.90000000037253,
+        "frameMs": 10444.100000000559,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 25,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 3.400000000372529,
+        "kmh": 39.038720833903696,
+        "damage": [
+          0.6170903806128052,
+          0.9396603522967648,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stepMs": 12.600000000558794,
+        "submitMs": 39.5,
+        "frameMs": 13520.600000000559,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      }
+    ],
+    "taxi": [
+      {
+        "tick": 0,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 0,
+        "kmh": 79.2,
+        "damage": null,
+        "stepMs": 0.5,
+        "submitMs": 85,
+        "frameMs": 14511.599999999627,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 12,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 30.09999999962747,
+        "kmh": 78.85649580098975,
+        "damage": null,
+        "stepMs": 80.5,
+        "submitMs": 210.1000000005588,
+        "frameMs": 19272.400000000373,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 13,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 14.5,
+        "kmh": 78.82959663039891,
+        "damage": null,
+        "stepMs": 15.299999999813735,
+        "submitMs": 265.20000000018626,
+        "frameMs": 20555.60000000056,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 14,
+        "impact": {
+          "tick": 14,
+          "ms": 507.5
+        },
+        "panelMs": 442.40000000037253,
+        "worst": 507.5,
+        "kmh": 39.69826111276231,
+        "damage": [
+          0.6180373599431195,
+          0.9411023435497434,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stepMs": 509.29999999981374,
+        "submitMs": 226.79999999981374,
+        "frameMs": 22407.799999999814,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 15,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 3.900000000372529,
+        "kmh": 39.66772453176262,
+        "damage": [
+          0.6180373599431195,
+          0.9411023435497434,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stepMs": 4.2000000001862645,
+        "submitMs": 105.20000000018626,
+        "frameMs": 20800.599999999627,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 16,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 1.900000000372529,
+        "kmh": 39.616407407566584,
+        "damage": [
+          0.6180373599431195,
+          0.9411023435497434,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stepMs": 2.1000000005587935,
+        "submitMs": 69.59999999962747,
+        "frameMs": 20831.60000000056,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "tick": 25,
+        "impact": null,
+        "panelMs": 0,
+        "worst": 14.100000000558794,
+        "kmh": 38.98561029143237,
+        "damage": [
+          0.6180373599431195,
+          0.9411023435497434,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stepMs": 50.40000000037253,
+        "submitMs": 129.79999999981374,
+        "frameMs": 27366.60000000056,
+        "device": "swiftshader",
+        "width": 1280,
+        "height": 720
+      }
+    ]
+  }
+}
