@@ -12,7 +12,7 @@ on:
         options: [campaign-plan, campaign, verify-checkpoint, verify-rivera, verify-recovery, quality, recover, backup, restore-backup, prime, benchmark-browser, verify-delta]
         default: campaign-plan
       area:
-        description: Neighborhood, grid bounds, auto-N (urban first), planned-500 or deferred
+        description: Neighborhood, grid bounds, auto-N, planned-500, deferred or geometry-RUN for a failed campaign
         default: 'Pocitos'
       campaign_source:
         type: choice
@@ -153,6 +153,7 @@ jobs:
       (inputs.operation == 'campaign' || inputs.operation == 'campaign-plan')
     runs-on: ubuntu-24.04
     outputs:
+      geometry: ${{ steps.diagnostics.outcome == 'success' && steps.geometry.outputs.ready || '' }}
       complete: ${{ steps.checkpoint.outputs.complete }}
       certificate: ${{ steps.upload.outcome == 'success' && steps.checkpoint.outputs.certificate || '' }}
     timeout-minutes: 350
@@ -226,6 +227,14 @@ jobs:
         run: |
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
           npm install --prefix data/check --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: Load failed geometry separately from the certified checkpoint
+        if: inputs.operation == 'campaign' && startsWith(inputs.area, 'geometry-')
+        env:
+          AREA: ${{ inputs.area }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$AREA" =~ ^geometry-([1-9][0-9]*)$ ]]
+          gh run download "${BASH_REMATCH[1]}" -n territorial-campaign-plan -D data/geometry
       - name: Identify the failed initial campaign
         id: retry
         if: inputs.urban_target == 0 && inputs.campaign_source == 'next' && startsWith(inputs.area, 'auto-') && contains(inputs.area, '-retry-')
@@ -263,6 +272,7 @@ jobs:
           else
             args+=(--world data/world --revision "$REVISION" --index data/seed/index/index.json --observations data/prior/observations.json)
           fi
+          if [[ -d data/geometry ]]; then args+=(--geometry-history data/geometry); fi
           if [[ -d data/history ]]; then args+=(--history data/history); fi
           if [[ "$MILESTONE" -gt 0 ]]; then
             args+=(--urban-milestone "$MILESTONE" --repair-limit 5)
@@ -326,7 +336,12 @@ jobs:
           path: data/series/${{ steps.checkpoint.outputs.directory }}/
           retention-days: ${{ inputs.urban_target > 0 && steps.checkpoint.outputs.complete == 'false' && 7 || 0 }}
           if-no-files-found: error
+      - name: Bind geometry diagnostics to the failed batch
+        id: geometry
+        if: failure() && hashFiles('data/series/diagnostics/geometry.json') != ''
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
+        id: diagnostics
         if: always()
         with:
           name: territorial-campaign-plan
