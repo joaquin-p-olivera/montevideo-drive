@@ -1,0 +1,7 @@
+version,view,mortarMedianY,tileMedianY,calls,activeTriangles,textures
+Before,dry-don,181.42,137.36,633,1320816,212
+After,dry-don,167.42,137.36,633,1320816,212
+Before,wet-don,179.35,98.82,786,1820034,222
+After,wet-don,109.67,98.82,786,1820034,222
+Before,return-don,181.42,137.36,634,1321992,222
+After,return-don,167.42,137.36,634,1321992,222

@@ -2,6 +2,33 @@
 
 Piloto de [#558](https://github.com/joaquin-p-olivera/montevideo-drive/issues/558) corregido tras la [revisión de DA](https://github.com/joaquin-p-olivera/montevideo-drive/pull/561#pullrequestreview-6549139711). Las roturas son **pruebas sintéticas**. Las cotas proceden de la malla del juego. Ningún daño se atribuye a un padrón real.
 
+## Segunda revisión de DA · Mortero de Donizetti
+
+[Pedido de DA](https://github.com/joaquin-p-olivera/montevideo-drive/pull/561#pullrequestreview-6554173671) · Comparación de c686717 con e3f8771. Se mantuvieron la trama común, el hueco de Rivera y los anclajes. La máscara del mortero ahora sustituye el color, la normal, la oclusión y la rugosidad de la baldosa. El relleno conserva la textura mineral del kit y cambia de tono y brillo con el clima. Se reutiliza la lectura de la máscara sin sumar mapas ni pasadas.
+
+![Mortero antes y después bajo lluvia](mortar-wet-don.jpg)
+
+| A 3 m | Seco | Mojado | Vuelta a seco | Nueva versión |
+| --- | --- | --- | --- | --- |
+| Frontal | [A/B](mortar-dry-don.jpg) | [A/B](mortar-wet-don.jpg) | [A/B](mortar-return-don.jpg) | [Seco y lluvia](rain-don.jpg) |
+| 45° | [A/B](mortar-dry-don45.jpg) | [A/B](mortar-wet-don45.jpg) | [A/B](mortar-return-don45.jpg) | [Seco y lluvia](rain-don45.jpg) |
+
+[Mediciones](mortar.csv) en Play WebGPU, 1280 × 720, exposición fija al mediodía. Mediana Y′ de los JPEG originales, 0,2126 R + 0,7152 G + 0,0722 B. Ventanas de 72 × 30 px en x=540 y x=735, y=330 sin encabezado o 390 con él, desde la esquina de cada panel.
+
+| Superficie | Seco | Mojado | Vuelta a seco |
+| --- | ---: | ---: | ---: |
+| Mortero anterior | 181,42 | 179,35 | 181,42 |
+| Mortero corregido | 167,42 | 109,67 | 167,42 |
+| Baldosa en las dos versiones | 137,36 | 98,82 | 137,36 |
+
+La toma frontal vuelve a los mismos píxeles al secarse. A 45° hay pequeñas variaciones entre cuadros. Las llamadas de dibujo y los triángulos activos coincidieron entre versiones para cada estado frontal. La prueba no vuelve a medir p95 ni reemplaza la validación en M2.
+
+[Control de cuadra oblicua](oblique.jpg) · Punto del cordón en XY (53,468, 253,841), rumbo −0,510 rad, unos 61° respecto de Rivera. La trama se corta en diagonal al llegar al cordón. No vi baldosas sobre la calzada en las dos vistas. Se mantiene la franja de otra superficie hacia los edificios.
+
+Para repetir el ciclo usar `MORTAR=1 python -m art.technical.rivera.integration.walk_review "$WEB" "$OUT/mortero"` con la herramienta nueva y cada compilación. Los pares de esta sección actualizan las vistas cercanas de Donizetti de la primera entrega. El ajuste P2 de los fragmentos de Rivera queda para otra pasada.
+
+## Primera revisión · Continuidad
+
 ![Anterior y corregida en Rivera](fix-angle.jpg)
 
 ## Qué cambió
