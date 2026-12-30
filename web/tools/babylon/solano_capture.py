@@ -26,12 +26,15 @@ def threshold():
     return [x, y, tx, ty, 1.20]
 
 
-def capture(path, variant, mode, sequence=None, query="", weather="clear", *, play=False, fixed_exposure=True):
+def capture(
+    path, variant, mode, sequence=None, query="", weather="clear", *,
+    play=False, fixed_exposure=True, defer_start=False, native=False,
+):
     path.mkdir(parents=True, exist_ok=True)
     with serve(WEB / 'public') as root, sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=os.getenv('CHROMIUM'),
-            args=[
+            args=[] if native else [
                 '--enable-unsafe-webgpu',
                 '--use-angle=swiftshader',
                 '--enable-unsafe-swiftshader',
@@ -80,8 +83,9 @@ def capture(path, variant, mode, sequence=None, query="", weather="clear", *, pl
         page.wait_for_function('window.ready || window.failed')
         if errors or page.evaluate('!!window.failed'):
             raise RuntimeError(errors)
-        page.locator('#start').click()
-        page.add_style_tag(content='body>*:not(#world){display:none!important}')
+        if not defer_start:
+            page.locator('#start').click()
+            page.add_style_tag(content='body>*:not(#world){display:none!important}')
         print('Ready', flush=True)
 
         def snap(name, tick, width, camera=None, hour=16, steps=2, weather="clear"):
