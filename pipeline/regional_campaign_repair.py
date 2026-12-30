@@ -85,6 +85,8 @@ def assess(source, plan, number, revision, world):
     automatic = bool(plan["request"].get("targetTotal"))
     if automatic and not result.get("compositionError"):
         return failed_packages(spec, result, pending), digest(encoded(result)), spec["revision"]
+    require(not result.get("sourceErrors") and not result.get("blockedSingletons"),
+            "Source failures cannot be used as geometry evidence")
     require(result.get("compositionError", "").startswith("Cross-batch seam/ownership conflict"),
             "Not a seam failure")
     audit = read(source/"cross-batch-audit.json")
@@ -134,15 +136,15 @@ def replan(folder, prior, receipt, world, index, data, districts, catalog, saved
                    rejected, audit, build)
 
 
-def replace(prior, certified, certificate, index, data, districts, catalog, saved, rejected, audit, build):
+def replace(prior, certified, certificate, index, data, districts, catalog, saved, rejected, audit, build, *, pool=None):
     history = prior.get("repairs", [])
     excluded = rejected | {sid for event in history for sid in event["deferred"]}
     request = prior["request"]
     pinned = prior.get("surveys")
     if pinned is not None:
         require([digest(encoded(s)) for s in pinned] == prior["surveyDigests"], "Damaged frontier survey")
-    territory, surveys, frozen, rows = planner.prospects(request, index, data, districts, catalog, saved,
-                                                         pinned=pinned)
+    territory, surveys, frozen, rows = pool or planner.prospects(
+        request, index, data, districts, catalog, saved, pinned=pinned)
     urban = scale.urban_areas(request, territory)
     start = len(certified)
     prefix = prior["groups"][:start]
@@ -174,5 +176,6 @@ def replace(prior, certified, certificate, index, data, districts, catalog, save
                  replacements=sorted(ids-original),
                  territoryRevision=territory["revision"], surveyDigests=[digest(encoded(s)) for s in surveys])
     body = {k: v for k, v in prior.items() if k != "revision"}
+    body.pop("sharedContext", None)
     body.update(scale.urban_selection(urban, selected, frozen))
     return seal(dict(body, selected=selected, groups=groups, repairs=history+[event]))

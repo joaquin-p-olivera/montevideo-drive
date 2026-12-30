@@ -17,6 +17,7 @@ from regional_campaign_delivery import certify, inventory
 from regional_campaign_history import resume
 from regional_campaign_plan import members, next_build, prepare
 from regional_campaign_repair import assess, replace, replan
+import regional_campaign_geometry as geometry
 import regional_expansion as expansion
 import regional_neighborhood_map as neighborhoods
 import regional_territory_sources as sources
@@ -122,7 +123,7 @@ def reconstruct(seed, work, build, roofer, diagnostics):
 
 
 def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
-            repair_limit=2, certificate=None, surveys=None):
+            repair_limit=2, certificate=None, surveys=None, geometry_history=None):
     """Retry only verified boundary conflicts. Never advance a failed checkpoint."""
     root.mkdir(parents=True, exist_ok=True)
     start = len(history)
@@ -144,21 +145,55 @@ def execute(seed, plan, history, root, catalog, roofer, token, max_batches, *,
             logging.info("Building %s from %s", label, seed.revision)
             world, index = seed.validate()
             diagnostics = root/"diagnostics"/label
+            seen = set()
+            automatic = bool(plan.get("request", {}).get("targetTotal"))
+            if geometry_history:
+                require(automatic and certificate, "Expected a certified target campaign")
+                plan, seen = geometry.replay(geometry_history, diagnostics.parent, label, plan,
+                                             history, certificate, world, index, sources.load(sources.SOURCE),
+                                             neighborhoods.Geography(read(neighborhoods.REFERENCE)), catalog)
+                atomic(root/"plan.json", plan)
+                geometry_history = None
             while True:
+                if automatic:
+                    key = geometry.strategy(plan, number, seed.revision)
+                    require(key not in seen, "Refusing to repeat a failed geometry strategy")
+                    seen.add(key)
                 build = next_build(plan, number, world, catalog)
+                shared = plan.get("sharedContext")
+                if shared and shared["world"] == seed.revision:
+                    build = geometry.inject(build, seed.world, world, shared)
+                    logging.info("Rebuilding %s with shared geometry %s", label, shared["strategy"])
                 try:
                     reconstruct(seed, work, build, roofer, diagnostics)
                     break
+                except RuntimeError:
+                    # A source outage can interrupt a changed plan. Retry the pending
+                    # strategy without labeling its geometry as rejected.
+                    if automatic and certificate and len(seen) > 1 and (diagnostics/"result.json").is_file() and \
+                            read(diagnostics/"result.json").get("sourceErrors"):
+                        atomic(root/"diagnostics/geometry.json",
+                               dict(batch=label, certificate=certificate, retryCurrent=True))
+                    raise
                 except ValueError:
                     proof = "result.json" if plan.get("request", {}).get("targetTotal") else "cross-batch-audit.json"
-                    if repairs >= repair_limit or not (diagnostics/proof).is_file():
+                    if not (diagnostics/proof).is_file():
                         raise
-                    failure = assess(diagnostics, plan, number, seed.revision, world)
+                    if repairs >= repair_limit:
+                        if automatic and certificate:
+                            assess(diagnostics, plan, number, seed.revision, world)
+                            atomic(root/"diagnostics/geometry.json", dict(batch=label, certificate=certificate))
+                        raise
                     data = sources.load(sources.SOURCE)
                     districts = neighborhoods.Geography(read(neighborhoods.REFERENCE))
-                    revised = replace(plan, history, certificate, index, data, districts, catalog, surveys, *failure)
+                    if automatic:
+                        revised = geometry.recover(diagnostics, plan, history, certificate, world,
+                                                   index, data, districts, catalog, surveys)
+                    else:
+                        failure = assess(diagnostics, plan, number, seed.revision, world)
+                        revised = replace(plan, history, certificate, index, data, districts, catalog, surveys, *failure)
                     repairs += 1
-                    attempt = root/"diagnostics"/f"{label}-retry-{repairs}"
+                    attempt = root/"diagnostics"/f"{label}-retry-{len(seen) if automatic else repairs}"
                     diagnostics.rename(attempt)
                     atomic(attempt/"original.json", plan)
                     atomic(attempt/"replacement.json", revised)
@@ -217,6 +252,10 @@ def run(args):
     if milestone is not None:
         require(args.checkpoint and (args.resume or (args.history and args.target_total == milestone)),
                 "Continuous expansion requires a checkpoint and verified survey history")
+    geometry_history = getattr(args, "geometry_history", None)
+    if geometry_history:
+        require(args.checkpoint and (args.resume or args.target_total) and not args.retry_initial
+                and not args.survey, "Geometry history requires a pinned campaign")
     root = args.out.resolve()
     root.mkdir(parents=True)
     require(0 <= args.photo_limit <= 100 and args.max_batches >= 0, "Invalid campaign budgets")
@@ -291,7 +330,8 @@ def run(args):
                 plan = retry_initial(args.retry_initial, seed, args.certificate, request, index, world,
                                      data, districts, catalog)
             else:
-                plan = prepare(request, index, data, districts, catalog, args.survey, world=world)
+                pinned = read(geometry_history/"plan.json")["surveys"] if geometry_history else None
+                plan = prepare(request, index, data, districts, catalog, args.survey, world=world, pinned=pinned)
         if milestone is not None:
             check_milestone(plan, milestone)
         atomic(root/"plan.json", plan)
@@ -299,7 +339,8 @@ def run(args):
         if not args.plan_only:
             require(not plan["request"]["photoLimit"] or token, "Missing camera access. Use zero for estimates only.")
             return execute(seed, plan, history, root, catalog, args.roofer, token, args.max_batches,
-                           repair_limit=args.repair_limit, certificate=args.certificate, surveys=args.survey)
+                           repair_limit=args.repair_limit, certificate=args.certificate, surveys=args.survey,
+                           geometry_history=geometry_history)
 
 
 def main():
@@ -309,6 +350,7 @@ def main():
     parser.add_argument("--certificate")
     parser.add_argument("--urban-milestone", type=int)
     parser.add_argument("--retry-initial", type=Path)
+    parser.add_argument("--geometry-history", type=Path)
     parser.add_argument("--revision")
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--deferred", action="store_true")

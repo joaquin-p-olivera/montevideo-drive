@@ -538,7 +538,16 @@ def validate(instances,areas,road,walks,buildings,candidate_counts=None,*,geomet
                                   for sid in areas))}
 
 
-def run(area_path,urban,out):
+def placement_buildings(found, neighbors):
+    # The same obstacles must constrain initial placement, relocation and navigation.
+    from regional_seams import canonical_footprint
+    polygons = [u.clean(shape(f["geometry"])) for f in found]
+    for bid, geometry in sorted(neighbors.items()):
+        polygons.append(canonical_footprint(shape(geometry), bid))
+    return u.union_polygons(polygons)
+
+
+def run(area_path,urban,out, *, neighbors=None):
     areas,core,bounds=u.load_areas(area_path)
     urb=json.loads((urban/"report.json").read_text())
     if not urb.get("passed") or {x["id"] for x in urb["sectors"]}!=set(areas):
@@ -550,7 +559,7 @@ def run(area_path,urban,out):
     wfs=urban/"wfs"
     road,walks=u.street_polygons(wfs,bounds)
     found=json.loads((urban/"footprints.geojson").read_text())["features"]
-    buildings=u.union_polygons([u.clean(shape(f["geometry"])) for f in found])
+    buildings=placement_buildings(found, neighbors or {})
     lines=shapely.union_all(u.geoms(wfs,"streets"))
     chm,canopy_stats=canopy_raster(urban/"context.laz",bounds)
     candidates,rejected,sources=source_candidates(wfs,bounds,chm)
@@ -622,6 +631,8 @@ def run(area_path,urban,out):
                 "unplacedInCore":dict(Counter(i["reason"] for i in unresolved)),
                 "placedRequiringReview":sum(bool(i.get("reviewReason")) for items in instances.values() for i in items),
                 "sectors":reports,"validation":validation,"passed":validation["passed"]}
+        if neighbors:
+            report["neighborBuildings"] = sorted(neighbors)
         lc.write_json(batch/"report.json",report)
         batch.rename(out)
     return report
@@ -632,10 +643,11 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--area",type=Path,required=True)
     p.add_argument("--urban",type=Path,required=True)
+    p.add_argument("--neighbors",type=Path)
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--require-validation",action="store_true")
     args=p.parse_args()
-    report=run(args.area,args.urban,args.out)
+    report=run(args.area,args.urban,args.out, neighbors=json.loads(args.neighbors.read_text()) if args.neighbors else None)
     print(json.dumps(report,indent=2))
     if args.require_validation and not report["passed"]: raise SystemExit("Regional props validation failed")
 

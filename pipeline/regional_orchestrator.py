@@ -484,6 +484,9 @@ def build_batch(b,state,cache,source_hashes,roofer,roofer_jobs):
     }
     if len(b["indices"]) == 1:
         commands["area"].remove("--require-seams")
+    if "neighborBuildings" in b["params"]:
+        lc.write_json(work/"neighbors.json", b["params"]["neighborBuildings"])
+        commands["props"].extend(["--neighbors", str(work/"neighbors.json")])
     if "boundaryRecords" in b["params"]:
         lc.write_json(work/"boundary.json",b["params"]["boundaryRecords"])
         commands["urban"].extend(["--boundary",str(work/"boundary.json")])

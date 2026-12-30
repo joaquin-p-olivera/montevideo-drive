@@ -62,8 +62,8 @@ The route peak comes from the recorded browser runs.
 
 ### Recovering a failed seam
 
-The builder now retries up to two verified boundary conflicts per invocation,
-including a failure in the first batch. It records both plans and the
+The default repair budget is two. Continuous urban runs allow five repairs
+per batch, including a failure in the first batch. It records both plans and the
 diagnostics for each attempt. Failed attempts do not consume the successful
 batch limit. Local operators can set `--repair-limit 0` to stop immediately.
 Only a successfully certified replacement advances the checkpoint.
@@ -86,6 +86,34 @@ built. All validation gates run again.
 
 For a local run, supply `--repair PATH` instead of `--resume`. PATH is
 the extracted `territorial-campaign-plan` artifact from the same run.
+
+### Automatic recovery across urban runs
+
+Keep the checkpoint run and certificate pinned. After an exhausted geometry
+budget, the controller passes the failed run separately in the area field as
+`geometry-RUN_ID`. The failed run supplies only the plan and audit evidence.
+On a manual resume from an older workflow, set this field to the last failed
+run with complete diagnostics. Locally, add `--geometry-history PATH` to
+`--resume`, where PATH contains the extracted failed campaign plan.
+A one-off resume with urban target zero stops at the current milestone.
+Only a fresh dispatch on main advances the continuous chain.
+
+The planner replays the ordered attempts against the restored world and
+pinned surveys, rejecting a different certificate, broken plan lineage,
+changed replacements or repeated strategies. It carries the proofs forward
+in the next diagnostics artifact. An interrupted LiDAR fetch keeps the
+pending geometry eligible. No failed package enters the next build.
+
+- Two fresh neighbors can share a reconstruction rectangle when the exact
+  group admits a bounded cover. The selected sector count stays fixed.
+- A certified receiver can supply a previously observed footprint to a new
+  owner. The existing unique parcel and overlap checks still apply.
+- For a new prop beside an existing building, the authoritative polygon
+  enters the placement, clearance and navigation stages. Unsafe placements
+  remain in review. The frozen package retains its original assets.
+- If shared context cannot resolve the conflict, the connected urban planner
+  defers conflicting fresh cells. All normal composition and browser checks
+  still apply. The workflow stops when it exhausts the dispatch budget.
 
 ## What each batch does
 
