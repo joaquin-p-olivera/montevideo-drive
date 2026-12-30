@@ -75,6 +75,12 @@ def successor(inputs, jobs, run):
             state.update(campaign_source="resume")
     else:
         require(campaign["result"] == "failure", "Missing campaign result")
+    # The failed run supplies audit evidence only. Its ID cannot replace the
+    # last certified package source, even when no new checkpoint was uploaded.
+    if campaign["result"] == "failure" and (campaign.get("outputs") or {}).get("geometry") == "true":
+        state["area"] = f"geometry-{run}"
+    elif (checkpoint or archive["result"] == "success") and state.get("area", "").startswith("geometry-"):
+        state["area"] = ""
     if "failure" in results:
         state["chain_retry"] = str(int(inputs["chain_retry"]) + 1)
         if int(state["chain_retry"]) > MAX_RETRIES:
