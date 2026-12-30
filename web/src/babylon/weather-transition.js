@@ -27,3 +27,34 @@ export function weatherTransition(duration = 1.6) {
     },
   };
 }
+
+// Test-only input for the ordinary animation loop. Changing controls on
+// simulation time preserves two complete fades even when frames are late.
+// Browser timestamps remain independent of the capped simulation delta.
+export function weatherReview() {
+  let elapsed = 0;
+  const events = [];
+  const timeline = [
+    [0, 'start'],
+    [0.45, 'rain'],
+    [2.35, 'clear'],
+    [4.5, 'end'],
+  ];
+  return {
+    events,
+    get done() {
+      return events.length === timeline.length;
+    },
+    advance(dt, keys, select, { x, y, mode, speed }) {
+      if (this.done) return;
+      const [at, action] = timeline[events.length];
+      if (elapsed < 2.35) keys.add('KeyW');
+      if (elapsed >= at) {
+        if (action === 'clear') keys.delete('KeyW');
+        if (action === 'clear' || action === 'rain') select(action);
+        events.push({ action, t: elapsed, stamp: Date.now(), x, y, mode, speed });
+      }
+      elapsed += dt;
+    },
+  };
+}

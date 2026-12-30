@@ -1,4 +1,4 @@
-import { weatherTransition } from '../../src/babylon/weather-transition.js';
+import { weatherTransition, weatherReview } from '../../src/babylon/weather-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solar } from '../../src/babylon/solar.js';
@@ -211,4 +211,38 @@ test('pre-game weather switches the wet surface and sky together without a runni
   assert.deepEqual(fade.current, { cloudy: 0.5, storm: 0.5, wet: 0.5 });
   fade.select(weatherFlags('rain'), false);
   assert.deepEqual(fade.current, { cloudy: 0, storm: 1, wet: 1 });
+});
+
+test('the live GT review releases the throttle and completes both weather fades on the real loop', () => {
+  for (const dt of [1 / 60, 1 / 30, 0.1]) {
+    const run = weatherReview();
+    const keys = new Set();
+    const fade = weatherTransition();
+    const transitions = [];
+    fade.select(weatherFlags('clear'));
+    for (let t = 0; t < 5 && !run.done; t += dt) {
+      run.advance(
+        dt,
+        keys,
+        (name) => {
+          transitions.push([name, fade.current.wet]);
+          fade.select(weatherFlags(name));
+        },
+        { mode: 'drive' }
+      );
+      if (t < 2.3) assert.ok(keys.has('KeyW'));
+      fade.advance(dt);
+    }
+    assert.deepEqual(transitions, [
+      ['rain', 0],
+      ['clear', 1],
+    ]);
+    assert.equal(fade.current.wet, 0);
+    assert.equal(keys.size, 0);
+    assert.deepEqual(
+      run.events.map((e) => e.action),
+      ['start', 'rain', 'clear', 'end']
+    );
+    assert.ok(run.done);
+  }
 });

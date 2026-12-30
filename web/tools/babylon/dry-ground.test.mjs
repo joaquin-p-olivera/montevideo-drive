@@ -25,8 +25,8 @@ test('dry finishes follow the material weather switch, including paint', () => {
   for (const wet of [false, true, false]) {
     dampPaving(mats, wet, true);
     const tile = mats.get('sidewalk');
-    assert.equal(tile.roughness, wet ? 0.43 : 0.94);
-    assert.equal(tile.environmentIntensity, wet ? 1.56 : 1);
+    assert.equal(tile.roughness, wet ? 0.645 : 0.94);
+    assert.equal(tile.environmentIntensity, wet ? 1.06 : 1);
     assert.equal(mats.get('curb').roughness, wet ? 0.73 : 0.94);
     for (const mat of mats.values()) {
       const finish = mat.pluginManager.getPlugin('Dry ground');
@@ -36,7 +36,7 @@ test('dry finishes follow the material weather switch, including paint', () => {
     }
   }
   dampPaving(mats, 0.5, true);
-  assert.equal(mats.get('sidewalk').roughness, (0.94 + 0.43) / 2);
+  assert.equal(mats.get('sidewalk').roughness, (0.94 + 0.645) / 2);
   assert.equal(mats.get('sidewalk').pluginManager.getPlugin('Dry ground').dry, 0.5);
   engine.dispose();
 });
@@ -93,6 +93,10 @@ test('one per-fragment mortar mask excludes tile relief, joints, AO and roughnes
     const defs = code.CUSTOM_FRAGMENT_DEFINITIONS;
     const light = code.CUSTOM_FRAGMENT_BEFORE_LIGHTS;
     const reflect = code.CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS;
+    const wet = code.CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION;
+    assert.match(wet, /infillMask.*walkMortar/);
+    assert.match(wet, /finalRadianceScaled .*glossGain/);
+    assert.match(wet, /finalSpecularScaled .*glossGain/);
     assert.match(defs, language === ShaderLanguage.WGSL ? /var<private> walkMortar/ : /float walkMortar/);
     assert.match(light, /walkMortar=0\.;/);
     assert.match(light, /cement:?.*dryFinish/);
