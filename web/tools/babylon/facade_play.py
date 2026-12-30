@@ -34,6 +34,10 @@ def run(folder, mode):
                 state[k] for k in ('webgpu', 'playDetails', 'districtReady', 'motionAA')
             ) or (state['width'], state['height']) != (width, width * 9 // 16):
                 raise ValueError((name, state))
+            if name in VIEWS:
+                architecture = state.get('architecture') or {}
+                if len(architecture.get('towers', [])) != 3 or not architecture.get('triangles'):
+                    raise ValueError(f'Missing Diamantis elevations in {name}')
             obs = page.evaluate('study.observer()')
             page.screenshot(path=folder / (name + '.jpg'), quality=94)
             data = dict(camera=pose or [obs[k] for k in ('mode', 'x', 'y', 'z', 'heading', 'speed')],
