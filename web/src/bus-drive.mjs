@@ -165,13 +165,14 @@ export function driveBus(bus, world, dt, keys) {
       keys.has('Space') || (back && !reverse && v >= 0) || (forward && v < -0.05) || (back && forward);
     const gas = !braking && (forward || reverse);
     t.steer = move(t.steer, (steer * 0.76) / (1 + 0.006 * speed * speed), h * (steer ? 0.95 : 1.32));
-    t.brake = move(t.brake, Number(braking), h * 4.5);
+    // Build pedal pressure in about 180 ms, keeping the existing air release rate.
+    t.brake = move(t.brake, Number(braking), h * (braking ? 5.5 : 4.5));
     const pull = t.electric
       ? electricPull(t, speed, gas, reverse || (!gas && v < 0), h, bus.body.mass)
       : dieselPull(t, speed, gas, reverse, h, bus.body.mass);
     const grade =
       (world.ground.heightAt(x + 3 * c, y + 3 * s) - world.ground.heightAt(x - 3 * c, y - 3 * s)) / 6;
-    const pedal = t.brake * (keys.has('Space') ? 6.1 : 4.2);
+    const pedal = t.brake * (keys.has('Space') ? 6.7 : 4.85);
     const retardation = t.electric ? Math.max(pedal, t.regen) : pedal + (!gas ? 0.245 : 0);
     const resist = 0.112 + 0.00021 * v * v + retardation;
     const next = move(v + (pull - 9.81 * grade) * h, 0, h * resist);

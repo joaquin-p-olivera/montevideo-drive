@@ -7,10 +7,10 @@ const flat = { heightAt: () => 10, roofAt: () => 0, roadAt: () => 10 };
 const drive = (model, ground = flat) =>
   createDrive({ size: [6000, 6000] }, ground, { model, shape: 'sedan', x: 0, y: 0, heading: 0 }, true);
 
-for (const [model, limit, seconds, stopping] of [
-  ['gt', 150, 7.5, 15.1],
-  ['taxi', 130, 11.5, 17.1],
-  ['sedan', 125, 10.1, 17.1],
+for (const [model, limit, seconds, stopping, normal] of [
+  ['gt', 150, 7.5, 13.75, 16.6],
+  ['taxi', 130, 11.5, 15.56, 18.77],
+  ['sedan', 125, 10.1, 15.56, 18.77],
 ]) {
   test(model + ' launches smoothly, reaches its limit without Shift and brakes from 60 km/h', () => {
     const sim = drive(model);
@@ -31,6 +31,19 @@ for (const [model, limit, seconds, stopping] of [
     for (let i = 0; i < 3; i++) sim.step(1, new Set(['Space', 'KeyW']));
     assert.equal(sim.car.v, 0);
     assert.ok(Math.abs(sim.state().distance - stopping) < 0.1);
+  });
+
+  test(model + ' stops on S or Down before engaging reverse', () => {
+    for (const key of ['KeyS', 'ArrowDown']) {
+      const sim = drive(model);
+      const keys = new Set([key]);
+      sim.car.v = 60 / 3.6;
+      for (let i = 0; i < 180 && sim.car.v > 0; i++) sim.step(1 / 60, keys);
+      assert.equal(sim.car.v, 0);
+      assert.ok(Math.abs(sim.state().distance - normal) < 0.1);
+      sim.step(1 / 60, keys);
+      assert.ok(sim.car.v < 0);
+    }
   });
 }
 
