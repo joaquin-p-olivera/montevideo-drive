@@ -805,7 +805,7 @@ export function solanoDetails(
       if (street && (build === kiosk || build === butcher)) counterFront(box, length, build === kiosk);
       if (build === insetHouse) residentialBay(box, length);
       if (pharmacy) pharmacyEdge(box, length);
-      if (build === diamantis) podiumReturns(box, length);
+      if (build === diamantis) podiumReturns(box, length, threshold);
     }
     if (replace) {
       storefront.anchor = bayAnchor(x, y, dx, dy, base);

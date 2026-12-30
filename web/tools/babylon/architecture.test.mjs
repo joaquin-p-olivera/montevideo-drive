@@ -1,3 +1,5 @@
+import { lobbies } from '../../src/rivera-lab/diamantis.js';
+import { podiumReturns } from '../../src/rivera-lab/corner-returns.js';
 import { openingMetrics, Apartment } from '../../src/babylon/apartment.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -196,4 +198,31 @@ test('each apartment has constant metric bounds on all four vertices, including 
   assert.throws(() => openingMetrics(new Float32Array(12)));
   const shader = Apartment.prototype.chunks('fragment').CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION;
   assert.doesNotMatch(glslChunk(shader), /vec[234]f|let |var |fragmentInputs\.|uniforms\./);
+});
+
+test('all three Diamantis halls expose two panes, with stairs only at the uphill entrance', () => {
+  for (const [i, [x, y, a, b]] of lobbies.entries()) {
+    const w = Math.hypot(a - x, b - y);
+    const pitch = w / Math.round(w / 1.62);
+    const pieces = [];
+    const drop = [0.88, 3.67, 5.12][i];
+    podiumReturns(
+      (...p) => pieces.push(p),
+      w,
+      () => -drop
+    );
+    for (const bay of [0, 1, 2, 3]) {
+      const covered = pieces.some(
+        ([u, h, d, width, height, depth]) =>
+          Math.abs(u - (bay + 0.5) * pitch) < width / 2 &&
+          h < 1.55 &&
+          h + height > 1.55 &&
+          d + depth / 2 > 0.77
+      );
+      assert.equal(covered, bay === 0 || bay === 3);
+    }
+    const steps = pieces.filter(([, bottom, , , , depth]) => bottom < 0 && depth >= 1);
+    assert.equal(steps.length, i === 0 ? 6 : 0);
+    assert.ok(steps.every(([, bottom]) => bottom < -drop));
+  }
 });
