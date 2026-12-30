@@ -15,9 +15,9 @@ const gtTurn = [
   { turn: 108, accelerate: 130, straighten: 236 },
 ];
 const taxiTurn = [
-  { turn: 153, accelerate: 234, straighten: 273 },
-  { turn: 106, accelerate: 109, straighten: 258 },
-  { turn: 124, accelerate: 144, straighten: 273 },
+  { turn: 144, accelerate: 227, straighten: 266 },
+  { turn: 106, accelerate: 109, straighten: 263 },
+  { turn: 127, accelerate: 155, straighten: 276 },
 ];
 const standardTurn = { turn: 136, accelerate: 248, straighten: 248 };
 

@@ -126,3 +126,23 @@ test('GT floor turns up inside the valance and clears the diffuser', async () =>
   }
   assert.equal(rear, 3);
 });
+
+test('contact shade follows individual loads, airborne wheels and diagonal kerb travel', async () => {
+  const { tyreShade } = await import('../../src/babylon/tyre-shade.js');
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const root = new Mesh('Car', scene);
+    const place = tyreShade(root, [1.3, 0.74]);
+    place({ wheelTwist: 0.03, wheelAir: [0, 0, 0.12, 0], wheelLoad: [0.12, 0.4, 0.18, 0.3] });
+    const mesh = root.getChildMeshes()[0],
+      n = mesh.getTotalVertices() / 4;
+    const colors = mesh.getVerticesData('color'),
+      positions = mesh.getVerticesData('position');
+    assert.ok(colors[3] < colors[4 * n + 3]);
+    assert.equal(colors[8 * n + 3], 0);
+    assert.ok(Math.abs(positions[1] - positions[n * 3 + 1] - 0.06) < 1e-6);
+  } finally {
+    engine.dispose();
+  }
+});
