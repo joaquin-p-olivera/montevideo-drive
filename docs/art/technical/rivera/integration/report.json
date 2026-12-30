@@ -181,10 +181,11 @@
     "trees": {
       "models": 3,
       "showcase": [
+        "tree-172",
         "tree-273",
         "tree-297"
       ],
-      "glb_bytes": 1630088,
+      "glb_bytes": 1723360,
       "png_bytes": 315705,
       "mixed_bytes": 179796
     },
@@ -213,9 +214,9 @@
       "mixed_bytes": 740401
     }
   },
-  "published_glb_bytes": 6538108,
+  "published_glb_bytes": 7174736,
   "mixed_trial": {
-    "models": 63,
+    "models": 66,
     "images": 23,
     "ktx2": [
       "apartments/paint.ktx2",
@@ -236,7 +237,7 @@
     ],
     "png_bytes": 11135076,
     "mixed_bytes": 6244568,
-    "glb_bytes": 6550324
+    "glb_bytes": 7187344
   },
   "sites": [
     {
@@ -378,6 +379,22 @@
       "y": 196.91588230771032,
       "z": 19.2,
       "yaw": 5.234253356956294
+    },
+    {
+      "family": "trees",
+      "model": "tree-172",
+      "x": -203.27,
+      "y": 121.72,
+      "z": 19.82,
+      "yaw": 0,
+      "scale": [
+        0.7076923076923076,
+        1.0052238805970148,
+        0.7076923076923076
+      ],
+      "tip": 13.4,
+      "fork": 6.4,
+      "clearance": 4.446770601336303
     },
     {
       "family": "trees",

@@ -8,29 +8,29 @@
 
 ## Inventario verificado
 
-- [399 GLB](models.csv) en 26 grupos por carpeta, con 133 modelos y tres niveles por modelo. Suman 32.037.336 bytes. Cada fila muestra ruta lógica, nivel, bytes, triángulos, primitivas, materiales y mapas. Para obtener la ruta del archivo, añadir -LOD.glb al modelo con el número del nivel.
+- [399 GLB](models.csv) en 26 grupos por carpeta, con 133 modelos y tres niveles por modelo. Suman 32.130.608 bytes. Cada fila muestra ruta lógica, nivel, bytes, triángulos, primitivas, materiales y mapas. Para obtener la ruta del archivo, añadir -LOD.glb al modelo con el número del nivel.
 - [66 PNG](maps.csv) incluyen 65 mapas referenciados y una máscara de autoría en wear. Los GLB usan 40.445.127 bytes de PNG únicos. Hay 40 alternativas KTX2 en el catálogo. Si el lector elige esas alternativas, los mapas suman 19.741.513 bytes. [Detalle de calidad](../ktx2/metrics.json). Las variantes de asfalto 4K son [ensayos externos](../ktx2/showcase.md) y quedan fuera de estas cifras.
-- [29 posiciones estáticas y un anclaje comercial](report.json) reconstruidos con los datos locales y funciones de la cuadra. Los conteos de sitios se repiten en los tres niveles del CSV. No sumarlos entre niveles. Las primitivas son una referencia de costo, no una medición de las llamadas de todo el juego.
+- [30 posiciones estáticas y un anclaje comercial](report.json) reconstruidos con los datos locales y funciones de la cuadra. Los conteos de sitios se repiten en los tres niveles del CSV. No sumarlos entre niveles. Las primitivas son una referencia de costo, no una medición de las llamadas de todo el juego.
 
 | Ruta en models.csv | Modelos | GLB | Bytes GLB | Uso |
 |---|---:|---:|---:|---|
-| block | 14 | 42 | 3.947.052 | Cuadra de Showcase con ubicaciones concretas |
+| block | 15 | 45 | 4.583.680 | Cuadra de Play y Showcase con ubicaciones concretas |
 | store-option | 7 | 21 | 2.591.056 | Combinaciones alternativas en un solo vano |
-| library | 112 | 336 | 25.499.228 | Fuera del paquete web de Solano |
+| library | 111 | 333 | 24.955.872 | Fuera del paquete web de Solano |
 
-El [build de Babylon](../../../../../web/tools/babylon/build.mjs) copia [63 GLB](showcase.json) y 23 PNG de respaldo. F0-108 publica el [paquete predeterminado KTX2](ktx2/README.md). La auditoría comprueba igualdad byte por byte con las fuentes y detecta archivos sobrantes o faltantes. La [lista de familias](../../../../../web/src/rivera-lab/block-assets.js) se importa en la prueba. Los tres modelos de raíz se cotejan también con el directorio publicado.
+El [build de Babylon](../../../../../web/tools/babylon/build.mjs) copia [66 GLB](showcase.json) y 23 PNG de respaldo. F0-108 publica el [paquete predeterminado KTX2](ktx2/README.md). La auditoría comprueba igualdad byte por byte con las fuentes y detecta archivos sobrantes o faltantes. La [lista de familias](../../../../../web/src/rivera-lab/block-assets.js) se importa en la prueba. Los tres modelos de raíz se cotejan también con el directorio publicado.
 
 ### Qué llega a cada modo
 
-- **Play normal**. El [juego](../../../../../web/src/babylon/game.js) activa directamente los modelos de Solano, incluido el café con su interior. Carga 42 GLB y 14 KTX2. Conserva los árboles del distrito porque la sustitución de fresnos depende del inventario de Showcase.
-- **Showcase con civiles y arquitectura activa**. Con block distinto de 0 se instancian los grupos de la tabla siguiente. El [cargador](../../../../../web/src/babylon/rivera-block.js) prepara los tres niveles de cada grupo presente y elige por distancia. El [local](../../../../../web/src/babylon/solano-store.js) prepara sus niveles aparte. Con café abierto e interior cafe corresponden 48 GLB potenciales de los 63 publicados. Ver [mediciones anteriores](ktx2/README.md) y [actualización de paradas](../stops/play/README.md).
+- **Play normal**. El [juego](../../../../../web/src/babylon/game.js) activa directamente los modelos de Solano, incluido el café con su interior. En el Play detallado actual, el inventario también sustituye los dos fresnos y la tipa del [piloto TA-2](trees/README.md).
+- **Showcase con civiles y arquitectura activa**. Con block distinto de 0 se instancian los grupos de la tabla siguiente. El [cargador](../../../../../web/src/babylon/rivera-block.js) prepara los tres niveles de cada grupo presente y elige por distancia. El [local](../../../../../web/src/babylon/solano-store.js) prepara sus niveles aparte. Con café abierto e interior cafe corresponden 51 GLB potenciales de los 66 publicados. Ver [mediciones anteriores](ktx2/README.md) y [actualización de paradas](../stops/play/README.md).
 - **Visores**. Los generadores de TA usan sus propios recursos. Los visores de personajes reutilizan coffee, books y la parada timber. El visor de vehículos copia árboles y dos comercios. Ninguno de esos usos habilita por sí solo el recurso en Play.
 
 | Grupo | Selección comprobada | Siguiente decisión |
 |---|---|---|
 | apartments | front-plaster 980 y front-brick 856 | B activa en 980 para Play y Showcase. En 856 mantener el local PuntoColor debajo de los siete pisos. |
 | windows, balconies, entrances | iron-1 ×3 y balcón iron en 978, aluminium-2 ×3 en 879, acceso bronze en 870 | Conservar corte del vano y evitar doble carpintería. |
-| trees | tree-273 y tree-297 | Conservar poda y gálibo. tree-172 queda en biblioteca. |
+| trees | tree-273 y tree-297 en Rivera, tree-172 en Donizetti | [TA-2 en Play](trees/README.md) conserva poda y gálibo. |
 | stops | 4 postes, 4 refugios metálicos y 2 de madera | [Asturias conserva su variante abierta](../stops/play/README.md). |
 | bins | clean ×3, marked ×2, steel ×2 antes de eventos | El [evento de calle](../../../../../web/src/babylon/street-event.js) puede retirar un contenedor para animarlo. basket y worn siguen fuera. |
 | Raíz e interiors | coffee, books u open-coffee con un interior cafe, market, pharmacy o bakery | Un solo [vano de 5,40 × 3,60 m](../../../../../web/src/rivera-lab/solano-bay.js) en 879. Revisar profundidad y umbral antes de usar un local completo. |
@@ -72,7 +72,7 @@ Una llamada por nivel en el pase principal aislado. B reutiliza los tres mapas d
 1. **PE**. Para la comparación se mantiene apartments/front-plaster en [solano.js](../../../../../web/src/solano.js). Las versiones A y B usan apartments/Shell y las mismas bandas de 32, 78 y 260 m. Mantener giro, escala, cota y anclaje. C queda aislada para evitar mezclar atlas.
 2. **GE**. Repetir el mismo recorrido de conducción y acceso a pie en M2, 1080p, misma hora, tránsito y calidad. Separar primera carga y caché caliente. Comparar p95 de cuadro con 33,3 ms para 30 FPS, pausas, memoria y errores de carga. Registrar las transiciones y eliminar duplicados antes de probar Play. Si hay regresión, restaurar los tres GLB de 15e3189 y reconstruir el paquete.
 3. **DE y DA**. Contrastar orientación, alineación, rejas y cerramientos desde la calle. Validar por tramo antes de extender a 856 o 879. No propagar el índice local a otros sectores.
-4. **Compresión por separado**. La exportación mixta de los 63 GLB suma 6.550.324 bytes de modelos y 6.244.568 de mapas elegidos, frente a 6.538.108 y 11.135.076. Son 15 KTX2 y 8 PNG activos más los respaldos. Estas cifras corresponden al exportador Python. La [prueba en Showcase](ktx2/README.md) mide el build de Node, el decodificador y los recursos pedidos en la escena. Los bytes no incluyen decodificador ni equivalen a memoria GPU.
+4. **Compresión por separado**. La exportación mixta de los 66 GLB suma 7.187.344 bytes de modelos y 6.244.568 de mapas elegidos, frente a 7.174.736 y 11.135.076. Son 15 KTX2 y 8 PNG activos más los respaldos. Estas cifras corresponden al exportador Python. La [prueba en Showcase](ktx2/README.md) mide el build de Node, el decodificador y los recursos pedidos en la escena. Los bytes no incluyen decodificador ni equivalen a memoria GPU.
 
 ## Reproducción
 

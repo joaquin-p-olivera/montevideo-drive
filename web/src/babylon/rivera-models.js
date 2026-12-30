@@ -1,5 +1,6 @@
 import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
+import { fitTreePart, treeFoot } from './rivera-tree-fit.js';
 import { CityMaterial } from './city-material.js';
 
 export class CanopyWind extends CityMaterial {
@@ -192,17 +193,26 @@ export async function installRivera(scene, pilot) {
             mesh.material.twoSidedLighting = true;
             mesh.material.enableSpecularAntiAliasing = true;
           }
-          // Lift the lower branches over the pedestrian clearance while
-          // retaining the tip and a continuous trunk across material seams.
-          const p = mesh.getVerticesData(VertexBuffer.PositionKind);
-          for (let j = 1; j < p.length; j += 3) {
-            const y = p[j];
-            const taper = 0.69 + 0.31 * Math.max(0, Math.min(1, y / 2.2));
-            p[j - 1] *= taper;
-            p[j + 1] *= taper;
-            p[j] = y < 2.2 ? y * 2.55 : 5.61 + (y - 2.2) * 0.807;
+          const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+          const colors = fitTreePart(positions, mesh.material.name);
+          if (mesh.material.name === 'jacaranda_tree_trunk') {
+            const data = {
+              positions: Array.from(positions),
+              colors: Array.from(colors),
+              normals: Array.from(mesh.getVerticesData(VertexBuffer.NormalKind)),
+              uvs: Array.from(mesh.getVerticesData(VertexBuffer.UVKind)),
+              indices: Array.from(mesh.getIndices()),
+            };
+            treeFoot(data);
+            mesh.setVerticesData(VertexBuffer.PositionKind, data.positions);
+            mesh.setVerticesData(VertexBuffer.NormalKind, data.normals);
+            mesh.setVerticesData(VertexBuffer.UVKind, data.uvs);
+            mesh.setVerticesData(VertexBuffer.ColorKind, data.colors);
+            mesh.setIndices(data.indices);
+          } else {
+            mesh.setVerticesData(VertexBuffer.PositionKind, positions);
+            if (colors) mesh.setVerticesData(VertexBuffer.ColorKind, colors);
           }
-          mesh.setVerticesData(VertexBuffer.PositionKind, p);
         }
         triangles += mesh.getTotalIndices() / 3;
       }
