@@ -7,7 +7,9 @@ export function openingMetrics(positions) {
   if (!positions.length || positions.length % 12) throw Error('Expected one quad per apartment window');
   const result = new Float32Array(positions.length);
   for (let j = 0; j < positions.length; j += 12) {
-    const [x, y, z] = positions.subarray(j, j + 3);
+    const x = positions[j],
+      y = positions[j + 1],
+      z = positions[j + 2];
     const width = Math.hypot(positions[j + 3] - x, positions[j + 5] - z);
     const height = Math.abs(positions[j + 7] - y);
     if (!(width > 0 && height > 0)) throw Error('Invalid apartment opening');
@@ -39,7 +41,7 @@ export class Apartment extends CityMaterial {
   chunks(stage) {
     if (stage === 'vertex')
       return {
-        CUSTOM_VERTEX_DEFINITIONS: 'attribute openingSize: vec3f; varying roomProfile: vec4f;',
+        CUSTOM_VERTEX_DEFINITIONS: 'attribute openingSize: vec3f;\nvarying roomProfile: vec4f;',
         CUSTOM_VERTEX_MAIN_END: `
         let bayData: vec3f = vertexInputs.openingSize;
         let floorSalt: f32 = floor(finalWorld[3].y * 1.5 + .5);
@@ -84,6 +86,37 @@ export class Apartment extends CityMaterial {
   #ifdef REFLECTION
   finalIrradiance *= .14;
   finalRadianceScaled *= .38;
+  #endif
+}
+#endif`,
+    };
+  }
+}
+
+// Thin instancing repeats both the slab scan and its light atlas exactly.
+// Resample the existing aggregate at two physical scales across the whole
+// elevation, leaving the authored soffit occlusion and slab normals intact.
+export class MineralFinish extends CityMaterial {
+  getClassName() {
+    return 'BuceoMineralFinish';
+  }
+  chunks(stage) {
+    if (stage !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+#ifdef ALBEDO
+{
+  let pointST: vec3f = fragmentInputs.vPositionW;
+  let planeST: vec2f = vec2f(dot(pointST.xz,vec2f(geometricNormalW.z,-geometricNormalW.x)),pointST.y);
+  let scanST: vec3f = textureSample(albedoSampler,albedoSamplerSampler,planeST*vec2f(.106,.08)).rgb;
+  let washST: f32 = textureSample(albedoSampler,albedoSamplerSampler,planeST*vec2f(.71,.085)).g;
+  let streakST: f32 = 1.-smoothstep(.22,.47,washST);
+  let verticalST: f32 = 1.-smoothstep(.13,.84,abs(geometricNormalW.y));
+  let gainST: vec3f = clamp(.41+1.28*scanST-.21*streakST,vec3f(.54),vec3f(1.22));
+  let patinaST: vec3f = mix(vec3f(1.),gainST,verticalST);
+  finalDiffuse *= patinaST;
+  #ifdef REFLECTION
+    finalIrradiance *= patinaST;
   #endif
 }
 #endif`,

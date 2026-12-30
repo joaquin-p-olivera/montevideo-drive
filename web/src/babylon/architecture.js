@@ -1,4 +1,4 @@
-import { Apartment, openingMetrics } from './apartment.js';
+import { Apartment, openingMetrics, MineralFinish } from './apartment.js';
 import '@babylonjs/loaders/glTF/2.0/Extensions/ExtrasAsMetadata.js';
 import { LoadAssetContainerAsync, Matrix, PBRMaterial, Texture, VertexBuffer } from '@babylonjs/core';
 
@@ -188,6 +188,7 @@ export async function installArchitecture(scene, shadow, district = new Map(), p
     const room = [...materials].find((m) => m.name === 'Rivera room');
     const slab = [...materials].find((m) => m.name === 'Rivera stone');
     const apartments = playDetails && room ? new Apartment(room) : null;
+    if (playDetails && slab) new MineralFinish(slab, 'Balcony concrete', 182, {}, true, true);
     if (apartments) {
       room.emissiveTexture = null;
       for (const mat of materials) {
