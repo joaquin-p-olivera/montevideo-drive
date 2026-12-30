@@ -22,7 +22,7 @@ ROUTES = {'walk': 12, 'drive': 18.5}
 STILLS = {**dict.fromkeys(VIEWS, 16), 'night': 22, 'coast': 16, **ROUTES}
 
 
-def run(folder, mode):
+def run(folder, mode, weather_check=False):
     def scene(page, resize, snap, set_hour):
         def shot(name, width, pose=None):
             if pose:
@@ -79,6 +79,23 @@ def run(folder, mode):
             resize(1920)
             shot(route, 1920)
 
+        if weather_check:
+            resize(480)
+            page.keyboard.press('r')
+            set_hour(16)
+            page.evaluate("""() => {
+                const control = document.getElementById('weather');
+                control.value = 'rain';
+                control.dispatchEvent(new Event('change'));
+            }""")
+            resize(1920)
+            for name, seconds in [('cloudburst', .8), ('rain', 1.6)]:
+                page.evaluate('() => { for (let i = 0; i < 24; i++) study.tick(1/30); }')
+                shot(name, 1920, VIEWS['tower'])
+                state = json.loads((folder / (name + '.json')).read_text())
+                if state['weather'] != 'rain' or not math.isclose(state['seconds'], seconds):
+                    raise ValueError(f'Unexpected weather input at {name}')
+
     capture(folder, None, 'play', scene, play=True, fixed_exposure=False)
 
 
@@ -124,6 +141,13 @@ def compare(before, after, target):
         destination.mkdir(parents=True, exist_ok=True)
         for key in STILLS:
             shutil.copyfile(source / (key + '.jpg'), destination / (key + '.jpg'))
+    for key in ('cloudburst', 'rain'):
+        if (after / (key + '.jpg')).exists():
+            with Image.open(after / (key + '.jpg')) as image:
+                if image.size != (1920, 1080):
+                    raise ValueError(f'Unexpected dimensions at {key}')
+            report[key] = json.loads((after / (key + '.json')).read_text())
+            shutil.copyfile(after / (key + '.jpg'), target / 'after' / (key + '.jpg'))
     for route in ROUTES:
         video = target / (route + '.mp4')
         film(before, after, route, video, samples=N, hold=HOLD)
@@ -135,9 +159,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--mode', default='all', choices=['all', 'motion', 'stills', *ROUTES])
+    parser.add_argument('--weather-check', action='store_true', help='Sample the rain transition at the tower')
     parser.add_argument('--compare', nargs=2, type=Path, metavar=('BEFORE', 'AFTER'))
     args = parser.parse_args()
     if args.compare:
         compare(*args.compare, args.folder)
     else:
-        run(args.folder, args.mode)
+        run(args.folder, args.mode, args.weather_check)
