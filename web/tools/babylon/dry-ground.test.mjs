@@ -34,6 +34,9 @@ test('dry finishes follow the material weather switch, including paint', () => {
       assert.equal(weight, wet ? 0 : 1);
     }
   }
+  dampPaving(mats, 0.5, true);
+  assert.equal(mats.get('sidewalk').roughness, (0.94 + 0.43) / 2);
+  assert.equal(mats.get('sidewalk').pluginManager.getPlugin('Dry ground').dry, 0.5);
   engine.dispose();
 });
 

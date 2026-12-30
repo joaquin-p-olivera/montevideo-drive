@@ -575,8 +575,29 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       reflection.step = 2;
       reflection.blurDispersionStrength = 0.013;
       pilot.motionAA = motionAA;
-      pilot.sky = atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection);
+      pilot.sky = atmosphere(
+        scene,
+        camera,
+        light,
+        shadow,
+        materials,
+        pilot,
+        settings,
+        ao,
+        reflection,
+        wetSurface
+      );
     } else new FxaaPostProcess('AA', 1, camera);
+  }
+  function wetSurface(on) {
+    wet = on;
+    if (integral) dampPaving(materials, on, settings.detailedPlay);
+    if (rain) return rain(on, planar);
+    for (const { mat, s } of roads) {
+      mat.roughness = on ? s.roughness : 0.89;
+      mat.metallic = on ? s.metallic : 0.01;
+      mat.bumpTexture.level = on ? 0.19 : 0.62;
+    }
   }
   let preparation;
   if (settings.preparePipelines) animatedUVs(materials, settings.solano);
@@ -695,14 +716,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       rain(wet, on);
     },
     wet(on) {
-      wet = on;
-      if (integral) dampPaving(materials, on, settings.detailedPlay);
-      if (rain) return rain(on, planar);
-      for (const { mat, s } of roads) {
-        mat.roughness = on ? s.roughness : 0.89;
-        mat.metallic = on ? s.metallic : 0.01;
-        mat.bumpTexture.level = on ? 0.19 : 0.62;
-      }
+      wetSurface(pilot?.sky?.wetAmount?.() ?? on);
     },
     async present(checkFrame) {
       // Babylon can clear its ready observers without settling whenReadyAsync.

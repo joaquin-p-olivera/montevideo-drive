@@ -27,7 +27,18 @@ import { solar } from './solar.js';
 import { filmCube, centerSun, estuaryHaze } from './film.js';
 import { grade } from './daylight.js';
 
-export function atmosphere(scene, camera, light, shadow, materials, pilot, settings, ao, reflection) {
+export function atmosphere(
+  scene,
+  camera,
+  light,
+  shadow,
+  materials,
+  pilot,
+  settings,
+  ao,
+  reflection,
+  wetSurface
+) {
   const study = pilot.riveraTrial;
   const { heads, set } = indirect(scene, pilot, materials);
   const roads = ['road', 'road_concrete'].map((kind) => materials.get(kind)).filter(Boolean);
@@ -137,7 +148,11 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
   function update(p, clock, bus) {
     const dt = clock - time;
     time = clock;
-    if (weather?.advance(dt)) hour(currentSun.hour, false);
+    const before = weather?.current?.wet;
+    if (weather?.advance(dt)) {
+      if (weather.current.wet !== before) wetSurface(weather.current.wet);
+      hour(currentSun.hour, false);
+    }
     const intensity = weather?.current?.storm ?? storm;
     rain(intensity, pilot.rig.focus, clock);
     // Integrate the wind so changing speed cannot jump the cloud texture.
@@ -513,5 +528,5 @@ export function atmosphere(scene, camera, light, shadow, materials, pilot, setti
     hour(Number.isFinite(s.hour) ? s.hour : s.night ? 22 : 12);
   }
   apply(settings);
-  return { apply, update, hour };
+  return { apply, update, hour, wetAmount: () => weather?.current.wet };
 }
