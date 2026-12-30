@@ -1,3 +1,4 @@
+import { easternBank } from '../../src/surroundings.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { perimeterHeight } from './backdrop.mjs';
@@ -24,4 +25,19 @@ test('perimeter trees have an opaque stem overlapping crown and soil', () => {
   assert.equal(tree.colors.length, ys.length * 4);
   assert.ok(tree.positions.every(Number.isFinite));
   assert.ok(Math.max(...tree.indices) < ys.length);
+});
+
+test('the eastern bank turns inland after the point and rejoins the original foundations', () => {
+  assert.equal(easternBank(0, 0, 8).z, 0);
+  assert.ok(easternBank(65, -10, 8).z > 0);
+  assert.ok(easternBank(260, 30, 8).z < 0);
+  for (let d = 0; d <= 800; d += 10) {
+    assert.equal(easternBank(d, 120, 12).z, 12);
+    let last = -5;
+    for (let y = -40; y <= 120; y += 5) {
+      const { z } = easternBank(d, y, 12);
+      assert.ok(z >= last && z <= 12);
+      last = z;
+    }
+  }
 });

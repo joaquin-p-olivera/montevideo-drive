@@ -28,8 +28,23 @@ export function unpackBackdrop(data) {
 // Keep trunk and crown in one prototype so they share culling, depth
 // and fog. The narrow trunk penetrates the sloping triangle at its base.
 export function perimeterTree() {
-  const crown = CreateIcoSphereVertexData({ subdivisions: 1, radius: 1 });
-  crown.transform(Matrix.Scaling(1, 0.39, 1).setTranslationFromFloats(0, 0.61, 0));
+  // Overlap three unequal masses and interpolate the leaf normals. A
+  // position-based displacement keeps the duplicated UV seams closed.
+  function tuft(x, y, z, r, h, width) {
+    const lobe = CreateIcoSphereVertexData({ subdivisions: 2, radius: 1, flat: false });
+    const p = lobe.positions;
+    lobe.colors = [];
+    for (let i = 0; i < p.length; i += 3) {
+      const fleck = Math.sin(13 * p[i] + 5 * p[i + 1] + 8 * p[i + 2] + 7 * x);
+      const gain = 0.92 + 0.3 * p[i + 1] + 0.16 * fleck;
+      lobe.colors.push(0.061 * gain, 0.117 * gain, 0.038 * gain, 1);
+      for (let j = i; j < i + 3; j++) p[j] *= 1 + 0.115 * fleck;
+    }
+    lobe.transform(Matrix.Scaling(r, h, width).setTranslationFromFloats(x, y, z));
+    return lobe;
+  }
+  const crown = tuft(-0.12, 0.71, -0.11, 0.78, 0.29, 0.77);
+  crown.merge([tuft(0.48, 0.56, 0.03, 0.62, 0.22, 0.71), tuft(-0.39, 0.51, 0.29, 0.61, 0.18, 0.63)]);
   const trunk = CreateCylinderVertexData({
     diameterTop: 0.062,
     diameterBottom: 0.125,
@@ -37,9 +52,6 @@ export function perimeterTree() {
     tessellation: 5,
   });
   trunk.transform(Matrix.Translation(0, 0.25, 0));
-  crown.colors = Array.from(crown.normals).flatMap((ny, i) =>
-    i % 3 === 1 ? [0.055 + ny * 0.02, 0.118 + ny * 0.046, 0.043 + ny * 0.016, 1] : []
-  );
   trunk.colors = Array.from({ length: trunk.positions.length / 3 }, () => [0.13, 0.081, 0.05, 1]).flat();
   return crown.merge(trunk);
 }
@@ -79,7 +91,10 @@ export function backdrop(scene, data, facade) {
     insert('block', buildings.subarray(i, i + 16), buildings.subarray(i + 16, i + 20));
   for (let i = 0; i < trees.length; i += 5) {
     const [x, y, z, h, r] = trees.subarray(i, i + 5);
-    const m = Matrix.Scaling(r, h, r).setTranslationFromFloats(x, y, z);
+    const yaw = x * 0.43 + z * 0.69;
+    const m = Matrix.Scaling(r, h, r * (0.93 + 0.13 * Math.cos(yaw)))
+      .multiply(Matrix.RotationY(yaw))
+      .setTranslationFromFloats(x, y, z);
     insert('crown', m.m, [1, 1, 1, 1]);
   }
   const tree = perimeterTree();
