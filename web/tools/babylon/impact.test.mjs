@@ -1,3 +1,4 @@
+import { loseBalance } from '../../src/babylon/balance.js';
 import { nearWalkers } from '../../src/babylon/people.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -162,6 +163,49 @@ test('both rigs settle, brace and resume with bounded joint motion', async (t) =
         assert.ok(ankle > 0.06);
         assert.ok(hand < 0.13);
       }
+    }
+    // Human contact uses the same rest frames but a different support
+    // sequence. Check both sides of both Rocketbox rigs through the rise.
+    for (const [pushX, pushY] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const event = loseBalance({ x: 0, y: 0, pushX, pushY, strength: 5 }, 0, {
+        floorAt: () => 0,
+        canStand: () => true,
+      });
+      let peak = 0,
+        low = Infinity,
+        palm = Infinity,
+        knee = Infinity,
+        last;
+      for (let i = 0; i <= 225; i++) {
+        const time = i / 60;
+        event.age = time;
+        actor.mesh.rotation.y = 0;
+        actor.move(time, true, i === 0, walker, null, () => 0);
+        actor.balance(event, () => 0);
+        const pelvis = position('Pelvis');
+        if (last) peak = Math.max(peak, Math.abs(pelvis.y - last.y));
+        last = pelvis;
+        low = Math.min(low, pelvis.y);
+        assert.ok(position('Head').y > 0.135);
+        for (const side of ['L ', 'R ']) {
+          const hand = position(side + 'Hand').y;
+          const shin = position(side + 'Calf').y;
+          assert.ok(hand > 0.046 && shin > 0.055 && position(side + 'Toe0').y > -0.03);
+          if (time >= 0.84 && time < 1.36) {
+            palm = Math.min(palm, hand);
+            knee = Math.min(knee, shin);
+          }
+        }
+      }
+      t.diagnostic([index, event.direction, low, peak, palm, knee].join(' '));
+      assert.ok(low < (pushX === 1 ? 0.56 : pushX === -1 ? 0.2 : 0.28) && peak < 0.06);
+      if (pushX === 1) assert.ok(palm < 0.16 && knee < 0.14);
+      assert.ok(last.y > 0.79);
     }
   }
   // Drive the production selector with three walkers and only two slots.

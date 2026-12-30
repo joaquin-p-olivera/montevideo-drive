@@ -1,0 +1,412 @@
+contenedor,respuesta,índice,material,rugosidad,metal,alfa,mapas
+babylon/diversity/0/f01.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/0/f01.glb.gz,200,1,hair,1,1,OPAQUE,
+babylon/diversity/0/f08.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/0/f08.glb.gz,200,1,hair,1,1,OPAQUE,
+babylon/diversity/0/f15.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/0/f15.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/0/m04.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/0/m04.glb.gz,200,1,hair,1,1,OPAQUE,
+babylon/diversity/0/m14.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/0/m17.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/0/sand.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/0/sand.glb.gz,200,1,hair,1,1,OPAQUE,
+babylon/diversity/0/scarf.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/1/f02.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/1/f02.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/1/f05.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/1/f05.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/1/f07.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/1/f07.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/1/f12.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/1/f12.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/1/m01.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/1/m01.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/1/m08.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/1/m08.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/1/m11.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/1/m16.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/2/f11.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/2/f11.glb.gz,200,1,hair,1,1,OPAQUE,
+babylon/diversity/2/f13.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/2/f13.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/2/f14.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/2/f14.glb.gz,200,1,hair,1,1,OPAQUE,
+babylon/diversity/2/f17.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/2/f17.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/2/m03.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/2/m03.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/2/m09.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/2/m09.glb.gz,200,1,hair,1,1,OPAQUE,
+babylon/diversity/2/m12.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/2/m13.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/3/f03.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/3/f03.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/3/f04.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/3/f04.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/3/fb1.glb.gz,200,0,body,1,1,OPAQUE,
+babylon/diversity/3/fb1.glb.gz,200,1,hair,1,1,OPAQUE,
+babylon/diversity/3/m05.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/3/m05.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/3/m10.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/3/m10.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/diversity/3/m18.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/3/m20.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/3/mb1.glb.gz,—,0,body,1,1,OPAQUE,
+babylon/diversity/3/mb1.glb.gz,—,1,hair,1,1,OPAQUE,
+babylon/solano-ktx2/apartments/front-brick-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/apartments/front-brick-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/apartments/front-brick-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/apartments/front-plaster-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/apartments/front-plaster-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/apartments/front-plaster-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/balconies/iron-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/balconies/iron-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/balconies/iron-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/bins/clean-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/bins/clean-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/bins/clean-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/bins/marked-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/bins/marked-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/bins/marked-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/bins/steel-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/bins/steel-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/bins/steel-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/books-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/books-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/books-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/books-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/books-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/books-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/coffee-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/coffee-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/coffee-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/coffee-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/coffee-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/coffee-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/entrances/bronze-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/entrances/bronze-0.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/entrances/bronze-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/entrances/bronze-1.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/entrances/bronze-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/entrances/bronze-2.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/bakery-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/bakery-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/bakery-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/cafe-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/cafe-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/cafe-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/market-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/market-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/market-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/pharmacy-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/pharmacy-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/interiors/pharmacy-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/open-coffee-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/open-coffee-0.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/open-coffee-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/open-coffee-1.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/open-coffee-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/solano-ktx2/open-coffee-2.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/stops/metal-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/stops/metal-0.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/stops/metal-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/stops/metal-1.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/stops/metal-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/stops/metal-2.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/stops/pole-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/stops/pole-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/stops/pole-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/stops/timber-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/stops/timber-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/stops/timber-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/trees/tree-273-0.glb,200,0,Bark,0.86,0,OPAQUE,BC=bark.png
+babylon/solano-ktx2/trees/tree-273-0.glb,200,1,Sprays,0.86,0,MASK,BC=sprays.png
+babylon/solano-ktx2/trees/tree-273-1.glb,200,0,Bark,0.86,0,OPAQUE,BC=bark.png
+babylon/solano-ktx2/trees/tree-273-1.glb,200,1,Sprays,0.86,0,MASK,BC=sprays.png
+babylon/solano-ktx2/trees/tree-273-2.glb,200,0,Bark,0.86,0,OPAQUE,BC=bark.png
+babylon/solano-ktx2/trees/tree-273-2.glb,200,1,Sprays,0.86,0,MASK,BC=sprays.png
+babylon/solano-ktx2/trees/tree-297-0.glb,200,0,Bark,0.86,0,OPAQUE,BC=bark.png
+babylon/solano-ktx2/trees/tree-297-0.glb,200,1,Sprays,0.86,0,MASK,BC=sprays.png
+babylon/solano-ktx2/trees/tree-297-1.glb,200,0,Bark,0.86,0,OPAQUE,BC=bark.png
+babylon/solano-ktx2/trees/tree-297-1.glb,200,1,Sprays,0.86,0,MASK,BC=sprays.png
+babylon/solano-ktx2/trees/tree-297-2.glb,200,0,Bark,0.86,0,OPAQUE,BC=bark.png
+babylon/solano-ktx2/trees/tree-297-2.glb,200,1,Sprays,0.86,0,MASK,BC=sprays.png
+babylon/solano-ktx2/windows/aluminium-2-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/windows/aluminium-2-0.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/windows/aluminium-2-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/windows/aluminium-2-1.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/windows/aluminium-2-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/windows/aluminium-2-2.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/windows/iron-1-0.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/windows/iron-1-0.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/windows/iron-1-1.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/windows/iron-1-1.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/solano-ktx2/windows/iron-1-2.glb,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/solano-ktx2/windows/iron-1-2.glb,200,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+babylon/walk-kit/broken.glb.gz,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/walk-kit/patch.glb.gz,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+babylon/walk-kit/plain.glb.gz,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+babylon/walk-kit/slab.glb.gz,200,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/hatch-near.glb.gz,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/hatch-near.glb.gz,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/hatch-near.glb.gz,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/hatch-near.glb.gz,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/hatch-near.glb.gz,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/hatch-near.glb.gz,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/hatch-near.glb.gz,200,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/hatch-player.glb,—,0,paint,0.32,0.45,OPAQUE,
+models/buceo/hatch-player.glb,—,1,body,0.32,0.19,OPAQUE,
+models/buceo/hatch-player.glb,—,2,rear,0.32,0.19,OPAQUE,
+models/buceo/hatch-player.glb,—,3,front,0.32,0.19,OPAQUE,
+models/buceo/hatch-player.glb,—,4,glass,0.12,0.19,OPAQUE,
+models/buceo/hatch-player.glb,—,5,plate,0.32,0.19,OPAQUE,
+models/buceo/hatch-player.glb,—,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/hatch-street.glb,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/hatch-street.glb,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/hatch-street.glb,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/hatch-street.glb,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/hatch-street.glb,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/hatch-street.glb,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/hatch-street.glb,200,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/pickup-street.glb,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/pickup-street.glb,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/pickup-street.glb,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/pickup-street.glb,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/pickup-street.glb,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/pickup-street.glb,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/pickup-street.glb,200,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/rivera/frontages.glb,200,0,Rivera stone,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/frontages.glb,200,1,Rivera alloy,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/frontages.glb,200,2,Rivera room,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/frontages.glb,200,3,Rivera towerGlass,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/frontages.glb,200,4,Rivera rail,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/frontages.glb,200,5,Rivera linen,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/frontages.glb,200,6,Rivera stucco,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/frontages.glb,200,7,Rivera glass,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/frontages.glb,200,8,Rivera brick,0.4000000059604645,0,OPAQUE,
+models/buceo/rivera/street.glb,200,0,jacaranda_tree_branches,0.83,0,OPAQUE,BC=#0 MR=#2 N=#1
+models/buceo/rivera/street.glb,200,1,jacaranda_tree_trunk,0.83,0,OPAQUE,BC=#3 MR=#5 N=#4
+models/buceo/rivera/street.glb,200,2,jacaranda_tree_leaves,0.83,0,MASK,BC=#6
+models/buceo/rivera/street.glb,200,3,outdoor_table_chair_set_01_chair,0.83,0,OPAQUE,BC=#7 MR=#9 N=#8
+models/buceo/rivera/street.glb,200,4,outdoor_table_chair_set_01_table,0.83,0,OPAQUE,BC=#10 MR=#12 N=#11
+models/buceo/rivera/street.glb,200,5,potted_plant_02_pot,0.83,0,OPAQUE,BC=#13 MR=#15 N=#14
+models/buceo/rivera/street.glb,200,6,potted_plant_02_leaves,0.83,0,MASK,BC=#16
+models/buceo/rocketbox/civilian.glb,—,0,body,1,0,OPAQUE,BC=#1 MR=#0 N=#2
+models/buceo/rocketbox/civilian.glb,—,1,head,1,0,OPAQUE,BC=#4 MR=#3 N=#5
+models/buceo/rocketbox/civilian.glb,—,2,hair,1,0,MASK,BC=#6
+models/buceo/rocketbox/resident.glb,—,0,body,1,0,OPAQUE,BC=#1 MR=#0 N=#2
+models/buceo/rocketbox/resident.glb,—,1,head,1,0,OPAQUE,BC=#4 MR=#3 N=#5
+models/buceo/rocketbox/resident.glb,—,2,hair,1,0,MASK,BC=#6
+models/buceo/sedan-player.glb,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/sedan-player.glb,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/sedan-player.glb,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/sedan-player.glb,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/sedan-player.glb,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/sedan-player.glb,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/sedan-player.glb,200,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/sedan-street.glb,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/sedan-street.glb,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/sedan-street.glb,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/sedan-street.glb,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/sedan-street.glb,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/sedan-street.glb,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/sedan-street.glb,200,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/solano/apartments/front-brick-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/apartments/front-brick-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/apartments/front-brick-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/apartments/front-plaster-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/apartments/front-plaster-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/apartments/front-plaster-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/balconies/iron-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/balconies/iron-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/balconies/iron-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/bins/clean-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/bins/clean-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/bins/clean-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/bins/marked-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/bins/marked-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/bins/marked-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/bins/steel-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/bins/steel-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/bins/steel-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/books-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/books-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/books-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/books-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/books-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/books-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/coffee-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/coffee-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/coffee-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/coffee-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/coffee-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/coffee-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/entrances/bronze-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/entrances/bronze-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/entrances/bronze-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/entrances/bronze-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/entrances/bronze-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/entrances/bronze-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/bakery-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/bakery-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/bakery-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/cafe-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/cafe-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/cafe-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/market-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/market-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/market-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/pharmacy-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/pharmacy-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/interiors/pharmacy-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/open-coffee-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/open-coffee-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/open-coffee-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/open-coffee-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/open-coffee-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png
+models/buceo/solano/open-coffee-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/stops/metal-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/stops/metal-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/stops/metal-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/stops/metal-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/stops/metal-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/stops/metal-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/stops/pole-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/stops/pole-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/stops/pole-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/stops/timber-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/stops/timber-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/stops/timber-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/trees/tree-273-0.glb,—,0,Bark,0.86,0,OPAQUE,BC=bark.png
+models/buceo/solano/trees/tree-273-0.glb,—,1,Sprays,0.86,0,MASK,BC=sprays.png
+models/buceo/solano/trees/tree-273-1.glb,—,0,Bark,0.86,0,OPAQUE,BC=bark.png
+models/buceo/solano/trees/tree-273-1.glb,—,1,Sprays,0.86,0,MASK,BC=sprays.png
+models/buceo/solano/trees/tree-273-2.glb,—,0,Bark,0.86,0,OPAQUE,BC=bark.png
+models/buceo/solano/trees/tree-273-2.glb,—,1,Sprays,0.86,0,MASK,BC=sprays.png
+models/buceo/solano/trees/tree-297-0.glb,—,0,Bark,0.86,0,OPAQUE,BC=bark.png
+models/buceo/solano/trees/tree-297-0.glb,—,1,Sprays,0.86,0,MASK,BC=sprays.png
+models/buceo/solano/trees/tree-297-1.glb,—,0,Bark,0.86,0,OPAQUE,BC=bark.png
+models/buceo/solano/trees/tree-297-1.glb,—,1,Sprays,0.86,0,MASK,BC=sprays.png
+models/buceo/solano/trees/tree-297-2.glb,—,0,Bark,0.86,0,OPAQUE,BC=bark.png
+models/buceo/solano/trees/tree-297-2.glb,—,1,Sprays,0.86,0,MASK,BC=sprays.png
+models/buceo/solano/windows/aluminium-2-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/windows/aluminium-2-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/windows/aluminium-2-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/windows/aluminium-2-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/windows/aluminium-2-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/windows/aluminium-2-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/windows/iron-1-0.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/windows/iron-1-0.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/windows/iron-1-1.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/windows/iron-1-1.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/solano/windows/iron-1-2.glb,—,0,Shell,1,1,OPAQUE,BC=paint.png MR=surface.png N=normal.png
+models/buceo/solano/windows/iron-1-2.glb,—,1,Pane,1,1,BLEND,BC=paint.png MR=surface.png
+models/buceo/suv-near.glb.gz,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/suv-near.glb.gz,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/suv-near.glb.gz,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/suv-near.glb.gz,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/suv-near.glb.gz,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/suv-near.glb.gz,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/suv-near.glb.gz,200,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/suv-player.glb,—,0,paint,0.32,0.45,OPAQUE,
+models/buceo/suv-player.glb,—,1,body,0.32,0.19,OPAQUE,
+models/buceo/suv-player.glb,—,2,rear,0.32,0.19,OPAQUE,
+models/buceo/suv-player.glb,—,3,front,0.32,0.19,OPAQUE,
+models/buceo/suv-player.glb,—,4,glass,0.12,0.19,OPAQUE,
+models/buceo/suv-player.glb,—,5,plate,0.32,0.19,OPAQUE,
+models/buceo/suv-player.glb,—,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/suv-street.glb,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/suv-street.glb,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/suv-street.glb,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/suv-street.glb,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/suv-street.glb,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/suv-street.glb,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/suv-street.glb,200,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/torino.glb.gz,200,0,,1,0.11,OPAQUE,BC=#0
+models/buceo/van-player.glb,—,0,paint,0.32,0.45,OPAQUE,
+models/buceo/van-player.glb,—,1,body,0.32,0.19,OPAQUE,
+models/buceo/van-player.glb,—,2,rear,0.32,0.19,OPAQUE,
+models/buceo/van-player.glb,—,3,front,0.32,0.19,OPAQUE,
+models/buceo/van-player.glb,—,4,glass,0.12,0.19,OPAQUE,
+models/buceo/van-player.glb,—,5,plate,0.32,0.19,OPAQUE,
+models/buceo/van-player.glb,—,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/van-street.glb,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/van-street.glb,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/van-street.glb,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/van-street.glb,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/van-street.glb,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/van-street.glb,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/van-street.glb,200,6,wheel,0.32,0.19,OPAQUE,
+models/buceo/wagon-street.glb,200,0,paint,0.32,0.45,OPAQUE,
+models/buceo/wagon-street.glb,200,1,body,0.32,0.19,OPAQUE,
+models/buceo/wagon-street.glb,200,2,rear,0.32,0.19,OPAQUE,
+models/buceo/wagon-street.glb,200,3,front,0.32,0.19,OPAQUE,
+models/buceo/wagon-street.glb,200,4,glass,0.12,0.19,OPAQUE,
+models/buceo/wagon-street.glb,200,5,plate,0.32,0.19,OPAQUE,
+models/buceo/wagon-street.glb,200,6,wheel,0.32,0.19,OPAQUE,
+models/elysee-taxi.glb,—,0,Tail,0.19,0.22,OPAQUE,BC=#0 E=#0
+models/elysee-taxi.glb,—,1,Trim,0.51,0.12,OPAQUE,
+models/elysee-taxi.glb,—,2,Paint,0.245,0.32,OPAQUE,BC=#0
+models/elysee-taxi.glb,—,3,Chrome,0.26,0.72,OPAQUE,
+models/elysee-taxi.glb,—,4,Glass,0.085,0.51,BLEND,
+models/elysee-taxi.glb,—,5,Lights,0.18,0.18,OPAQUE,BC=#0 E=#0
+models/elysee-taxi.glb,—,6,Cabin,0.79,0.01,OPAQUE,
+models/elysee-taxi.glb,—,7,RearLeft,0.52,0.32,OPAQUE,BC=#0
+models/elysee-taxi.glb,—,8,RearRight,0.52,0.32,OPAQUE,BC=#0
+models/elysee-taxi.glb,—,9,FrontLeft,0.52,0.32,OPAQUE,BC=#0
+models/elysee-taxi.glb,—,10,FrontRight,0.52,0.32,OPAQUE,BC=#0
+models/elysee-taxi.glb,—,11,Dispatch,0.27,0,OPAQUE,BC=#0 E=#0
+models/hero-sedan.glb,—,0,paint,0.32,0.45,OPAQUE,
+models/hero-sedan.glb,—,1,body,0.32,0.19,OPAQUE,
+models/hero-sedan.glb,—,2,rear,0.32,0.19,OPAQUE,
+models/hero-sedan.glb,—,3,front,0.32,0.19,OPAQUE,
+models/hero-sedan.glb,—,4,glass,0.12,0.19,OPAQUE,
+models/hero-sedan.glb,—,5,trim,0.32,0.19,OPAQUE,
+models/hero-sedan.glb,—,6,chrome,0.32,0.19,OPAQUE,
+models/hero-sedan.glb,—,7,roof,0.32,0.19,OPAQUE,
+models/hero-sedan.glb,—,8,tyre,0.32,0.19,OPAQUE,
+models/hero-sedan.glb,—,9,alloy,0.32,0.19,OPAQUE,
+models/police.glb,—,0,paintWhite,1,1,OPAQUE,
+models/police.glb,—,1,plastic,1,1,OPAQUE,
+models/police.glb,—,2,_defaultMat,1,1,OPAQUE,
+models/police.glb,—,3,lightFront,1,1,OPAQUE,
+models/police.glb,—,4,lightBack,1,1,OPAQUE,
+models/police.glb,—,5,window,1,1,OPAQUE,
+models/police.glb,—,6,lightBlue,1,1,OPAQUE,
+models/police.glb,—,7,carTire,1,1,OPAQUE,
+models/sedan.glb,—,0,plastic,1,1,OPAQUE,
+models/sedan.glb,—,1,paintRed,1,1,OPAQUE,
+models/sedan.glb,—,2,lightFront,1,1,OPAQUE,
+models/sedan.glb,—,3,_defaultMat,1,1,OPAQUE,
+models/sedan.glb,—,4,window,1,1,OPAQUE,
+models/sedan.glb,—,5,lightBack,1,1,OPAQUE,
+models/sedan.glb,—,6,carTire,1,1,OPAQUE,
+models/suv.glb,—,0,plastic,1,1,OPAQUE,
+models/suv.glb,—,1,paintGreen,1,1,OPAQUE,
+models/suv.glb,—,2,_defaultMat,1,1,OPAQUE,
+models/suv.glb,—,3,window,1,1,OPAQUE,
+models/suv.glb,—,4,lightBack,1,1,OPAQUE,
+models/suv.glb,—,5,lightFront,1,1,OPAQUE,
+models/suv.glb,—,6,carTire,1,1,OPAQUE,
+models/taxi.glb,—,0,plastic,1,1,OPAQUE,
+models/taxi.glb,—,1,paintYellow,1,1,OPAQUE,
+models/taxi.glb,—,2,lightFront,1,1,OPAQUE,
+models/taxi.glb,—,3,_defaultMat,1,1,OPAQUE,
+models/taxi.glb,—,4,window,1,1,OPAQUE,
+models/taxi.glb,—,5,lightBack,1,1,OPAQUE,
+models/taxi.glb,—,6,carTire,1,1,OPAQUE,
+models/truck.glb,—,0,plastic,1,1,OPAQUE,
+models/truck.glb,—,1,paintGreen,1,1,OPAQUE,
+models/truck.glb,—,2,lightFront,1,1,OPAQUE,
+models/truck.glb,—,3,_defaultMat,1,1,OPAQUE,
+models/truck.glb,—,4,window,1,1,OPAQUE,
+models/truck.glb,—,5,lightBack,1,1,OPAQUE,
+models/truck.glb,—,6,carTire,1,1,OPAQUE,
+models/van.glb,—,0,plastic,1,1,OPAQUE,
+models/van.glb,—,1,paintBlue,1,1,OPAQUE,
+models/van.glb,—,2,lightFront,1,1,OPAQUE,
+models/van.glb,—,3,_defaultMat,1,1,OPAQUE,
+models/van.glb,—,4,lightBack,1,1,OPAQUE,
+models/van.glb,—,5,window,1,1,OPAQUE,
+models/van.glb,—,6,carTire,1,1,OPAQUE,

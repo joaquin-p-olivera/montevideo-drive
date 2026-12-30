@@ -58,7 +58,7 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
-def record(name, root):
+def record(name, root, *, intervals=clips, solo=events):
     handler = partial(Quiet, directory=root)
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -80,7 +80,7 @@ def record(name, root):
         page.evaluate('()=>{for(let i=0;i<60;i++)study.tick(1/60)}')
         if name == 'group':
             approach_group(page)
-        controls = group_keys if name == 'group' else events
+        controls = group_keys if name == 'group' else solo
         held = set()
         journal = Path(name + '.json')
         rows = json.loads(journal.read_text()) if journal.exists() else []
@@ -98,8 +98,8 @@ def record(name, root):
                 for k in sorted(keys - held):
                     page.keyboard.down(k)
                 held = keys
-            if i in done or (name != 'group' and not any(a <= i < b for a, b in clips.values())):
-                if name != 'group' and i >= max(b for a, b in clips.values()):
+            if i in done or (name != 'group' and not any(a <= i < b for a, b in intervals.values())):
+                if name != 'group' and i >= max(b for a, b in intervals.values()):
                     break
                 page.evaluate('()=>{for(let j=0;j<5;j++)study.tick(1/60)}')
                 continue

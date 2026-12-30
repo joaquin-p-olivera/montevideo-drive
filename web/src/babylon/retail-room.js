@@ -1,3 +1,4 @@
+import { shopFurniture } from './shop-furniture.js';
 import { paint } from './surface-data.js';
 
 // The jamb plane is d = 0. The view through each measured opening ends
@@ -32,6 +33,7 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
     if (!seated) deck(l, r, b, d, d - thickness, 0x262527);
     for (const x of [l, r]) side(x, b, t, d, d - thickness, edge);
   }
+  const fittings = deep && volume ? shopFurniture(face, point, box, rect, w) : null;
   const rear = -depth;
   if (volume) {
     // Thin bands along the jamb, ceiling and floor soften the transition
@@ -116,6 +118,11 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
         box(x - 0.021, x + 0.021, 0.035, h - 0.33, -0.129, 0.046, 0x838580, 0x39383b);
         box(x - 0.011, x + 0.011, 0.075, h - 0.33, -0.121, 0.01, 0x363738, 0x211f20);
       }
+    }
+    if (fittings && cell !== 2 && w >= 1.18 && h >= 2.1) {
+      if (depth > 1) fittings.aisle(depth, h);
+      fittings.market(depth);
+      return;
     }
     const palette = [0x933427, 0x997131, 0xd9c797, 0x31685c, 0x74281b, 0xa8ae8c, 0x394780, 0xbc5734];
     let seed = 139 + index * 37;
@@ -239,6 +246,7 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
       box(x, x + 0.24, 0.22 + j * 0.28, 0.25 + j * 0.28, -0.63, 0.94, 0xc1bcad, 0xbeb8a9);
   }
   if (ice) {
+    if (w >= 2.8) fittings?.iceCream();
     const right = w - 0.29;
     box(w * 0.41, right, 0.02, 0.79, -0.87, 0.42, 0xdddaca, 0xaaa9a3);
     box(w * 0.41, right, 0.11, 0.53, -0.855, 0.034, 0x154798, 0x133263);
@@ -272,6 +280,20 @@ export function retailRoom(face, point, rect, type, cell, w, h, index, volume = 
       box(x + 0.016, x + 0.064, 0.16, h - 0.23, -0.067, 0.008, 0x242a2d, 0x272629);
     }
     box(0.07, w - 0.07, h - 0.178, h - 0.068, -0.072, 0.126, 0x787773, 0x3f4341);
+  }
+  if (fittings) {
+    // Recessed ribbed entry mat and flush threshold, clear of both door leaves.
+    box(0.13, w - 0.13, 0.009, 0.016, 0.055, 0.65, 0x332e2a, 0x262628);
+    for (let i = 0; i < 12; i++) deck(0.16, w - 0.16, 0.017, 0.03 - i * 0.049, 0.018 - i * 0.049, 0x615c53);
+    rect('flashing', paint(0xa09e96), 0.06, w - 0.06, 0.002, 0.024, 0.091);
+    if (!ice) {
+      fittings.aisle(depth, h);
+      for (const x of [0.37, w - 0.37]) {
+        box(x - 0.021, x + 0.021, 0.84, 1.33, -0.51, 0.04, 0x727274, 0x414344);
+        box(x - 0.046, x + 0.046, 1.29, 1.37, -0.49, 0.081, 0x262931, 0x545659);
+        rect('strip', paint(0x5ac391), x - 0.027, x + 0.027, 1.322, 1.34, -0.481);
+      }
+    }
   }
   // Frosted safety band and opposing stainless-steel pulls.
   const seam = ice ? w / 3 : w / 2;

@@ -1,3 +1,4 @@
+import { carry, loseBalance } from '../../../web/src/babylon/balance.js';
 import { sidewalkReview } from './sidewalk-review.mjs';
 import { impactStudy } from './impact.mjs';
 import { motionStudy } from './motion.mjs';
@@ -87,6 +88,49 @@ globalThis.start = async (page, street) => {
       return p;
     })
   );
+  if (street === 'balance') {
+    // Isolate the two directions that cannot be reliably forced on a live route.
+    canvas.width = 1920;
+    canvas.height = 1080;
+    const ground = () => 0;
+    const walkers = [
+      { travel: 0, speed: 0 },
+      { travel: 0, speed: 0 },
+    ];
+    const tests = [0, -Math.PI / 2].map((yaw, i) =>
+      loseBalance(
+        {
+          x: i ? 0.67 : -0.67,
+          y: 0,
+          pushX: i ? 1 : -1,
+          pushY: 0,
+          strength: 5.1,
+          side: 1,
+        },
+        yaw,
+        { floorAt: ground, canStand: () => true }
+      )
+    );
+    for (const a of actors.slice(2)) a.mesh.setEnabled(false);
+    camera.position.set(0, 1.78, 4.85);
+    camera.setTarget(new V(0, 0.86, 0));
+    globalThis.balanceShot = (t) => {
+      tests.forEach((r, i) => {
+        const a = actors[i];
+        r.age = Math.max(0, t - 0.55);
+        a.mesh.rotation.y = i ? -Math.PI / 2 : 0;
+        a.mesh.position.set(r.x + carry(r) * r.dx, 0, -carry(r) * r.dy);
+        a.move(t, true, !t, walkers[i], null, ground);
+        a.balance(r, ground);
+      });
+      scene.render();
+      return canvas.toDataURL('image/jpeg', 0.96).split(',')[1];
+    };
+    await scene.whenReadyAsync();
+    globalThis.balanceShot(0);
+    await scene.whenReadyAsync();
+    return;
+  }
   if (street === 'impact') {
     await impactStudy(canvas, scene, camera, actors, shadow);
     await scene.whenReadyAsync();

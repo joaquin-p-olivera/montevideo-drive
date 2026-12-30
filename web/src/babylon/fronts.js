@@ -362,7 +362,10 @@ export function shopLayers(openings, add, study = false) {
       const g = d ? box : pane;
       add(kind, g, place(position, angle, u, y, out, a, b, d), paint(color));
     }
-    part('shop-glass', 0x586f7c, 0, 0, 0.062, w - 0.015, h - 0.015);
+    // Keep the shared reflection probe and alpha. Reduce the blue cast only
+    // on the recessed display cases, preserving the surveyed centre pane.
+    const clear = shelves[i] && openings[i].recessed && !photoBay(openings[i]);
+    part('shop-glass', clear ? 0x87918b : 0x586f7c, 0, 0, 0.062, w - 0.015, h - 0.015);
     for (const side of [-1, 1]) {
       part('trim', 0x333735, side * (w / 2 - 0.009), 0, 0.038, 0.023, h, 0.081);
       part('flashing', 0x7a8084, 0, side * (h / 2 - 0.009), 0.034, w, 0.022, 0.081);

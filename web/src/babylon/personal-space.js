@@ -1,3 +1,5 @@
+import { carry, loseBalance } from './balance.js';
+
 // East/north metres. Keep the same bodies between the pedestrian update
 // (up to 1/30 s) and the player's 120 Hz substeps, independent of packing.
 const separation = 0.56; // walker radius 0.31 + pedestrian torso 0.25
@@ -8,19 +10,39 @@ export function personalSpace() {
   const near = new Map();
   let player,
     frame = 0;
+  let stumble;
+  // A pedestrian already on the ground finishes getting up if the player
+  // gets into a car. No new contacts can start with an absent walker.
+  const absent = { pos: { x: -1e6, y: -1e6 }, vx: 0, vy: 0 };
   const velocity = { x: 0, y: 0 };
 
   function reset() {
     if (player) player.contacts = null;
+    stumble = null;
     near.clear();
     player = null;
   }
 
-  function begin(walker) {
+  function begin(walker, dt = 0) {
     if (walker !== player || (walker && !walker.contacts)) {
-      reset();
+      if (walker) reset();
+      else {
+        if (player) player.contacts = null;
+        stumble = null;
+        for (const [p, b] of near) if (!b.balance && !b.returning) near.delete(p);
+      }
       player = walker;
-      if (walker) walker.contacts = { slide, waiting: (p) => near.get(p)?.wait };
+      if (walker)
+        walker.contacts = {
+          slide,
+          get stumble() {
+            return stumble;
+          },
+        };
+    }
+    if (stumble) {
+      stumble.age += dt;
+      if (stumble.age >= stumble.duration) stumble = null;
     }
     frame++;
   }
@@ -30,8 +52,15 @@ export function personalSpace() {
   function slide(pos, vx, vy, dt) {
     if (!near.size) return;
     for (const b of near.values()) {
-      const dx = b.x - pos.x,
+      let dx = b.x - pos.x,
         dy = b.y - pos.y;
+      const r = b.balance;
+      // A prone character occupies a longer footprint than a standing one.
+      if (r?.fall && r.age > 0.54 && r.age < 2.48) {
+        const along = Math.max(-0.41, Math.min(0.52, -dx * r.dx - dy * r.dy));
+        dx += along * r.dx;
+        dy += along * r.dy;
+      }
       const distance = Math.hypot(dx, dy);
       if (distance > separation + 0.06 || !distance || Math.abs(pos.z - b.z) > 1.4) continue;
       const nx = dx / distance,
@@ -39,7 +68,7 @@ export function personalSpace() {
       const closing = vx * nx + vy * ny;
       const removed = closing - Math.max(0, distance - separation) / dt;
       if (removed <= 0) continue;
-      b.impulse = Math.max(b.impulse, closing);
+      if (!b.balance) b.impulse = Math.max(b.impulse, closing);
       vx -= removed * nx;
       vy -= removed * ny;
     }
@@ -49,9 +78,14 @@ export function personalSpace() {
   }
 
   function place(p, x, y, z, yaw, dt) {
-    const { pos, vx, vy, physics } = player;
-    if (Math.abs(pos.x - x) > 4 || Math.abs(pos.y - y) > 4 || Math.abs(pos.z - z) > 1.4) return;
+    const { pos, vx, vy, physics } = player ?? absent;
     let b = near.get(p);
+    if (
+      !b?.balance &&
+      !b?.returning &&
+      (Math.abs(pos.x - x) > 4 || Math.abs(pos.y - y) > 4 || Math.abs(pos.z - z) > 1.4)
+    )
+      return;
     if (!b) {
       b = {
         x,
@@ -90,13 +124,22 @@ export function personalSpace() {
     const miss = Math.hypot(dx + eta * rx, dy + eta * ry);
     // Commit to a side before a face-to-face meeting. A player coming
     // from behind is only noticed on contact. Never dodge across a signal.
-    if (ahead > 0 && eta > 0 && eta < 0.78 && miss < 0.77 && !p.path.dir && !p.escape && !p.social) {
+    if (
+      !b.balance &&
+      ahead > 0 &&
+      eta > 0 &&
+      eta < 0.78 &&
+      miss < 0.77 &&
+      !p.path.dir &&
+      !p.escape &&
+      !p.social
+    ) {
       if (!b.avoid) b.side = left + eta * (ry * c - rx * s) < 0 ? 1 : -1;
       b.avoid = 0.52;
     }
     // One reaction per pass, even with a movement key held against a
     // blocked pedestrian. Release only after the two bodies separate.
-    if (distance > 1.1 && !b.watch) b.ready = true;
+    if (!b.balance && distance > 1.1 && !b.watch) b.ready = true;
     if ((b.impulse > 0.45 || distance < 0.73) && b.ready) {
       b.ready = false;
       if (!b.avoid) b.side = left < 0 ? 1 : -1;
@@ -111,6 +154,34 @@ export function personalSpace() {
       b.watch = 1.7;
       b.avoid = 0.62;
     }
+    // A crossing, an evasive manoeuvre and a paired walk keep their own
+    // progression. Do not stop either member in the road or split a pair.
+    const free = !p.escape && !p.path.dir && !p.social && !p.pair;
+    if (!free && b.balance) {
+      b.balance = null;
+      b.wait = false;
+    }
+    if (
+      player &&
+      !b.balance &&
+      free &&
+      (b.transfer || (b.impulse > 2.1 && b.strength > 2.1 && b.age < 0.25))
+    ) {
+      const secondary = !!b.transfer && b.impulse <= 2.1;
+      if (secondary) {
+        Object.assign(b, b.transfer, { age: 0, ready: false });
+      }
+      const r = loseBalance(b, yaw, physics, secondary);
+      b.balance = r;
+      b.watch = r.duration + 0.38;
+      b.avoid = 0;
+      b.returning = false;
+      b.side = r.side;
+      if (!secondary && !stumble && player.grounded && b.strength > 3.1) {
+        stumble = { ...r, fall: false, brace: false, duration: 0.94, side: -r.side, front: 1 };
+      }
+    }
+    b.transfer = null;
     b.impulse = 0;
     const force = unit((b.strength - 0.6) / 4.5);
     const stagger = force * ease(b.age / 0.18) * (1 - ease((b.age - 0.24) / 0.54));
@@ -125,6 +196,25 @@ export function personalSpace() {
     );
     let u = x + b.ox + (tx - b.ox) * blend,
       v = y + b.oy + (ty - b.oy) * blend;
+    const r = b.balance;
+    if (r) {
+      r.age += dt;
+      const travel = carry(r);
+      u = r.x + r.dx * travel;
+      v = r.y + r.dy * travel;
+    } else if (b.returning) {
+      // Spend forward displacement as the route catches up. Approaching
+      // the centre line by lerping the whole offset would slide backwards.
+      const along = b.ox * c + b.oy * s;
+      const correction = Math.max(-0.92 * dt, Math.min(0.92 * dt, b.oy * c - b.ox * s));
+      const advance = Math.max(0, (x - b.routeX) * c + (y - b.routeY) * s);
+      const consume = Math.min(advance * 0.55, Math.max(0, along));
+      u = x + b.ox - consume * c + correction * s;
+      v = y + b.oy - consume * s - correction * c;
+      if (along < -0.01 || (along < 0.02 && Math.hypot(b.ox, b.oy) < 0.04) || !advance) b.returning = false;
+    }
+    b.routeX = x;
+    b.routeY = y;
     // Reserve each resolved stance for the rest of this pedestrian tick.
     // When a shoulder dodge would move into a neighbour, move around
     // them, with the player's disc taking precedence in a tight gap.
@@ -155,22 +245,26 @@ export function personalSpace() {
       u = pos.x + separation * Math.cos(angle);
       v = pos.y + separation * Math.sin(angle);
     }
-    if (u !== x || v !== y) {
+    if (physics && (u !== x || v !== y)) {
       // Reject an obstructed sidestep, but don't pin an otherwise clear
       // path just because there is a wall or parked car alongside it.
       if (!physics.canStand(u, v) || Math.abs(physics.floorAt(u, v) - z) > 0.24) {
-        const clear = Math.hypot(dx, dy) >= separation && physics.canStand(x, y);
+        const clear = !r && Math.hypot(dx, dy) >= separation && physics.canStand(x, y);
         u = clear ? x : b.x;
         v = clear ? y : b.y;
       }
     }
     b.x = u;
     b.y = v;
-    const floor = u === x && v === y ? z : physics.floorAt(u, v);
+    const floor = !physics || (u === x && v === y) ? z : physics.floorAt(u, v);
     b.z = Number.isFinite(floor) && Math.abs(floor - z) < 0.24 ? floor : z;
     b.ox = u - x;
     b.oy = v - y;
-    b.wait = b.age < 0.18 * force || b.ox * c + b.oy * s < -0.14;
+    if (r && r.age >= r.duration) {
+      b.balance = null;
+      b.returning = true;
+    }
+    b.wait = !!b.balance || (!r && (b.age < 0.18 * force || b.ox * c + b.oy * s < -0.14));
     b.shock = force * ease(b.age / 0.12) * (1 - ease((b.age - 0.16) / 0.46));
     const tuck = b.side * Math.max(ease(b.avoid / 0.42), ease(b.watch / 1.1));
     b.brush += (tuck - b.brush) * (1 - Math.exp(-dt * 11));
@@ -188,6 +282,34 @@ export function personalSpace() {
     get: (p) => near.get(p),
     end() {
       for (const [p, b] of near) if (b.frame !== frame) near.delete(p);
+      if (!player) return;
+      // Decide after all stances are known so the receiving walker can have
+      // either ID. A weaker, single-hop impulse cannot cascade indefinitely.
+      for (const b of near.values()) {
+        const r = b.balance;
+        if (!r || r.secondary || r.transferred || r.age > 0.65 || r.strength < 3.4) continue;
+        let nearest,
+          distance = 0.63;
+        for (const other of near.values()) {
+          if (b === other || other.balance || other.transfer || !other.ready || Math.abs(other.z - b.z) > 0.6)
+            continue;
+          const x = other.x - b.x,
+            y = other.y - b.y;
+          const d = Math.hypot(x, y);
+          if (d < distance && x * r.dx + y * r.dy > d * 0.45) {
+            nearest = other;
+            distance = d;
+          }
+        }
+        if (nearest) {
+          nearest.transfer = {
+            pushX: (nearest.x - b.x) / distance,
+            pushY: (nearest.y - b.y) / distance,
+            strength: 0.54 * r.strength,
+          };
+          r.transferred = true;
+        }
+      }
     },
   };
 }

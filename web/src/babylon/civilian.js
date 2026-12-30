@@ -1,4 +1,5 @@
-import { fallController } from './fall.js';
+import { balancePose } from './balance-pose.js';
+import { bodyRig, fallController } from './fall.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { LoadAssetContainerAsync, Mesh, Quaternion, Vector3 } from '@babylonjs/core';
 
@@ -179,7 +180,9 @@ export async function loadCivilian(scene, key = 'commuter', source, look) {
   };
   const actor = look ? dress(scene, person, look) : person;
   actor.move = strideController(actor);
-  actor.fall = fallController(actor);
+  const body = bodyRig(actor);
+  actor.fall = fallController(actor, body);
+  actor.balance = (event, ground, player) => balancePose(actor, body, event, ground, player);
   return actor;
 }
 

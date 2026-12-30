@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montevideo Drive · Superficies de Rivera</title>
+<style>
+*{box-sizing:border-box}body{background:#101a20;color:#eef3f2;font:16px/1.5 system-ui;margin:3% auto;padding:0 2%;max-width:1360px}header,nav{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}header{justify-content:space-between}small{letter-spacing:.14em;color:#99cabe}h1{font-size:clamp(22px,3vw,36px);margin:.2em 0}button,a{color:inherit;border:1px solid #52717a;border-radius:5px;background:#1d313b;padding:.55em .8em;cursor:pointer;font:inherit;text-decoration:none}button[aria-pressed=true],.pin{background:#ffdb80;color:#172129}figure{position:relative;margin:1em 0}img{display:block;width:100%}.pin{position:absolute;transform:translate(-50%,-50%);border:2px solid #15252c;border-radius:50%;width:clamp(22px,3vw,38px);aspect-ratio:1;padding:0;font-weight:bold}.pin[aria-pressed=true]{outline:3px solid white;background:#11242b;color:white}p{max-width:80ch}input{accent-color:#ffdb80}footer{color:#a3bbb9;font-size:14px;margin-top:2em}
+</style>
+<header><div><small>MONTEVIDEO DRIVE　/　DA　/　F0-130</small><h1>Rivera desde el GT</h1></div>
+<nav id="frames" aria-label="Escena"></nav></header>
+<figure><img src="noon.jpg" alt="Play en la posición inicial del GT, mirando hacia Solano López"></figure>
+<nav><label><input type="checkbox" checked> Anotaciones</label><a href="concepto.jpg">Abrir concepto IA por separado ↗</a></nav>
+<p aria-live="polite"></p>
+<footer>PLAY NORMAL　/　c5419ad　/　WebGPU · 1280 × 720 · 0 km/h<br>La cámara permanece fija. El tráfico y los peatones avanzan entre tomas.</footer>
+<script>
+const fig=document.querySelector('figure'),notes=[
+[488,563,'Asfalto','Seguí el límite entre tonos detrás del GT. La línea de reparación debería tener un canto reconocible incluso donde cambia el brillo.'],
+[338,536,'Pintura','Compará la continuidad de las dos franjas con el desgaste de la calle. Preservar su lectura a distancia.'],
+[789,530,'Cordón','Seguí el contacto hasta el semáforo verde. El filo no debería fundirse con el reflejo.'],
+[846,465,'Vereda','Buscá los dos fragmentos junto al poste y cómo se leen las juntas al cambiar el clima.'],
+[1080,327,'Vidriera','Separá marco, reflejo y fondo en los tres vanos de TaTa.'],
+[198,156,'Copa','Compará la masa en sombra del árbol izquierdo con los huecos entre las ramas sobre el café.'],
+[339,263,'Fachada','Seguí la sucesión de vanos hasta la parada. Buscar variación de profundidad sin perder la modulación real.']
+];
+function choice(parent,label,callback){
+ const b=document.createElement('button');b.textContent=label;parent.append(b);
+ b.onclick=()=>{parent.querySelectorAll('button').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));callback()};return b
+}
+for(const [file,title] of [['noon','12 h · seco'],['wet','12 h · inicio de lluvia'],['night','22 h · lluvia seleccionada']]){
+ const b=choice(document.querySelector('#frames'),title,()=>fig.querySelector('img').src=file+'.jpg');
+ if(file==='noon')b.click()
+}
+notes.forEach(([x,y,title,desc],i)=>{
+ const b=choice(fig,i+1,()=>document.querySelector('p').textContent=(i+1)+' · '+title+' — '+desc);
+ b.className='pin';b.style.left=x/12.8+'%';b.style.top=y/7.2+'%';b.setAttribute('aria-label',title);if(!i)b.click()
+});
+document.querySelector('input').onchange=e=>fig.querySelectorAll('button').forEach(b=>b.hidden=!e.target.checked)
+</script>
+</html>

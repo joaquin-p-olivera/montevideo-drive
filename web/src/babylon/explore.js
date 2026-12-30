@@ -128,6 +128,8 @@ export function playerAvatar(actor, shadow, awareness) {
     time += dt;
     const floor = (u, v) => walker.physics.floorAt(u - 116, 188 - v) - 15;
     actor.move(time, speed < 0.05, !dt, motion, null, grounded ? floor : undefined, motion.playerPose.look);
+    const stumble = walker.contacts?.stumble;
+    if (stumble && grounded) actor.balance(stumble, floor, true);
     secondary(dt, motion);
   }
   return { mesh, update, sync };
