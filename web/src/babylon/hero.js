@@ -1,3 +1,4 @@
+import { inletVanes } from './coach-detail.js';
 import { tyreShade } from './tyre-shade.js';
 import { brakes } from './brakes.js';
 import { coachFinish } from './coach-finish.js';
@@ -224,6 +225,7 @@ export function assembleHero(model, scene, pilot, shadow) {
       rgba[4 * i + 2] = color.getZ(i);
       rgba[4 * i + 3] = 1;
     }
+    if (name === 'trim' && !pilot.riveraTrial) inletVanes(data);
     mesh.material = finish(scene, name, pilot.riveraTrial);
     if (pilot.riveraTrial && name === 'paint') {
       mesh.material.albedoColor = Color3.FromHexString('#8395a3').toLinearSpace();

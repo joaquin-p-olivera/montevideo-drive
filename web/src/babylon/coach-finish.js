@@ -1,3 +1,4 @@
+import { coachDetail, chamber } from './coach-detail.js';
 import { droplets, windshield, roadFilm } from './road-film.js';
 import { Material } from '@babylonjs/core';
 import { CityMaterial } from './city-material.js';
@@ -62,7 +63,7 @@ const details = {
     let lensFacing: f32 = abs(dot(viewDirectionW,normalW));
     let facets: f32 = .84 + .16*prism+.13*flute;
     surfaceAlbedo *= facets;
-    let reflector: f32 = .72+.41*lensFacing+.12*prism+.085*flute;
+    var reflector: f32 = .72+.41*lensFacing+.12*prism+.085*flute;
   `,
 };
 
@@ -71,6 +72,8 @@ class CoachFinish extends CityMaterial {
     super(mat, 'Coach finish', 180, {}, true, true);
     this.kind = kind;
     this.bounds = bounds;
+    this.detail = coachDetail(mat.name);
+    this.chamber = chamber(mat.name);
   }
   getClassName() {
     return 'CoachFinish';
@@ -115,6 +118,7 @@ class CoachFinish extends CityMaterial {
         'let coachP: vec3f = fragmentInputs.coachLocal;\n' +
         (coat ? droplets : '') +
         (details[this.kind] ?? '') +
+        (this.detail ?? '') +
         (glass ? pane : ''),
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:
         this.kind === 'cabin'
@@ -139,7 +143,7 @@ class CoachFinish extends CityMaterial {
           tintRain*((.022+.15*wetCoat+.14*pow(1.-min(1.,clearView),4.))*coatSky+fleck*(.23+1.9*glintRain));
         #endif
       `
-        : '',
+        : (this.chamber ?? ''),
     };
   }
 }
