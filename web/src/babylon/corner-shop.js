@@ -2,6 +2,14 @@
 // return continues around the corner on Solano. All fittings stay within
 // the existing canopy projection. The printed offers are fictional.
 export function shopFittings(part, poster) {
+  // Grido's fixed blue canopy: weathered folded lip, recessed fascia seam
+  // and two cool downlights under the existing projection.
+  part(false, 'trim', 0x102b60, 1.79, 2.912, 0.778, 3.62, 0.052, 0.061);
+  part(false, 'flashing', 0x77879d, 1.79, 3.694, 0.757, 3.62, 0.035, 0.101);
+  for (const x of [0.78, 2.82]) {
+    part(false, 'trim', 0x252b35, x, 2.888, 0.48, 0.3, 0.04, 0.18);
+    part(false, 'strip', 0xd9f1fc, x, 2.86, 0.48, 0.247, 0.018, 0.142);
+  }
   for (const side of [false, true]) {
     const start = side ? -0.7 : 3.64;
     const end = side ? 10 : 18.7;
@@ -16,6 +24,22 @@ export function shopFittings(part, poster) {
     ledge('flashing', 0xb4b5b0, 3.81, 0.754, 0.037, 0.108);
     ledge('trim', 0x262628, 2.902, 0.751, 0.043, 0.069);
     ledge('flashing', 0xb6b5a9, 2.871, 0.754, 0.022, 0.067);
+    // Short tarnished sections below panel joints, inside the drip line.
+    for (const [x, len] of side
+      ? [
+          [1.1, 0.25],
+          [3.76, 0.51],
+          [7.52, 0.16],
+        ]
+      : [
+          [4.93, 0.29],
+          [8.35, 0.15],
+          [11.79, 0.39],
+          [16.45, 0.23],
+        ]) {
+      part(side, 'trim', 0x645d51, x, 2.874, 0.79, len, 0.019, 0.013);
+      part(side, 'trim', 0x928773, x + len * 0.31, 2.862, 0.791, len * 0.29, 0.012, 0.012);
+    }
     for (let x = start + 0.07; x < end; x += 1.24) {
       part(side, 'trim', 0x444444, x, 4.812, 0.228, 0.05, 2.04, 0.034);
       for (const y of [3.92, 5.68]) part(side, 'flashing', 0xa0a49e, x, y, 0.251, 0.028, 0.032, 0.019);
