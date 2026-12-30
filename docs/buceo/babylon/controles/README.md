@@ -19,6 +19,32 @@ Probá dar un toque corto a A o D por encima de 43 km/h. La dirección entra má
 
 [Escuchar la muestra del motor](motor.mp3). Son diez segundos sintetizados con el mezclador Web Audio del juego y una secuencia de velocidad programada. Incluye el relé de los señaleros, ralentí, aceleración hasta 26 m/s, cambios de marcha, desaceleración y frenado.
 
+## Etapa 7 y Gráficos 4A · Carga por rueda
+
+[Ver GT](etapa7-gt.mp4) · [Ver taxi](etapa7-taxi.mp4) · [Tiempos por cuadro en milisegundos](tiempos-etapa7.json)
+
+En Rivera, soltá el acelerador a 50 km/h y cambiá de dirección dos veces. El GT se asienta antes. El taxi tarda más en descargar la rueda delantera exterior y necesita más espacio para completar la curva. Probá también frenar con Espacio y volver a acelerar. La cámara se acerca durante la frenada y se aleja al recuperar velocidad. Conserva el barrido contra obstáculos.
+
+El reparto entre las cuatro ruedas se calcula con la aceleración, la altura del centro de masa, la trocha y el reparto de rigidez al balanceo. La carga modifica la respuesta de los neumáticos y el tamaño de su sombra. Las cuatro sombras usan una sola malla adicional. El material del neumático, la óptica y la suciedad junto al guardabarros se calculan en los materiales existentes.
+
+### Cómo leer los videos
+
+Cada toma repite la posición, velocidad inicial, hora, clima y controles de `652696a`. La escena diurna usa la cámara jugable. La toma nocturna sigue de costado la frenada y la de lluvia sigue el derrape desde atrás. La lluvia se probó a las 13 h en el GT y a las 22 h en el taxi. Los ángulos indican balanceo y cabeceo respecto de la calzada o deslizamiento entre rumbo y trayectoria. El sonido se reconstruyó con el sintetizador del juego y la telemetría de la rama. La repetición a media velocidad es silenciosa. En cada vista se capturaron diez imágenes por segundo de simulación a 60 Hz.
+
+### Costo en el entorno de prueba
+
+Chromium con SwiftShader por CPU, WebGL 2 a 512 × 288, sin tránsito ni peatones. Se usó [vehicle_frame_cost.py](../../../../web/tools/babylon/vehicle_frame_cost.py) con esa resolución y cinco cuadros por pasada. Se excluyeron tres cuadros de calentamiento por versión y caso. Se alternó el orden A/B y B/A con la misma cámara y control, incluyendo la espera de WebGL con `readPixels`. El total divide 60 cuadros por la suma de sus tiempos. La muestra corta incluye variabilidad del servidor y no permite inferir los FPS en GPU física. Para medir en una PC con GPU, usá `--hardware` con los dos bundles sin minificar.
+
+| Escena | FPS antes | FPS después | Variación |
+| --- | ---: | ---: | ---: |
+| GT · día | 0,934 | 0,909 | -2,7 % |
+| GT · noche | 0,850 | 0,875 | +3,0 % |
+| GT · lluvia | 0,387 | 0,381 | -1,6 % |
+| Taxi · día | 1,027 | 0,995 | -3,1 % |
+| Taxi · noche | 0,898 | 0,897 | -0,1 % |
+| Taxi · lluvia | 0,341 | 0,350 | +2,5 % |
+| **Total** | 0,609 | 0,610 | +0,0 % |
+
 ## Etapa 6 y Gráficos 3 · GT y taxi
 
 [Ver choques y cordones con sonido](impactos.mp4) · [Ver conducción de día, de noche y con lluvia](graficos-3.mp4) · [Descargar tiempos de cuadro en ms](tiempos-etapa6.json)
