@@ -44,7 +44,7 @@ export function drizzle(scene) {
     mesh.setEnabled(true);
     mesh.position.copyFrom(center);
     mesh.color = new Color3(0.67, 0.79, 0.9);
-    mesh.alpha = 0.21;
+    mesh.alpha = 0.21 * enabled;
     mesh.isPickable = false;
   };
 }

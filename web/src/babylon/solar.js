@@ -17,7 +17,7 @@ export function solar(hour, storm = false, cloudy = false) {
   const z = Math.sin(lat) * Math.cos(declination) * Math.cos(angle) - Math.cos(lat) * Math.sin(declination);
   const day = curve((y + 0.11) / 0.31),
     beam = curve((y + 0.015) / 0.19);
-  const dusk = (1 - curve(Math.abs(y - 0.06) / 0.35)) * (storm ? 0.35 : cloudy ? 0.25 : 1);
+  const dusk = (1 - curve(Math.abs(y - 0.06) / 0.35)) * (1 - 0.65 * storm - 0.75 * cloudy);
   const lamps = 1 - curve((y + 0.06) / 0.15);
   // A faint high fill after sunset keeps the ground readable. Fade out
   // grazing shadows rather than aiming a directional light through the DTM.
@@ -25,7 +25,7 @@ export function solar(hour, storm = false, cloudy = false) {
   const n = Math.hypot(x, up, z);
   // The longer optical path reddens direct light before the short sunset
   // interval. Preserve white diffuse skies in overcast weather.
-  const oblique = day * (1 - curve((y - 0.16) / 0.79)) * (cloudy || storm ? 0 : 1);
+  const oblique = day * (1 - curve((y - 0.16) / 0.79)) * (1 - storm - cloudy);
   return {
     oblique,
     hour: local,
@@ -35,8 +35,8 @@ export function solar(hour, storm = false, cloudy = false) {
     lamps,
     dusk,
     direction: [-x / n, -up / n, -z / n],
-    sun: (0.23 * (1 - day) + beam * (2.2 + 3.1 * Math.max(0, y))) * (storm ? 0.44 : cloudy ? 0.16 : 1),
-    sky: mix(0.19, 0.78, day) * (storm ? 0.85 : cloudy ? 1.09 : 1),
+    sun: (0.23 * (1 - day) + beam * (2.2 + 3.1 * Math.max(0, y))) * (1 - 0.56 * storm - 0.84 * cloudy),
+    sky: mix(0.19, 0.78, day) * (1 - 0.15 * storm + 0.09 * cloudy),
     density: cloudy
       ? mix(0.009, 0.0058, day)
       : storm

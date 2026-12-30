@@ -15,7 +15,7 @@ class FacingLight extends CityMaterial {
         let haloCenter: vec4f = finalWorld[3];
         // Keep distant sources above subpixel size. Fade into the haze.
         let eyeDistance: f32 = distance(scene.vEyePosition.xyz,haloCenter.xyz);
-        let glareSize: f32 = (1.+1.65*smoothstep(27.,140.,eyeDistance))*(1.-smoothstep(150.,275.,eyeDistance));
+        let glareSize: f32 = (1.+2.65*smoothstep(24.,130.,eyeDistance))*(1.-smoothstep(180.,310.,eyeDistance));
         let haloOffset: vec4f = vec4f(positionUpdated.xy*glareSize,0.,0.);
         let haloShift: vec4f = transpose(scene.view)*haloOffset;
         worldPos = haloCenter + vec4f(haloShift.xyz,0.);

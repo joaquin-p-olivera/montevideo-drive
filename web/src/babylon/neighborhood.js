@@ -84,12 +84,13 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     floor = b[9],
     ground = b[10];
   const pitch = integral ? 2 : kind === 'brick' ? 2.7 : 2.2;
-  const vertex = (s, h, d = 0) => [
+  const vertex = (s, h, d = 0, light = 1) => [
     x + dx * s - dy * d,
     y + dy * s + dx * d,
     h,
     (u + ((U - u) * s) / length) / pitch,
     (h - base) / pitch,
+    light,
   ];
   const rect = (mat, col, s, t, z, h, d = 0) =>
     face(mat, col, vertex(s, z, d), vertex(s, h, d), vertex(t, h, d), vertex(t, z, d));
@@ -106,11 +107,22 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     } else rect('window', glass, s, t, z, h, depth);
     // Reveal returns close the cut on all four sides, including the
     // reduced-detail tier. The outside of the wall stays on the footprint.
-    face('trim', reveal, vertex(s, z), vertex(s, h), vertex(s, h, back), vertex(s, z, back));
-    face('trim', reveal, vertex(t, z, back), vertex(t, h, back), vertex(t, h), vertex(t, z));
+    // Attenuate the return toward the back of the recess. Keep a little
+    // upward bounce at the sill and stronger occlusion under the lintel.
+    const inner = integral ? Math.max(0.32, 1 + 2.65 * back) : 1;
+    const low = integral ? inner + 0.1 : 1;
+    face('trim', reveal, vertex(s, z), vertex(s, h), vertex(s, h, back, inner), vertex(s, z, back, low));
+    face('trim', reveal, vertex(t, z, back, low), vertex(t, h, back, inner), vertex(t, h), vertex(t, z));
     face('trim', charcoal, vertex(s, h), vertex(t, h), vertex(t, h, back), vertex(s, h, back));
     const lip = detail ? (integral ? 0.135 : 0.105) : 0;
-    face('trim', limestone, vertex(s, z, back), vertex(t, z, back), vertex(t, z, lip), vertex(s, z, lip));
+    face(
+      'trim',
+      limestone,
+      vertex(s, z, back, inner),
+      vertex(t, z, back, inner),
+      vertex(t, z, lip),
+      vertex(s, z, lip)
+    );
     if (!detail) return;
     if (volume && z - base < 9 && t - s > 1) {
       sash(face, vertex, s, t, z, h, depth);
@@ -177,7 +189,7 @@ function bays(face, kind, tint, b, left, right, start, end, front, distance, int
     }
 
     rect('trim', limestone, s, t, z - 0.08, z, lip);
-    if (integral && z - base < 3 && t - s > 1.35) {
+    if (integral && ((z - base < 3 && t - s > 1.35) || (volume && z - base < 9 && t - s > 1))) {
       // Close the projecting sill viewed from below and from either jamb.
       face(
         'trim',

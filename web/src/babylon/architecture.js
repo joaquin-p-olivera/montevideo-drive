@@ -1,3 +1,4 @@
+import { Apartment, openingMetrics, MineralFinish } from './apartment.js';
 import '@babylonjs/loaders/glTF/2.0/Extensions/ExtrasAsMetadata.js';
 import { LoadAssetContainerAsync, Matrix, PBRMaterial, Texture, VertexBuffer } from '@babylonjs/core';
 
@@ -126,7 +127,7 @@ export function floorTransforms({ start, floors, pitch } = {}) {
   return repeat;
 }
 
-export async function installArchitecture(scene, shadow, district = new Map()) {
+export async function installArchitecture(scene, shadow, district = new Map(), playDetails = false) {
   const start = performance.now();
   const pack = await LoadAssetContainerAsync(base + 'frontages.glb', scene, { pluginExtension: '.glb' });
   const layers = [];
@@ -160,6 +161,10 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
         for (let i = 1; i < uv.length; i += 2) uv[i] = 1 - uv[i];
         mesh.setVerticesData(VertexBuffer.UVKind, uv);
       }
+      if (playDetails && mesh.material.name === 'Rivera room') {
+        const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+        mesh.setVerticesData('openingSize', openingMetrics(positions), false, 3);
+      }
       materials.add(mesh.material);
       mesh.receiveShadows = true;
       mesh.isPickable = false;
@@ -182,6 +187,22 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
     const setupMs = performance.now() - start;
     const room = [...materials].find((m) => m.name === 'Rivera room');
     const slab = [...materials].find((m) => m.name === 'Rivera stone');
+    const apartments = playDetails && room ? new Apartment(room) : null;
+    if (playDetails && slab) new MineralFinish(slab, 'Balcony concrete', 182, {}, true, true);
+    if (apartments) {
+      room.emissiveTexture = null;
+      for (const mat of materials) {
+        if (mat.name === 'Rivera rail' || mat.name === 'Rivera towerGlass') {
+          const rail = mat.name === 'Rivera rail';
+          mat.alpha = rail ? 0.28 : 0.24;
+          mat.roughness = rail ? 0.21 : 0.15;
+          mat.metallicF0Factor = 0.78;
+          mat.environmentIntensity = rail ? 1.8 : 1.45;
+          mat.specularIntensity = 0.33;
+          mat.enableSpecularAntiAliasing = true;
+        }
+      }
+    }
     return {
       // Preserve the real UV/instance layouts when priming a hidden facade.
       samples() {
@@ -196,7 +217,11 @@ export async function installArchitecture(scene, shadow, district = new Map()) {
       illuminate(lamps, play = false) {
         // Retain the baked occlusion beneath each slab. Neutral cement keeps
         // the illuminated outer band distinct from the recessed glazing.
-        if (play) slab?.albedoColor.set(3.35, 3.56, 3.92);
+        if (play) slab?.albedoColor.set(4.12, 4.37, 4.56);
+        if (apartments) {
+          apartments.lamps = lamps;
+          return;
+        }
         const gain = lamps * (play ? 1.68 : 1);
         room?.emissiveColor.set(1.48 * gain, 0.91 * gain, 0.45 * gain);
       },
