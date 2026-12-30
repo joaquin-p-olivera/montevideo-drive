@@ -95,7 +95,7 @@ function sample(path, s, i) {
   };
 }
 
-function advanceWalker(p, dt, t, traffic, index, companion, people, horn) {
+function advanceWalker(p, dt, t, traffic, index, companion, people, horn, waiting) {
   if (!dt && p.walkSpeed !== undefined) return p.walkSpeed > 0;
   const path = p.path,
     len = path.lengths.at(-1);
@@ -118,7 +118,7 @@ function advanceWalker(p, dt, t, traffic, index, companion, people, horn) {
     if (p.pause <= 0) p.social = 0;
     return false;
   }
-  if (!companion && traffic?.walker?.contacts?.waiting(p)) return false;
+  if (!companion && waiting) return false;
   if (p.pace && !path.dir && !sidewalkStep(p, len, companion)) return false;
   const step = p.dir * p.speed;
   const smooth = p.walkSpeed !== undefined && !path.dir;
@@ -326,7 +326,7 @@ export class Pedestrians {
     const horn = dt > 0 && this.traffic?.pedestrianHorn;
     if (horn) this.traffic.pedestrianHorn = false;
     const space = this.space;
-    space?.begin(this.traffic?.walker);
+    space?.begin(this.traffic?.walker, dt);
     let moving;
     this.people.forEach((p, id) => {
       const before = p.s,
@@ -345,7 +345,17 @@ export class Pedestrians {
         p.escape = leader.escape;
       } else {
         const companion = p.pair > 0 && this.people[id + 1]?.pair === -p.pair ? this.people[id + 1] : null;
-        moving = advanceWalker(p, dt, t, this.traffic, index, companion, this.people, horn);
+        moving = advanceWalker(
+          p,
+          dt,
+          t,
+          this.traffic,
+          index,
+          companion,
+          this.people,
+          horn,
+          space?.get(p)?.wait
+        );
         if (!moving && dt > 0 && p.walkSpeed !== undefined) p.walkSpeed = 0;
       }
       const ds = (p.s - before) * direction;
@@ -366,7 +376,7 @@ export class Pedestrians {
       const x = q.x + nx * p.side,
         y = q.y + ny * p.side;
       const body =
-        space && this.traffic?.walker && !this.reactions?.get(p)?.hit
+        space && (this.traffic?.walker || space.get(p)) && !this.reactions?.get(p)?.hit
           ? space.place(p, x, y, q.z, heading, dt)
           : null;
       this._p.set(body?.x ?? x, (body?.z ?? q.z) + 0.02, -(body?.y ?? y));

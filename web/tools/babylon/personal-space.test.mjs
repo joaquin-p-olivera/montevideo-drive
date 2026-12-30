@@ -154,3 +154,105 @@ test('a high ledge on the chosen side keeps the pedestrian on the clear route', 
     assert.equal(body.wait, false);
   }
 });
+
+function strike(t, speed, heading = 0, ground) {
+  const { walker, space, npc } = scene(t, null, ground);
+  function frame(dt) {
+    space.begin(walker, dt);
+    const b = space.place(npc, 0.56, 0, 0, heading, dt);
+    space.end();
+    return b;
+  }
+  frame(0);
+  walker.contacts.slide(walker.pos, speed, 0, 1 / 120);
+  const body = frame(1 / 60);
+  return { walker, space, npc, frame, body };
+}
+
+test('only a fast normal impulse commits to a fall, with direction in pedestrian space', (t) => {
+  const walk = strike(t, 1.65);
+  assert.ok(!walk.body.balance && !walk.walker.contacts.stumble);
+  const jog = strike(t, 3.4);
+  assert.equal(jog.body.balance.kind, 'trip');
+  assert.ok(jog.walker.contacts.stumble);
+  for (const [angle, direction] of [
+    [0, 'forward'],
+    [Math.PI, 'back'],
+    [Math.PI / 2, 'side'],
+    [-Math.PI / 2, 'side'],
+  ]) {
+    const { body, walker, frame } = strike(t, 5.2, angle);
+    assert.equal(body.balance.kind, 'fall-' + direction);
+    assert.ok(body.wait && walker.contacts.stumble);
+    if (direction === 'side') assert.equal(body.balance.side, -Math.sign(angle));
+    walker.pos.x = -7;
+    for (let i = 0; i < 90; i++) frame(1 / 60);
+    assert.equal(walker.contacts.stumble, null);
+    assert.ok(body.balance && body.wait);
+    const x = body.x,
+      y = body.y;
+    for (let i = 0; i < 60; i++) frame(1 / 60);
+    assert.ok(Math.hypot(body.x - x, body.y - y) < 1e-5);
+    for (let i = 0; i < 76; i++) frame(1 / 60);
+    assert.equal(body.balance, null);
+  }
+});
+
+test('an obstacle supports a brace, a steep drop only shortens the step', (t) => {
+  const wall = strike(t, 5.2, 0, { heightAt: () => 0, roofAt: (x) => (x > 1.59 ? 4 : 0) });
+  assert.equal(wall.body.balance.kind, 'brace');
+  for (let i = 0; i < 90; i++) {
+    const b = wall.frame(1 / 60);
+    assert.ok(b.x < 1.3 && b.z === 0);
+  }
+  const edge = strike(t, 5.2, 0, { heightAt: (x) => (x > 1.5 ? -1 : 0) });
+  assert.equal(edge.body.balance.kind, 'trip');
+  assert.ok(edge.body.balance.reach < 1);
+});
+
+test('the nearest neighbour can catch one decaying impulse in either update order', (t) => {
+  for (const reverse of [false, true]) {
+    const { walker, space, npc } = scene(t, null);
+    const second = { ...npc },
+      third = { ...npc };
+    const list = [
+      [npc, 0.56, 0],
+      [second, 1.18, -0.26],
+      [third, 1.76, -0.5],
+    ];
+    if (reverse) list.reverse();
+    function frame() {
+      space.begin(walker, 1 / 60);
+      for (const [p, x, y] of list) space.place(p, x, y, 0, 0, 1 / 60);
+      space.end();
+    }
+    frame();
+    walker.contacts.slide(walker.pos, 5.4, 0, 1 / 120);
+    for (let i = 0; i < 38; i++) frame();
+    assert.equal(space.get(second).balance.kind, 'chain');
+    assert.ok(space.get(second).strength < space.get(npc).strength);
+    assert.ok(!space.get(third).balance);
+  }
+});
+
+test('traffic escape cancels a pending pedestrian reaction and frees its route', (t) => {
+  const { body, frame, npc } = strike(t, 5);
+  assert.ok(body.balance);
+  npc.escape = { speed: 3 };
+  frame(1 / 60);
+  assert.equal(body.balance, null);
+});
+
+test('entering a car releases the walker but does not pop a fallen pedestrian upright', (t) => {
+  const { walker, space, npc, body } = strike(t, 5);
+  for (let i = 0; i < 240; i++) {
+    space.begin(undefined, 1 / 60);
+    space.place(npc, 0.56, 0, 0, 0, 1 / 60);
+    space.end();
+    assert.equal(walker.contacts, null);
+    if (i < 190) assert.ok(body.balance && body.wait);
+  }
+  assert.ok(!body.balance);
+  space.reset();
+  assert.equal(space.get(npc), undefined);
+});

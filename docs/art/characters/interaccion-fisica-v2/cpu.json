@@ -1,0 +1,110 @@
+{
+  "base": "c5419ad",
+  "version": "df0fe55",
+  "node": "24.22.3",
+  "cpu": "Intel Xeon Platinum 8573C",
+  "engine": "Babylon NullEngine",
+  "stepHz": 60,
+  "warmupPasses": 2,
+  "measuredPasses": 6,
+  "stepsPerPass": 810,
+  "medianOfRuns": {
+    "before": {
+      "medianUs": 1063,
+      "p95Us": 1589
+    },
+    "after": {
+      "medianUs": 1072,
+      "p95Us": 1607
+    }
+  },
+  "runs": [
+    {
+      "before": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 1015,
+        "p95Us": 1537,
+        "nearestM": 0.6,
+        "events": [
+          "yield",
+          "brush",
+          "bump"
+        ]
+      },
+      "after": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 1035,
+        "p95Us": 1576,
+        "nearestM": 0.563,
+        "events": [
+          "yield",
+          "brush",
+          "fall-forward",
+          "bump"
+        ]
+      }
+    },
+    {
+      "before": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 1063,
+        "p95Us": 1643,
+        "nearestM": 0.6,
+        "events": [
+          "yield",
+          "brush",
+          "bump"
+        ]
+      },
+      "after": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 1098,
+        "p95Us": 1667,
+        "nearestM": 0.563,
+        "events": [
+          "yield",
+          "brush",
+          "fall-forward",
+          "bump"
+        ]
+      }
+    },
+    {
+      "before": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 1068,
+        "p95Us": 1589,
+        "nearestM": 0.6,
+        "events": [
+          "yield",
+          "brush",
+          "bump"
+        ]
+      },
+      "after": {
+        "people": 100,
+        "cars": 60,
+        "samples": 4860,
+        "medianUs": 1072,
+        "p95Us": 1607,
+        "nearestM": 0.563,
+        "events": [
+          "yield",
+          "brush",
+          "fall-forward",
+          "bump"
+        ]
+      }
+    }
+  ]
+}

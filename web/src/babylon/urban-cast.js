@@ -143,7 +143,7 @@ export function roster(load, shadow, scene) {
       const changed = slot.last === undefined || time < slot.last;
       const response = people.reactions?.get(walker);
       const idle = response?.stopped ?? walker.pause > 0;
-      if (detailed) {
+      if (detailed || response?.encounter?.balance) {
         mesh.rotation.y = yaw;
         slot.mesh = mesh;
         const visual = rejoin(slot, walker, hit, time, people.supportHeight);
@@ -162,6 +162,8 @@ export function roster(load, shadow, scene) {
         a.move(time, idle, changed, walker, response);
         slot.last = time;
       }
+      const balance = response?.encounter?.balance;
+      if (!hit && balance) a.balance(balance, people.supportHeight);
       if (slot.lod !== lod) a.detail(distance, lod);
       Object.assign(slot, { lod, detailed, info });
     }

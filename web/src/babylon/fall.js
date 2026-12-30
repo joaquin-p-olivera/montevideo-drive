@@ -184,10 +184,13 @@ function limitCarry(center, goal, boxes) {
   }
 }
 
-export function fallController(actor) {
+export function bodyRig(actor) {
   const nodes = Object.fromEntries(actor.assets.transformNodes.map((n) => [n.name.slice(6), n]));
-  const root = nodes.Pelvis,
-    rotate = hinges(nodes);
+  return { nodes, rotate: hinges(nodes) };
+}
+
+export function fallController(actor, { nodes, rotate } = bodyRig(actor)) {
+  const root = nodes.Pelvis;
   let event, body, tick, base, angle;
   return (time, hit, sample, barriers = [], vehicles = []) => {
     if (!hit) {

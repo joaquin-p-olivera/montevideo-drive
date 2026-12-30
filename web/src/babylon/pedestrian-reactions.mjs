@@ -214,7 +214,7 @@ export function updateReactions(people, eye, time, braking) {
       p.direction = body.follow;
       p.priority = 3;
       p.source = 'onFoot';
-      p.kind = body.strength > 2.6 ? 'bump' : body.watch ? 'brush' : 'yield';
+      p.kind = body.balance?.kind ?? (body.strength > 2.6 ? 'bump' : body.watch ? 'brush' : 'yield');
     }
     respond(p, time, p.id);
     if (p.encounter) p.startle = Math.max(p.startle, body.shock * 0.87);
