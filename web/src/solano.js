@@ -2110,11 +2110,21 @@ function diamantisArcade(box, bay, w, threshold, bottom) {
   const metal = 0xa7acac,
     plinth = 0x49413e;
   const front = 31;
+  // Mapillary 805168466797526. The survey runs stop short of the corner.
+  // Return the glazing from s=125 to the first Rivera frame (s=123.2,
+  // t=12.56) without shifting the landing, canopy or stair centreline.
+  box(-0.86, 0, 0.018, 1.72, 4.79, 0.14, glass);
+  box(-1.71, 0, -0.71, 0.16, 4.79, 1.55, glass);
+  box(-1.74, 0, 0.09, 0.16, 4.8, 0.16, metal, METAL);
+  for (const h of [0.94, 3.54]) box(-0.86, h, 0.17, 1.72, 0.07, 0.09, metal, METAL);
+  for (const h of [2.02, 2.75, 4.15]) box(-1.82, h, -0.7, 0.08, 0.046, 1.57, metal, METAL);
+  box(-0.99, -1.2, -0.67, 1.98, 1.2, 1.62, 0xeeeae5, PLASTER);
+  box(-1.05, 4.79, -0.79, 2.1, 0.47, 2.02, ivory);
   box(front / 2, -2.1, -2.86, front, 2.1, 5.8, plinth);
   // Continuous glass behind the IM column line (Mapillary 805168466797526).
   // Break the reflection at the wide piers. Keep the recessed stair separate.
   for (let i = 0; i < 5; i++) bay(((i + 0.5) * front) / 5, 0.03, front / 5 - 0.22, 4.67, 0.018, 1, 0x8c9a96);
-  box(front / 2, -0.12, 0.22, front, 0.48, 0.15, 0xb4afa6, PLASTER);
+  box(front / 2, -0.12, 0.22, front, 0.48, 0.15, 0xeeeae5, PLASTER);
   box(front / 2, -0.23, 0.23, front, 0.105, 0.21, 0x34302f, METAL);
   box(front / 2, -0.14, 0.18, front, 0.25, 0.47, ivory);
   box(front / 2, 4.73, -2.5, front, 0.45, 6.1, ivory);
