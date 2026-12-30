@@ -1,4 +1,4 @@
-import { instanceView } from './instance-view.js';
+import { instanceView, reflectionViews } from './instance-view.js';
 import { createDisplay } from './presentation.js';
 import { initialSectors } from './streaming.js';
 import { carPanorama } from './car-panorama.js';
@@ -23,7 +23,7 @@ import { installBlock, preloadBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
 import { installRivera } from './rivera-models.js';
-import { fitCascades } from './cascade-budget.js';
+import { fitCascades, skipEmptyPenumbra } from './cascade-budget.js';
 import { residenceSheet } from './facade-atlas.js';
 import { loadPeople } from './people.js';
 import { backdrop } from './backdrop.js';
@@ -73,7 +73,7 @@ import { rainfall } from './rain.js';
 import { daylight, grade } from './daylight.js';
 import { probe, sun, surface, casts } from './look.js';
 
-export async function prepareGPU(canvas, integral, webgl = false, opaque = false) {
+export async function prepareGPU(canvas, integral, webgl = false, opaque = false, directResolve = false) {
   if (webgl) {
     const engine = new Engine(canvas, true, { disableWebGL2Support: false }, false);
     if (engine.webGLVersion < 2) {
@@ -88,7 +88,9 @@ export async function prepareGPU(canvas, integral, webgl = false, opaque = false
       'Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.'
     );
   const engine = new WebGPUEngine(canvas, {
-    antialias: true,
+    // A full-screen triangle already covers each output pixel. Keep the
+    // 4x sampling on the prepass geometry, avoid resolving it twice.
+    antialias: !directResolve,
     adaptToDeviceRatio: false,
     // Play draws a full opaque world. Intermediate post-process alpha
     // must never expose the page background when the canvas is composed.
@@ -166,6 +168,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (softSun) {
     // CSM scales the light footprint for the second split. PCSS needs
     // unclamped blocker depth to estimate the receiver separation.
+    if (settings.directResolve) skipEmptyPenumbra();
     shadow.depthClamp = false;
     shadow.useContactHardeningShadow = true;
     shadow.contactHardeningLightSizeUVRatio = 0.014;
@@ -534,10 +537,19 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     // can see a caster. Limit the receiver volume, never the caster distance.
     const far = planes[1].clone();
     const receivers = cascades ? planes.map((p, i) => (i === 1 ? far : p)) : undefined;
-    // Registered after shopMirror selects its pane. A reflected view can
-    // see behind the driver, so preserve the full fleet for either mirror.
+    // Registered after shopMirror selects the pane for this frame.
+    const reflect = reflectionViews();
     scene.onBeforeRenderObservable.add(() => {
-      if ((wet && planar) || paneStats?.() || warming) {
+      const road = wet && planar;
+      const shop = paneStats?.();
+      if (
+        warming ||
+        ((road || shop) &&
+          (!settings.directResolve ||
+            !cascades ||
+            (road && !pilot.mirror?.mirrorPlane) ||
+            (shop && !paneStats.plane?.())))
+      ) {
         pilot.view.receivers?.();
         if (staticView) {
           staticView.begin();
@@ -548,18 +560,29 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       }
       camera.getViewMatrix();
       camera.getProjectionMatrix();
-      Frustum.GetPlanesToRef(camera.getTransformationMatrix(), planes);
+      const projection = camera.getTransformationMatrix();
+      Frustum.GetPlanesToRef(projection, planes);
+      const mirrors =
+        road || shop
+          ? reflect(projection, road && pilot.mirror.mirrorPlane, shop && paneStats.plane())
+          : undefined;
       if (receivers) {
         far.normal.copyFrom(planes[1].normal);
         far.d = shadow.shadowMaxZ + 12 - Vector3.Dot(far.normal, camera.position);
-        pilot.view.receivers?.(receivers);
+        pilot.view.receivers?.(receivers, mirrors);
       }
       if (staticView) {
-        staticView.begin(planes, light, undefined, receivers);
+        staticView.begin(planes, light, undefined, receivers, mirrors);
         pilot.rig.submitStatic(staticView);
       }
       const cones = pilot.view.blockers?.(camera.position, planes);
-      pilot.actors.submit(planes, cascades ? light : shadow.getTransformMatrix()?.m, cones, receivers);
+      pilot.actors.submit(
+        planes,
+        cascades ? light : shadow.getTransformMatrix()?.m,
+        cones,
+        receivers,
+        mirrors
+      );
     });
   }
   if (enhanced) {
@@ -766,7 +789,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         : {}),
       ...bindings?.stats(),
       pipelineDetail: latePipelines?.read(),
-      reflectedMeshes: paneStats?.()?.submitted ?? 0,
+      reflectedMeshes:
+        (paneStats?.()?.submitted ?? 0) + (wet && planar ? (pilot?.mirrorStats?.submitted ?? 0) : 0),
       activeIndices: scene.getActiveIndices(),
       instances: pilot?.actors?.visibility?.(),
       staticInstances: staticView?.stats(),

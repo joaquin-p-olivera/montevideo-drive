@@ -9,7 +9,7 @@ export function shadowBatch(mesh, matrices, bounds) {
 
 // Cut only a trailing run: no repacking, changes of order or buffer writes.
 // A different cascade can require a different prefix of the same stream.
-function casterCount(batch, count, m, limit, planes, light) {
+function casterCount(batch, count, m, limit, planes, light, mirrors) {
   const {
     matrices: t,
     bounds: { a, b, c, cx = 0, cy = 0, cz = 0 },
@@ -23,7 +23,7 @@ function casterCount(batch, count, m, limit, planes, light) {
     const w = 2 + Math.abs(t[j]) * a + Math.abs(t[j + 4]) * b + Math.abs(t[j + 8]) * c;
     const h = 2 + Math.abs(t[j + 1]) * a + Math.abs(t[j + 5]) * b + Math.abs(t[j + 9]) * c;
     const d = 2 + Math.abs(t[j + 2]) * a + Math.abs(t[j + 6]) * b + Math.abs(t[j + 10]) * c;
-    if (!offMap(x, y, z, w, h, d, m, limit) && !outsideSweep(planes, light, x, y, z, w, h, d)) break;
+    if (!offMap(x, y, z, w, h, d, m, limit) && !outsideSweep(planes, light, x, y, z, w, h, d, mirrors)) break;
   }
   return count;
 }
@@ -48,16 +48,40 @@ export function cascadeCulling(shadow, single = false) {
   if (!cascaded && !(single && shadow.getTransformMatrix && map.getRenderWidth)) return null;
   if (map.getCustomRenderList) return null;
   const tiles = new WeakSet();
-  let receivers;
+  let receivers, mirrors;
+  // Use the same view depths as the CSM fragment shader. Slice the
+  // receivers only: a roof outside this split can still cast into it.
+  const slice = [];
+  const clip = { normal: null, d: 0 };
+  function splitReceivers(layer) {
+    const split = shadow._viewSpaceFrustumsZ?.[0];
+    const end = shadow._viewSpaceFrustumsZ?.[1];
+    const overlap = shadow.cascadeBlendPercentage;
+    if (
+      !receivers ||
+      receivers.length !== 6 ||
+      shadow.numCascades !== 2 ||
+      !(split > 0 && split < end && overlap >= 0 && overlap <= 1)
+    )
+      return receivers;
+    for (let i = 0; i < 6; i++) slice[i] = receivers[i];
+    // Near plane includes camera.minZ and the sweep adds four metres
+    // of filter slack. Starting the far slice early retains the blend.
+    const near = receivers[0];
+    clip.normal = layer === 0 ? receivers[1].normal : near.normal;
+    clip.d = layer === 0 ? split - near.d : near.d - split * (1 - overlap);
+    slice[layer === 0 ? 1 : 0] = clip;
+    return slice;
+  }
   // The box comes from the static tile itself, including long roofs and
   // markings across cell boundaries. Never use the centre as a proxy.
-  function misses(mesh, m) {
+  function misses(mesh, m, planes) {
     const box = mesh.getBoundingInfo().boundingBox;
     const c = box.centerWorld,
       r = box.extendSizeWorld;
     if (offMap(c.x, c.y, c.z, r.x, r.y, r.z, m, limit)) return true;
-    if (!receivers) return false;
-    return outsideSweep(receivers, shadow.getLight(), c.x, c.y, c.z, r.x, r.y, r.z);
+    if (!planes) return false;
+    return outsideSweep(planes, shadow.getLight(), c.x, c.y, c.z, r.x, r.y, r.z, mirrors);
   }
   const passes = Array.from({ length: cascaded ? shadow.numCascades : 1 }, () => ({
     list: [],
@@ -81,9 +105,10 @@ export function cascadeCulling(shadow, single = false) {
     pass.rejected = pass.skippedIndices = pass.list.length = 0;
     const m = (cascaded ? shadow.getCascadeTransformMatrix(layer) : shadow.getTransformMatrix())?.m;
     if (!m || m[3] !== 0 || m[7] !== 0 || m[11] !== 0 || m[15] !== 1) return null;
+    const planes = splitReceivers(layer);
     for (let i = 0; i < count; i++) {
       const mesh = meshes[i];
-      if (tiles.has(mesh) && misses(mesh, m)) {
+      if (tiles.has(mesh) && misses(mesh, m, planes)) {
         pass.rejected++;
         pass.skippedIndices += mesh.getTotalIndices();
         continue;
@@ -91,7 +116,7 @@ export function cascadeCulling(shadow, single = false) {
       const batch = receivers && batches.get(mesh);
       if (batch && mesh.isEnabled()) {
         const original = mesh.thinInstanceCount;
-        const kept = casterCount(batch, original, m, limit, receivers, shadow.getLight());
+        const kept = casterCount(batch, original, m, limit, planes, shadow.getLight(), mirrors);
         if (kept < original) {
           pass.skippedIndices += (original - kept) * mesh.getTotalIndices();
           if (!kept) {
@@ -112,7 +137,8 @@ export function cascadeCulling(shadow, single = false) {
   });
   return {
     restoreCounts,
-    receivers(planes) {
+    receivers(planes, reflected) {
+      mirrors = reflected;
       receivers = cascaded ? planes : undefined;
     },
     track: (mesh) => tiles.add(mesh),

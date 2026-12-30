@@ -598,9 +598,9 @@ export async function createActors(
   // seat or a review camera). Pack from the original streams on every draw,
   // even when the camera turns without a simulation tick.
   let lastObserver;
-  function submit(planes, sun, cones, receivers) {
+  function submit(planes, sun, cones, receivers, mirrors) {
     if (!lastObserver) return;
-    view?.begin(planes, sun, cones, receivers);
+    view?.begin(planes, sun, cones, receivers, mirrors);
     near = far = 0;
     for (const upload of uploads) upload(lastObserver);
   }

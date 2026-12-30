@@ -169,12 +169,17 @@ export function coverageEdges(name, stage, code, displayEdges = false) {
     let edgeTrust=(0.25+0.75*smoothstep(0.09,0.34,contrast))*strength*shallow*(1.-smoothstep(${displayEdges ? '0.56,1.5' : '0.45,1.2'},span));
     let stroke=mix(center,clamp(tangentMean,low,high),edgeTrust);
     let mean=0.25*FxaaLuma(north+south+west+east);
-    let gain=1.52*(1.-0.91*smoothstep(0.16,0.44,contrast))*(1.-edgeTrust);
-    let bound=min(0.050,0.24*contrast);
+    // Restore contrast only where opposite samples describe a supported
+    // slope. A one-pixel peak or a flat surface gets no extra gain.
+    let support=smoothstep(0.22,0.78,nearGradient/contrast);
+    let midtones=smoothstep(0.012,0.07,contrast)*(1.-smoothstep(0.18,0.4,contrast));
+    let lift=support*midtones;
+    let gain=(1.52+0.72*lift)*(1.-0.91*smoothstep(0.16,0.44,contrast))*(1.-edgeTrust);
+    let bound=min(0.050,(0.24+0.08*lift)*contrast);
     // Restore a little slope across resolved edges, using the smoothed
     // value so isolated changes in the original center stay suppressed.
     let slope=${displayEdges ? '0.06' : '0.27'}*(FxaaLuma(stroke)-0.5*FxaaLuma(high+low));
-    let correction=clamp((luma-mean)*gain+slope*edgeTrust,-bound,bound);
+    let correction=clamp((luma-mean)*gain+slope*edgeTrust*(1.+lift),-bound,bound);
     let corrected=clamp(stroke.rgb+vec3f(correction),low.rgb,high.rgb);
     fragmentOutputs.color=vec4f(corrected,center.a);
   }`

@@ -31,7 +31,7 @@ export async function buceo(canvas, settings) {
   const started = performance.now();
   const [data, device, body] = await Promise.all([
     district(true, pilot),
-    prepareGPU(canvas, pilot.integral, settings.webgl, !!settings.session),
+    prepareGPU(canvas, pilot.integral, settings.webgl, !!settings.session, settings.directResolve),
     early ? heroBody(pilot) : null,
   ]);
   if (body) pilot.heroBody = body;

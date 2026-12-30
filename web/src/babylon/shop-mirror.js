@@ -192,6 +192,7 @@ export function shopMirror(scene, pilot, mat, enabled) {
       target.mirrorPlane = previousPlane;
     }
   };
+  read.plane = () => active?.plane;
   return read;
 }
 

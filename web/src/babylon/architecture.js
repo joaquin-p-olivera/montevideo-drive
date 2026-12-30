@@ -1,3 +1,5 @@
+import { localBox } from './instance-view.js';
+import { shadowBatch } from './cascade-culling.js';
 import { Apartment, openingMetrics, MineralFinish } from './apartment.js';
 import '@babylonjs/loaders/glTF/2.0/Extensions/ExtrasAsMetadata.js';
 import { LoadAssetContainerAsync, Matrix, PBRMaterial, Texture, VertexBuffer } from '@babylonjs/core';
@@ -127,6 +129,19 @@ export function floorTransforms({ start, floors, pitch } = {}) {
   return repeat;
 }
 
+// Floor transforms are local to the static glTF hierarchy. Shadow culling
+// needs the same world * instance product used by Babylon's vertex shader.
+// Leave the shared GLB matrices untouched for colour, history and mirrors.
+export function worldFloors(repeat, world) {
+  const result = new Float32Array(repeat.length);
+  const local = Matrix.Identity();
+  for (let j = 0; j < repeat.length; j += 16) {
+    Matrix.FromArrayToRef(repeat, j, local);
+    local.multiplyToArray(world, result, j);
+  }
+  return result;
+}
+
 export async function installArchitecture(scene, shadow, district = new Map(), playDetails = false) {
   const start = performance.now();
   const pack = await LoadAssetContainerAsync(base + 'frontages.glb', scene, { pluginExtension: '.glb' });
@@ -151,6 +166,9 @@ export async function installArchitecture(scene, shadow, district = new Map(), p
         if (!rings.has(section)) rings.set(section, floorTransforms(mesh.metadata?.gltf?.extras));
         const repeat = rings.get(section);
         copies = repeat.length / 16;
+        if (playDetails && !mesh.material.needAlphaBlending()) {
+          shadowBatch(mesh, worldFloors(repeat, mesh.computeWorldMatrix(true)), localBox(mesh));
+        }
         mesh.thinInstanceSetBuffer('matrix', repeat, 16, true);
         mesh.thinInstanceRefreshBoundingInfo();
       }

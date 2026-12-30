@@ -98,8 +98,11 @@ export function resolveMotion(name, stage, code, reconstruct = false) {
           ? `
       // Refresh low-contrast motion before it is smeared across frames.
       // Keep the old response on thin, high-contrast contours and at rest.
-      let movingDetail=smoothstep(0.12,1.8,travel)*(1.-edge);
-      let refresh=mix(response,max(response,0.38),movingDetail);`
+      // Midtone road grain and masonry lose contrast when previous
+      // samples dominate. Refresh them early but leave strong edges alone.
+      let localSpan=max(span.r,max(span.g,span.b));
+      let movingDetail=smoothstep(0.12,1.8,travel)*(1.-smoothstep(0.055,0.18,localSpan));
+      let refresh=mix(response,max(response,0.56),movingDetail);`
           : 'let refresh=response;'
       }
       let weight=select(refresh,1.0,outside || uniforms.factor>=1.);

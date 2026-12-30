@@ -28,6 +28,41 @@ export function freePlayWatch() {
   // boundary, so separate one missed refresh from two or more.
   const cadence = {};
   const byView = {};
+  const byWeather = {};
+  function summarize(groups) {
+    return Object.fromEntries(
+      Object.entries(groups).map(([key, v]) => [
+        key,
+        { ...v, fps: v.elapsedMs ? (1000 * v.intervals) / v.elapsedMs : null },
+      ])
+    );
+  }
+  // Use the previous submission for weather too. Keep the original
+  // byView buckets comparable even when switching between dry and wet.
+  function record(groups, key, intervalMs) {
+    const segment = (groups[key] ??= {
+      intervals: 0,
+      elapsedMs: 0,
+      over60: 0,
+      over100: 0,
+      maxMs: 0,
+      submitMsTotal: 0,
+      simulationMsTotal: 0,
+      indices: 0,
+      calls: 0,
+      reflectedFrames: 0,
+    });
+    segment.intervals++;
+    segment.elapsedMs += intervalMs;
+    if (intervalMs > 60) segment.over60++;
+    if (intervalMs > 100) segment.over100++;
+    segment.maxMs = Math.max(segment.maxMs, intervalMs);
+    segment.submitMsTotal += previous.submitMs;
+    segment.simulationMsTotal += previous.simulationMs;
+    segment.indices += previous.activeIndices ?? 0;
+    segment.calls += previousWork.calls ?? 0;
+    if (previous.reflectedMeshes > 0) segment.reflectedFrames++;
+  }
   const viewChanges = [];
   let transition;
   // Timestamp reads are delayed and can skip submissions. Aggregate only
@@ -186,26 +221,8 @@ export function freePlayWatch() {
             : transition
               ? 'viewChange'
               : [previous.vehicle ?? previous.mode, previous.camera, phase].join('/');
-          const segment = (byView[key] ??= {
-            intervals: 0,
-            elapsedMs: 0,
-            over60: 0,
-            over100: 0,
-            maxMs: 0,
-            submitMsTotal: 0,
-            simulationMsTotal: 0,
-            indices: 0,
-            calls: 0,
-          });
-          segment.intervals++;
-          segment.elapsedMs += intervalMs;
-          if (intervalMs > 60) segment.over60++;
-          if (intervalMs > 100) segment.over100++;
-          segment.maxMs = Math.max(segment.maxMs, intervalMs);
-          segment.submitMsTotal += previous.submitMs;
-          segment.simulationMsTotal += previous.simulationMs;
-          segment.indices += previous.activeIndices ?? 0;
-          segment.calls += previousWork.calls ?? 0;
+          record(byView, key, intervalMs);
+          if (previous.weather) record(byWeather, phase + '/' + previous.weather, intervalMs);
         }
         if (transition) {
           transition.intervalsMs.push(intervalMs);
@@ -331,12 +348,8 @@ export function freePlayWatch() {
         lightChanges,
         cadence,
         viewChanges,
-        byView: Object.fromEntries(
-          Object.entries(byView).map(([key, v]) => [
-            key,
-            { ...v, fps: v.elapsedMs ? (1000 * v.intervals) / v.elapsedMs : null },
-          ])
-        ),
+        byView: summarize(byView),
+        byWeather: summarize(byWeather),
         gpuScene: gpu.samples ? { ...gpu, meanMs: gpu.totalMs / gpu.samples } : null,
         render: render.samples
           ? {

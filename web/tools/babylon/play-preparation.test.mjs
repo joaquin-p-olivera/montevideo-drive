@@ -273,3 +273,23 @@ test('diagnostic follows the active bus, camera and actual lighting without losi
   for (let i = 1; i < 30; i++) add(5000 + 33 * i, i % 2 ? chase : taxi, 40);
   assert.equal(watch.report().viewChanges.length, 16);
 });
+
+test('dry and wet intervals follow the previous submission without splitting byView', () => {
+  const watch = freePlayWatch();
+  const add = (now, weather, reflectedMeshes) =>
+    watch.sample(
+      now,
+      1,
+      4,
+      { weather, night: true, reflectedMeshes },
+      { mode: 'drive', camera: 'drive', vehicle: 'taxi', x: 0, y: 0 }
+    );
+  add(0, 'clear', 0);
+  add(33, 'wet', 42);
+  add(146, 'clear', 0);
+  const { byWeather, byView } = watch.report();
+  assert.equal(byWeather['night/clear'].elapsedMs, 33);
+  assert.equal(byWeather['night/wet'].reflectedFrames, 1);
+  assert.equal(byWeather['night/wet'].over100, 1);
+  assert.equal(byView['taxi/drive/night'].elapsedMs, 146);
+});

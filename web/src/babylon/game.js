@@ -97,6 +97,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   settings.urban = urban;
   settings.detailedPlay = detailedPlay(params, settings);
+  settings.directResolve =
+    settings.detailedPlay && settings.temporal && settings.coverage && params.get('resolve') !== 'legacy';
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
@@ -203,7 +205,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
-        build: 'ge-v7.6',
+        build: 'ge-v7.7',
+        directResolve: !!settings.directResolve,
         trafficSim: document.documentElement.dataset.trafficSim,
         trafficReadyMs,
         trafficSteps: sim.traffic.kernel.steps,

@@ -1,14 +1,49 @@
+import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
+import { Frustum } from '@babylonjs/core/Maths/math.frustum.js';
 import { hidden } from './occlusion.js';
+
+// MirrorTexture reflects world positions before the camera transform.
+// Keep both sets of planes live when the wet road and a shop are visible.
+export function reflectionViews() {
+  const reflection = Matrix.Identity(),
+    projected = Matrix.Identity();
+  const pool = [Frustum.GetPlanes(projected), Frustum.GetPlanes(projected)];
+  const views = [];
+  function add(plane, camera) {
+    if (!plane) return;
+    Matrix.ReflectionToRef(plane, reflection);
+    reflection.multiplyToRef(camera, projected);
+    const planes = pool[views.length];
+    Frustum.GetPlanesToRef(projected, planes);
+    views.push(planes);
+  }
+  return (camera, road, shop) => {
+    views.length = 0;
+    add(road, camera);
+    add(shop, camera);
+    return views;
+  };
+}
+
+function outsideView(planes, x, y, z, w, h, d) {
+  for (const plane of planes) {
+    const n = plane.normal;
+    const far = n.x * x + n.y * y + n.z * z + plane.d;
+    if (far < -(Math.abs(n.x) * w + Math.abs(n.y) * h + Math.abs(n.z) * d)) return true;
+  }
+  return false;
+}
 
 // Traffic matrices are world transforms in the original survey frame.
 // Test a conservative world AABB, including rotations, scale and off-centre
 // parts. Keep geometry that can contribute to the directional shadow map.
 export function instanceView() {
-  let planes, light, cones, receivers;
+  let planes, light, cones, receivers, mirrors;
   let candidates = 0,
     rejected = 0,
     occluded = 0;
-  function begin(cameraPlanes, sunMatrix, walls, shadowPlanes) {
+  function begin(cameraPlanes, sunMatrix, walls, shadowPlanes, reflected) {
+    mirrors = reflected;
     receivers = shadowPlanes ?? cameraPlanes;
     cones = walls;
     planes = cameraPlanes;
@@ -27,20 +62,18 @@ export function instanceView() {
     const w = 1 + Math.abs(m[i]) * a + Math.abs(m[i + 4]) * b + Math.abs(m[i + 8]) * c;
     const h = 1 + Math.abs(m[i + 1]) * a + Math.abs(m[i + 5]) * b + Math.abs(m[i + 9]) * c;
     const d = 1 + Math.abs(m[i + 2]) * a + Math.abs(m[i + 6]) * b + Math.abs(m[i + 10]) * c;
-    let outside = false;
-    for (const plane of planes) {
-      const n = plane.normal;
-      const far = n.x * x + n.y * y + n.z * z + plane.d;
-      if (far >= -(Math.abs(n.x) * w + Math.abs(n.y) * h + Math.abs(n.z) * d)) continue;
-      outside = true;
-      break;
-    }
+    const outside = outsideView(planes, x, y, z, w, h, d);
     if (!outside && !cones?.length) return false;
+    // Main-camera occluders are not valid for reflections.
+    if (mirrors)
+      for (const other of mirrors) {
+        if (!outsideView(other, x, y, z, w, h, d)) return false;
+      }
     if (casts) {
       if (light?.direction) {
         // Babylon fits cascades only when binding the shadow target, after
         // actor submission. Previous-frame matrices are unsafe on a turn.
-        if (!outsideSweep(receivers, light, x, y, z, w, h, d)) return false;
+        if (!outsideSweep(receivers, light, x, y, z, w, h, d, mirrors)) return false;
       } else {
         if (!light || light[3] || light[7] || light[11] || light[15] !== 1) return false;
         if (!outsideSun(light, x, y, z, w, h, d)) return false;
@@ -59,7 +92,15 @@ export function instanceView() {
 // Intersect the swept box with each camera half-space along the direction
 // of sunlight. Only disjoint intervals prove that no visible receiver can
 // be reached. Include a filter border and the whole final cascade blend.
-export function outsideSweep(planes, light, x, y, z, w, h, d) {
+export function outsideSweep(planes, light, x, y, z, w, h, d, mirrors) {
+  if (!missesReceivers(planes, light, x, y, z, w, h, d)) return false;
+  if (mirrors)
+    for (const other of mirrors) {
+      if (!missesReceivers(other, light, x, y, z, w, h, d)) return false;
+    }
+  return true;
+}
+function missesReceivers(planes, light, x, y, z, w, h, d) {
   const ray = light.direction;
   let first = 0,
     last = Infinity;

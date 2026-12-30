@@ -1,3 +1,4 @@
+import '@babylonjs/core/ShadersWGSL/ShadersInclude/shadowsFragmentFunctions.js';
 import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
 import '@babylonjs/core/ShadersWGSL/ShadersInclude/lightVxUboDeclaration.js';
 import '@babylonjs/core/ShadersWGSL/ShadersInclude/lightUboDeclaration.js';
@@ -53,5 +54,31 @@ vDepthMetric{X}[$1]=(vPositionFromLight{X}[$1].z+light{X}.depthValues.x)/light{X
   );
   Object.assign(store, replacements);
   installed.add(store);
+  return true;
+}
+
+// Babylon selects full visibility *after* computing the entire PCSS filter
+// even when the blocker search is empty. Keep the search, the two kernels
+// and their taps identical. The map is single-level, so level zero also
+// avoids implicit derivatives after a non-uniform early return.
+export function skipEmptyPenumbra(store = ShaderStore.IncludesShadersStoreWGSL) {
+  const source = store.shadowsFragmentFunctions;
+  if (!source) return false;
+  const start = source.indexOf('fn computeShadowWithCSMPCSS(');
+  const end = source.indexOf('fn computeShadowWithPCSS(', start);
+  if (start < 0 || end < 0) return false;
+  const fn = source.slice(start, end);
+  const divide = 'var avgBlockerDepth: f32=sumBlockerDepth/numBlocker;';
+  const tap = 'textureSampleCompare(shadowTexture,shadowSampler,coords.xy,i32(coords.z),coords.w)';
+  if (
+    !fn.includes(divide) ||
+    !fn.includes(tap) ||
+    !fn.includes('return select(computeFallOff(shadow,clipSpace.xy,frustumEdgeFalloff),1.0,numBlocker<1.0);')
+  )
+    return false;
+  const optimized = fn
+    .replace(divide, 'if (numBlocker<1.0) { return 1.0; }\n' + divide)
+    .replace(tap, tap.replace('textureSampleCompare', 'textureSampleCompareLevel'));
+  store.shadowsFragmentFunctions = source.slice(0, start) + optimized + source.slice(end);
   return true;
 }

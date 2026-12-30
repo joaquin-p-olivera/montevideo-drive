@@ -114,3 +114,31 @@ test('a box outside the receiver volume still casts into it along the light ray'
   shadow.getLight = () => ({ direction: new Vector3(1, -1, 0) });
   assert.deepEqual(map.getCustomRenderList(0, [distant], 1), []);
 });
+
+test('slice by receiver depth with overlap and keep off-camera casters for mirrors', () => {
+  const { map, shadow, filter, tile } = setup([
+    Matrix.Scaling(0.001, 0.001, 1),
+    Matrix.Scaling(0.001, 0.001, 1),
+  ]);
+  const light = { direction: Vector3.Down() };
+  shadow.getLight = () => light;
+  shadow._viewSpaceFrustumsZ = [32, 108];
+  shadow.cascadeBlendPercentage = 0.14;
+  const planes = [
+    { normal: new Vector3(0, 0, 1), d: 0 },
+    { normal: new Vector3(0, 0, -1), d: 120 },
+    ...[Vector3.Left(), Vector3.Right(), Vector3.Up(), Vector3.Down()].map((normal) => ({ normal, d: 5 })),
+  ];
+  const all = [tile(0, 0, 8), tile(0, 0, 27), tile(0, 0, 60), tile(0, 40, 60)];
+  const list = (i) => map.getCustomRenderList(i, all, all.length);
+  filter.receivers(planes);
+  assert.deepEqual(list(0), all.slice(0, 2));
+  assert.deepEqual(list(1), all.slice(1));
+  light.direction = new Vector3(0, -1, -1);
+  assert.deepEqual(list(0), [all[0], all[1], all[3]]);
+  filter.receivers(planes, [planes]);
+  assert.deepEqual(list(0), all);
+  shadow._viewSpaceFrustumsZ = undefined;
+  filter.receivers(planes);
+  assert.deepEqual(list(1), all);
+});
