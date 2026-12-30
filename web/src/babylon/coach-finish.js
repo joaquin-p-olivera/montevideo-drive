@@ -1,4 +1,4 @@
-import { scars, flatten } from './crash-finish.js';
+import { scars, flatten, lampPower } from './crash-finish.js';
 import { coachDetail, chamber } from './coach-detail.js';
 import { droplets, windshield, roadFilm } from './road-film.js';
 import { Material } from '@babylonjs/core';
@@ -74,7 +74,7 @@ class CoachFinish extends CityMaterial {
     this.kind = kind;
     this.bounds = bounds;
     this.detail = coachDetail(mat.name);
-    this.chamber = chamber(mat.name);
+    this.chamber = chamber(mat.name) + (kind === 'lens' ? lampPower : '');
   }
   getClassName() {
     return 'CoachFinish';
@@ -84,6 +84,7 @@ class CoachFinish extends CityMaterial {
       ubo: [
         { name: 'carRoad', size: 4, type: 'vec4' },
         { name: 'damageCorners', size: 4, type: 'vec4' },
+        { name: 'doorStrength', size: 4, type: 'vec4' },
         { name: 'damageFrame', size: 4, type: 'vec4' },
         { name: 'carFilm', size: 4, type: 'vec4' },
       ],
@@ -95,7 +96,18 @@ class CoachFinish extends CityMaterial {
     const zones = wheel ? damage?.flats : damage?.zones;
     buffer.updateFloat4('damageCorners', zones?.[0] ?? 0, zones?.[1] ?? 0, zones?.[2] ?? 0, zones?.[3] ?? 0);
     if (wheel) buffer.updateFloat4('damageFrame', centerX, centerZ, Math.cos(heading), -Math.sin(heading));
-    else buffer.updateFloat4('damageFrame', zones?.[4] ?? 0, zones?.[5] ?? 0, 0, 0);
+    else if (this.kind === 'paint' || this.kind === 'glass') {
+      const marks = damage?.marks,
+        strength = damage?.strength;
+      buffer.updateFloat4('damageFrame', marks?.[0] ?? 0, marks?.[1] ?? 0, marks?.[2] ?? 0, marks?.[3] ?? 0);
+      buffer.updateFloat4(
+        'doorStrength',
+        strength?.[0] ?? 0,
+        strength?.[1] ?? 0,
+        strength?.[2] ?? 0,
+        strength?.[3] ?? 0
+      );
+    }
     const { speed = 0, front = 0.5, side = 0, detail = 1 } = roadFilm(scene);
     buffer.updateFloat4('carRoad', speed, front, side, detail);
     buffer.updateFloat4('carFilm', time, water, rain, scene.environmentIntensity);

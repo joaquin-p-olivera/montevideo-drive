@@ -1,10 +1,12 @@
+import { readFile } from 'node:fs/promises';
+import { assetStreams } from '../../src/babylon/asset-streams.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Mesh, NullEngine, Scene, VertexData } from '@babylonjs/core';
 import { createDrive } from '../../src/babylon/drive.js';
 import { vehicleBody } from '../../src/vehicle-contact.mjs';
 import { damageAt } from '../../src/crash-damage.mjs';
-import { crumple } from '../../src/babylon/crumple.js';
+import { crumple, deform } from '../../src/babylon/crumple.js';
 import { crashEffects } from '../../src/babylon/crash-effects.js';
 
 function car(model = 'gt', wall = Infinity) {
@@ -119,4 +121,101 @@ test('damaged suspension sags on the hit side, flat tyre slows and pulls the car
   assert.equal(a.bodyLift, b.bodyLift);
   assert.equal(a.y, -b.y);
   assert.equal(a.heading, -b.heading);
+});
+
+test('equal side impacts move the dent, preserve earlier hits and leave the opposite flank intact', () => {
+  const rear = damageAt(undefined, -0.9, 0.8, 12);
+  const front = damageAt(undefined, 0.9, 0.8, 12);
+  const both = damageAt(rear, 0.9, 0.8, 12);
+  const sheet = [-0.9, 0, 0.9].flatMap((x) => [x, 0.6, 0.83]);
+  function depth(hit) {
+    const out = [];
+    deform(sheet, out, hit);
+    return [2, 5, 8].map((i) => Math.round((sheet[i] - out[i]) * 1000));
+  }
+  assert.deepEqual(rear.zones, front.zones);
+  assert.deepEqual(depth(rear), [178, 0, 0]);
+  assert.deepEqual(depth(front), [0, 0, 178]);
+  assert.deepEqual(depth(both), [178, 0, 178]);
+  assert.deepEqual(depth(damageAt(undefined, -0.9, -0.8, 12)), [0, 0, 0]);
+  assert.equal(rear.contacts.length, 1);
+  const oblique = damageAt(undefined, 0.9, 0.8, 12, 0, { x: 3, z: 4 });
+  const out = [];
+  deform(sheet, out, oblique);
+  assert.ok(out[6] < 0.85 && out[8] > 0.66 && out[8] < 0.72);
+  let pileup = both;
+  for (let i = 0; i < 40; i++) pileup = damageAt(pileup, -2.2 + (i % 20) * 0.23, i < 20 ? 0.81 : -0.81, 3);
+  assert.ok(pileup.contacts.length <= 12);
+  assert.equal(pileup.contacts[0].depth, 1);
+});
+
+test('the bonnet buckles above the lens, the skirt drops, and original hard normals return on repair', (t) => {
+  const hit = damageAt(undefined, 2.1, 0.52, 12);
+  const out = [];
+  deform([1.8, 0.81, 0.52, 1.8, 0.58, 0.52, 1.8, 0.32, 0.52], out, hit);
+  assert.ok(out[0] < out[3] && out[3] < out[6]);
+  assert.ok(out[1] > 0.86 && out[4] < 0.58 && out[7] < 0.3);
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const root = new Mesh('Root', scene);
+  const part = new Mesh('panel', scene);
+  part.parent = root;
+  const data = new VertexData();
+  data.positions = [
+    1.8, 0.81, 0.52, 1.8, 0.81, 0.86, 2.1, 0.81, 0.52, 1.8, 0.81, 0.52, 2.1, 0.81, 0.52, 1.8, 0.56, 0.52,
+  ];
+  data.indices = [0, 1, 2, 3, 4, 5];
+  data.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1];
+  data.applyToMesh(part);
+  const normals = () => Array.from(part.getVerticesData('normal'));
+  const update = crumple(root);
+  update(hit);
+  const bent = normals();
+  assert.ok(bent[1] < 0.99 && bent[11] < -0.9);
+  for (let i = 0; i < bent.length; i += 3)
+    assert.ok(Math.abs(Math.hypot(...bent.slice(i, i + 3)) - 1) < 1e-5);
+  update(undefined);
+  assert.deepEqual(normals(), data.normals);
+});
+
+for (const name of ['hero-sedan', 'elysee-taxi']) {
+  test(name + ' paint peaks at the struck door and keeps both folds', async () => {
+    const bytes = await readFile(new URL('../../public/models/' + name + '.glb', import.meta.url));
+    const { parts } = assetStreams(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
+      true
+    );
+    const paint = parts.find((part) => part.name.toLowerCase() === 'paint').geometry.attributes.position
+      .array;
+    const out = paint.slice();
+    const rear = damageAt(undefined, -0.9, 0.8, 12);
+    const front = damageAt(undefined, 0.9, 0.8, 12);
+    const both = damageAt(rear, 0.9, 0.8, 12);
+    for (const [x, impact] of [
+      [-0.9, rear],
+      [0.9, front],
+    ]) {
+      deform(paint, out, impact);
+      let peak = 0;
+      for (let v = 0; v < paint.length; v += 3) {
+        if (paint[v + 2] - out[v + 2] > paint[peak + 2] - out[peak + 2]) peak = v;
+        if (paint[v + 2] < 0) assert.equal(out[v + 2], paint[v + 2]);
+      }
+      assert.ok(Math.abs(paint[peak] - x) < 0.1);
+      const dent = out[peak + 2];
+      assert.ok(paint[peak + 2] - dent > 0.17);
+      deform(paint, out, both);
+      assert.equal(out[peak + 2], dent);
+    }
+  });
+}
+
+test('the plate travels as a unit and the taxi reflector stays below the bonnet', () => {
+  const hit = damageAt(undefined, 2.15, 0.52, 12);
+  const rest = [2.21, 0.37, -0.24, 2.21, 0.46, 0, 2.21, 0.37, 0.24, 1.82, 0.833, 0.59, 1.82, 0.92, 0.59];
+  const out = [];
+  deform(rest, out, hit, false, true);
+  for (let i = 3; i < 9; i++) assert.ok(Math.abs(out[i] - rest[i] - (out[i % 3] - rest[i % 3])) < 1e-6);
+  assert.ok(out[10] < rest[10] && out[13] > rest[13]);
 });

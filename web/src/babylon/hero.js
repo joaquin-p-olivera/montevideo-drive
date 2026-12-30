@@ -77,7 +77,7 @@ function mount(pilot, root, triangles, front, rear) {
       ? brakes(root, pilot.vehicle === 'taxi')
       : null;
   const patches = calipers ? tyreShade(root, pilot.start.axles) : null;
-  const crash = crumple(shell);
+  const crash = crumple(shell, pilot.vehicle === 'taxi');
   function suspend(player) {
     crash(player.damage);
     patches?.(player);

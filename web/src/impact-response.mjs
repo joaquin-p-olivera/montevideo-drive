@@ -60,7 +60,10 @@ export class ImpactResponse {
     this.spin = clamp(this.spin - (impulse * arm) / inertia(shape), 3.5);
     const reach = shape.half * Math.abs(long) + shape.width * Math.abs(lat);
     const slide = Math.abs(speed * lat);
-    this.damage = damageAt(this.damage, long * reach + lat * arm, long * arm - lat * reach, change, slide);
+    this.damage = damageAt(this.damage, long * reach + lat * arm, long * arm - lat * reach, change, slide, {
+      x: long,
+      z: -lat,
+    });
     this.pulse(change, slide);
     if (free) {
       const d = (driver.deflection ??= { x: 0, y: 0, yaw: 0, vx: 0, vy: 0, omega: 0 });
@@ -84,7 +87,10 @@ export class ImpactResponse {
     const a = Number.isFinite(dx) ? dx * c + dy * s : Math.abs(lateral) > 0.82 ? 0 : Math.sign(speed) * 2.16;
     const b = Number.isFinite(dy) ? dx * s - dy * c : -lateral * 0.9;
     const normal = Math.sqrt(Math.max(0, speed * speed - after * after));
-    this.damage = damageAt(this.damage, a, b, normal, Math.abs(after));
+    this.damage = damageAt(this.damage, a, b, normal, Math.abs(after), {
+      x: (hit.nx ?? 0) * c + (hit.ny ?? 0) * s,
+      z: -lateral,
+    });
   }
   pulse(delta, slide) {
     this.energy = Math.max(this.energy, Math.min(1, delta / 7));
