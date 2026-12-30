@@ -41,3 +41,15 @@ test('the eastern bank turns inland after the point and rejoins the original fou
     }
   }
 });
+
+test('a trunk beyond the snapped survey edge sits on the correct sloping face', () => {
+  const p = {
+    count: 9,
+    getX: (i) => [520, 550, 600][i % 3],
+    getZ: (i) => -40 * Math.floor(i / 3),
+    getY: (i) => [-30, 10, 5][i % 3],
+  };
+  assert.equal(perimeterHeight(p, 550, 22), 10);
+  assert.equal(perimeterHeight(p, 560, 20), 9);
+  assert.equal(perimeterHeight(p, 590, 25), 6);
+});

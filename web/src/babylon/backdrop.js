@@ -46,8 +46,9 @@ export function perimeterTree() {
   const crown = tuft(-0.12, 0.71, -0.11, 0.78, 0.29, 0.77);
   crown.merge([tuft(0.48, 0.56, 0.03, 0.62, 0.22, 0.71), tuft(-0.39, 0.51, 0.29, 0.61, 0.18, 0.63)]);
   const trunk = CreateCylinderVertexData({
-    diameterTop: 0.062,
-    diameterBottom: 0.125,
+    // Keep the tapered stem visible against bright water at 400–550 m.
+    diameterTop: 0.14,
+    diameterBottom: 0.21,
     height: 0.62,
     tessellation: 5,
   });
