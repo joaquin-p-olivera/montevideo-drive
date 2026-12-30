@@ -1,5 +1,5 @@
 import { prepareTraffic } from '../traffic-kernel.mjs';
-import { freePlayWatch } from './solano-watch.js';
+import { freePlayWatch, observedView } from './solano-watch.js';
 import { preparePlay, prepareSolano } from './solano-review.js';
 import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
@@ -203,7 +203,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         warm: !!settings.preparePipelines,
         width: world.width,
         height: world.height,
-        build: 'ge-v7.5',
+        build: 'ge-v7.6',
         trafficSim: document.documentElement.dataset.trafficSim,
         trafficReadyMs,
         trafficSteps: sim.traffic.kernel.steps,
@@ -286,10 +286,22 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   function inspect(mode) {
     return sim.castCameras[Math.floor((mode - 1) / 2)]?.(mode % 2 ? 1 : 2);
   }
+  let observed;
   function present() {
     const camera = inspection && inspect(inspection);
     if (!camera) inspection = 0;
-    engine.setPose(sim.control.view() || camera || explore.pose());
+    const seat = sim.control.view();
+    const pose = seat || camera || explore.pose();
+    if (watch)
+      observed = observedView(
+        explore.state(),
+        settings.vehicle,
+        seat && sim.control.current(),
+        pose.eye,
+        inspection,
+        sim.control.angle()
+      );
+    engine.setPose(pose);
     engine.draw();
     monitor?.afterDraw();
   }
@@ -428,9 +440,10 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
           gpuMs,
           calls: engine.calls(),
           hour: settings.hour,
+          night: settings.night,
           weather: el('weather').value,
         },
-        explore.state(),
+        observed,
         start
       );
     }

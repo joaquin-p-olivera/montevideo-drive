@@ -134,6 +134,7 @@ test('prefetch is bounded, prioritises nearby meshes and drops stale work after 
 for (const [count, distance, limit] of [
   [12, 165, 4],
   [90, 500, 12],
+  [1000, 550, 12],
 ]) {
   test(`driving hides a block of ${count} immediately, spreads releases and cancels stale releases on reversal`, (t) => {
     const engine = new NullEngine(),

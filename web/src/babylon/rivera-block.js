@@ -1,3 +1,5 @@
+import { shadowBatch } from './cascade-culling.js';
+import { localBox } from './instance-view.js';
 import { prefetchKits, installKits, releaseUnusedMaps } from './kit-textures.js';
 import { Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
@@ -113,6 +115,10 @@ function layer(kit, shadow, finishes, sites, lod, trackStatic) {
   const parts = kit.meshes.filter((mesh) => mesh.getTotalVertices());
   const matrices = new Float32Array(sites.length * 16);
   let triangles = 0;
+  // Capture individual local bounds before Babylon expands them across
+  // instances. Keep every part of a kit when any part can reach the view.
+  const bounds = trackStatic ? [] : null;
+  const selected = trackStatic && new Uint32Array(sites.length);
   kit.addAllToScene();
   for (const mesh of parts) {
     // Each source has a single identity node in our right-handed scene.
@@ -128,7 +134,12 @@ function layer(kit, shadow, finishes, sites, lod, trackStatic) {
     mesh.name = model + ' ' + source.name + ' ' + lod;
     mesh.receiveShadows = source.name !== 'Pane';
     if (mesh.receiveShadows && lod < 2) shadow.addShadowCaster(mesh, false);
+    if (bounds) {
+      mesh.refreshBoundingInfo();
+      bounds.push(localBox(mesh));
+    }
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    if (bounds) shadowBatch(mesh, matrices, bounds.at(-1));
     // These sites never move. Babylon otherwise creates previousWorld
     // after the first draw, compiling another pipeline on first sight and
     // attributing motion to a different site when a tier is repacked.
@@ -141,12 +152,22 @@ function layer(kit, shadow, finishes, sites, lod, trackStatic) {
     meshes: parts,
     parts: parts.length,
     count: 0,
-    update() {
-      let count = 0;
-      for (const site of sites) {
-        if (site.lod === lod) site.matrix.copyToArray(matrices, 16 * count++);
+    update(view) {
+      let count = 0,
+        changed = false;
+      for (let i = 0; i < sites.length; i++) {
+        const site = sites[i];
+        if (site.lod !== lod) continue;
+        if (bounds && view && bounds.every((box) => view.skip(site.matrix.m, 0, box, lod < 2, true)))
+          continue;
+        if (!selected || count >= this.count || selected[count] !== i) {
+          if (selected) selected[count] = i;
+          site.matrix.copyToArray(matrices, 16 * count);
+          changed = true;
+        }
+        count++;
       }
-      if (!count && !this.count) return;
+      if (!changed && count === this.count) return;
       this.count = count;
       for (const mesh of parts) {
         mesh.setEnabled(count > 0);
@@ -217,7 +238,11 @@ export async function installBlock(scene, shadow, placements, trackStatic = fals
     illuminate(sun) {
       if (breeze) breeze.sun = sun;
     },
-    select(x, y) {
+    submit(view) {
+      if (!trackStatic) return;
+      for (const { layers } of groups.values()) for (const batch of layers) batch.update(view);
+    },
+    select(x, y, defer = false) {
       for (const { sites, layers } of groups.values()) {
         let dirty = false;
         for (const site of sites) {
@@ -225,7 +250,7 @@ export async function installBlock(scene, shadow, placements, trackStatic = fals
           if (lod !== site.lod) dirty = true;
           site.lod = lod;
         }
-        if (dirty) for (const batch of layers) batch.update();
+        if (dirty && !defer) for (const batch of layers) batch.update();
       }
     },
     stats() {

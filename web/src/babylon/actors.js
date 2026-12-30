@@ -1,3 +1,4 @@
+import { shadowBatch } from './cascade-culling.js';
 import { prepareTraffic } from '../traffic-kernel.mjs';
 import { FleetSurface } from './fleet-surfaces.js';
 import { personalSpace } from './personal-space.js';
@@ -371,6 +372,7 @@ function batch(scene, name, data, source, colors, radius, integral, parked, clos
   mesh.doNotSyncBoundingInfo = true;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.thinInstanceSetBuffer('matrix', matrix, 16, false);
+  if (casts) shadowBatch(mesh, matrix, bounds);
   if (tint) mesh.thinInstanceSetBuffer('color', tint, 4, false);
   let nearby;
   function pack(input, attributes, player, count) {
@@ -596,9 +598,9 @@ export async function createActors(
   // seat or a review camera). Pack from the original streams on every draw,
   // even when the camera turns without a simulation tick.
   let lastObserver;
-  function submit(planes, sun, cones) {
+  function submit(planes, sun, cones, receivers) {
     if (!lastObserver) return;
-    view?.begin(planes, sun, cones);
+    view?.begin(planes, sun, cones, receivers);
     near = far = 0;
     for (const upload of uploads) upload(lastObserver);
   }

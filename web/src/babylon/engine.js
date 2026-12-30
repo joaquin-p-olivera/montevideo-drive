@@ -527,12 +527,18 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   let wet = true,
     ao;
   const staticView = settings.spatial && pilot?.trackStatic && cascades ? instanceView() : null;
+  if (staticView) pilot.deferStatic = true;
   if (settings.spatial && pilot?.actors) {
     const planes = Frustum.GetPlanes(camera.getTransformationMatrix());
+    // Colour can see to the horizon. Only receivers in the last shadow split
+    // can see a caster. Limit the receiver volume, never the caster distance.
+    const far = planes[1].clone();
+    const receivers = cascades ? planes.map((p, i) => (i === 1 ? far : p)) : undefined;
     // Registered after shopMirror selects its pane. A reflected view can
     // see behind the driver, so preserve the full fleet for either mirror.
     scene.onBeforeRenderObservable.add(() => {
       if ((wet && planar) || paneStats?.() || warming) {
+        pilot.view.receivers?.();
         if (staticView) {
           staticView.begin();
           pilot.rig.submitStatic();
@@ -543,12 +549,17 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       camera.getViewMatrix();
       camera.getProjectionMatrix();
       Frustum.GetPlanesToRef(camera.getTransformationMatrix(), planes);
+      if (receivers) {
+        far.normal.copyFrom(planes[1].normal);
+        far.d = shadow.shadowMaxZ + 12 - Vector3.Dot(far.normal, camera.position);
+        pilot.view.receivers?.(receivers);
+      }
       if (staticView) {
-        staticView.begin(planes, light);
+        staticView.begin(planes, light, undefined, receivers);
         pilot.rig.submitStatic(staticView);
       }
       const cones = pilot.view.blockers?.(camera.position, planes);
-      pilot.actors.submit(planes, cascades ? light : shadow.getTransformMatrix()?.m, cones);
+      pilot.actors.submit(planes, cascades ? light : shadow.getTransformMatrix()?.m, cones, receivers);
     });
   }
   if (enhanced) {
@@ -678,7 +689,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     pilot?.view?.prefetch?.();
     engine.beginFrame();
-    scene.render();
+    try {
+      scene.render();
+    } finally {
+      pilot?.view?.restoreCounts?.();
+    }
     engine.endFrame();
     if (!warming) display?.draw();
     bindings?.afterFrame();
@@ -824,6 +839,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
               ]
             : [];
           if (prepareGame && ['gt', 'taxi'].includes(pilot.vehicle)) variants.push(pilot.rig.prepareTrails());
+          if (prepareGame && pilot.rig.prepareMist) variants.push(pilot.rig.prepareMist());
           const prime = () =>
             prepareInstances(
               scene,

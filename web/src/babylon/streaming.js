@@ -167,7 +167,7 @@ export function streaming(
     focus,
     compactIndexBytesSaved = 0,
     backdropTiles = 0;
-  // Pin a single return view, never the path travelled by the drone.
+  // Pin a single return view, never the path travelled by a bus or drone.
   // Small meshes first: each Babylon upload has a fixed setup cost.
   const landing = new Set();
   let landingBytes = 0,
@@ -317,6 +317,10 @@ export function streaming(
     pending.length = retiring.length = 0;
     let retained = 0;
     const batchRelease = returning || dispersing;
+    // Share the old 96 MiB return + 32 MiB retirement envelopes. On a
+    // jump, otherwise unused space can absorb one block of disabled tiles
+    // instead of disposing hundreds of Babylon meshes in a single frame.
+    const releaseBudget = batchRelease ? 128 * 1024 * 1024 - landingBytes : 8 * 1024 * 1024;
     const { x, z } = center;
     const mirrorRange = reflectionReach[level];
     const reflect = dynamicReflection.slice(),
@@ -354,8 +358,8 @@ export function streaming(
         if (
           smoothUploads &&
           (batchRelease || d2 < (range + 85) ** 2) &&
-          retiring.length < (batchRelease ? 512 : 64) &&
-          retained + tile.bytes <= (batchRelease ? 32 : 8) * 1024 * 1024
+          retiring.length < (batchRelease ? 1536 : 64) &&
+          retained + tile.bytes <= releaseBudget
         ) {
           if (tile.enabled) tile.mesh.setEnabled(false);
           tile.enabled = false;
@@ -398,6 +402,8 @@ export function streaming(
   }
   return {
     select,
+    receivers: culling?.receivers,
+    restoreCounts: culling?.restoreCounts,
     blockers: (eye, planes) => blockers(activeWalls, eye, planes),
     prefetch: smoothUploads ? prefetch : undefined,
     work: () => ({

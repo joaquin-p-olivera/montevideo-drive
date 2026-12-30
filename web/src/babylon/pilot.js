@@ -52,13 +52,13 @@ export async function buceo(canvas, settings) {
       ? { ...player, mode: 'drone', x: seat.eye[0] - 116, y: 188 - seat.eye[2], z: seat.eye[1] + 15 }
       : pilot.explore?.state();
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
-    // Scripted review cameras and the bus seat also use a drone pose.
-    // Only the actual free camera has a stationary point to return to.
-    const drone = personal && observer?.mode === 'drone';
-    if (pilot.rig.place(player, clock, level, observer) || drone !== flying) {
-      flying = drone;
+    // A bus takes over the camera while the player's car stays parked.
+    // Keep one bounded return area across the entire bus/drone excursion.
+    const away = !!seat || (personal && observer?.mode === 'drone');
+    if (pilot.rig.place(player, clock, level, observer) || away !== flying) {
+      flying = away;
       const center = pilot.rig.focus;
-      pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y, drone);
+      pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y, away);
       centerSun(pilot.light, pilot.rig.shadowFocus, pilot.shadowResolution);
     }
     pilot.sky?.update(player, clock, control?.current());

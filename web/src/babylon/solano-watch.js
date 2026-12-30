@@ -1,3 +1,20 @@
+// The bus moves independently of the parked car. Capture the actual eye
+// chosen by Play and keep the controlled body separate from camera offsets.
+export function observedView(player, vehicle, bus, eye, inspection, angle) {
+  const mode = bus ? 'bus' : player.mode;
+  const camera = bus ? 'bus-' + angle : inspection ? 'inspection' : mode;
+  return {
+    mode,
+    camera,
+    vehicle: bus ? 'bus-' + bus.model : mode === 'drive' ? vehicle : null,
+    x: bus ? bus.body.x : player.x,
+    y: bus ? bus.body.y : player.y,
+    eyeX: Math.round(eye[0] - 116),
+    eyeY: Math.round(188 - eye[2]),
+    eyeZ: Math.round(eye[1] + 15),
+  };
+}
+
 // Free play has no fixed end. Retain bounded examples and totals, never
 // inputs, saved state, or a continuous path through the city.
 export function freePlayWatch() {
@@ -10,6 +27,9 @@ export function freePlayWatch() {
   // Aggregate only. The old >50 counter straddles a 60 Hz refresh
   // boundary, so separate one missed refresh from two or more.
   const cadence = {};
+  const byView = {};
+  const viewChanges = [];
+  let transition;
   // Timestamp reads are delayed and can skip submissions. Aggregate only
   // new samples, without attributing them to the current simulation step.
   const gpu = { samples: 0, totalMs: 0, overBudget: 0, maxMs: 0 };
@@ -34,7 +54,7 @@ export function freePlayWatch() {
   const pipelines = { created: 0, frames: 0, examples: [] };
   return {
     reset() {
-      previous = previousWork = lastPipeline = lastReturn = lightChange = undefined;
+      previous = previousWork = lastPipeline = lastReturn = lightChange = transition = undefined;
     },
     sample(now, simulationMs, submitMs, work, state, start = now) {
       const delta = (key) =>
@@ -60,7 +80,13 @@ export function freePlayWatch() {
         frame: frames++,
         now,
         mode: state.mode,
+        vehicle: state.vehicle,
+        camera: state.camera,
+        eyeX: state.eyeX,
+        eyeY: state.eyeY,
+        eyeZ: state.eyeZ,
         hour: work.hour,
+        night: work.night,
         weather: work.weather,
         x: Math.round(state.x),
         y: Math.round(state.y),
@@ -83,6 +109,33 @@ export function freePlayWatch() {
       };
       if (previous) {
         const intervalMs = now - previous.now;
+        const changed = previous.vehicle !== current.vehicle || previous.camera !== current.camera;
+        const viewDistance = Math.round(
+          Math.hypot(
+            (current.eyeX ?? current.x) - (previous.eyeX ?? previous.x),
+            (current.eyeY ?? current.y) - (previous.eyeY ?? previous.y),
+            (current.eyeZ ?? 0) - (previous.eyeZ ?? 0)
+          )
+        );
+        if (changed) {
+          transition = {
+            frame: current.frame,
+            elapsedMs: elapsedMs + intervalMs,
+            from: previous.vehicle ?? previous.mode,
+            to: current.vehicle ?? current.mode,
+            fromCamera: previous.camera,
+            toCamera: current.camera,
+            viewDistance,
+            uploads: current.uploads,
+            evictions: current.evictions,
+            streamMs: current.streamMs,
+            reused: work.reused,
+            reservedBytes: work.landingBytes,
+            intervalsMs: [],
+          };
+          if (viewChanges.length === 16) viewChanges.shift();
+          viewChanges.push(transition);
+        }
         // Input handlers can force an extra presentation between samples.
         // Keep both sides, even if the RAF gap itself stays below 100 ms.
         if (current.uploads >= 32 || current.evictions >= 32 || current.streamMs >= 8) {
@@ -90,6 +143,10 @@ export function freePlayWatch() {
             frame: current.frame,
             mode: current.mode,
             previousMode: previous.mode,
+            vehicle: current.vehicle,
+            previousVehicle: previous.vehicle,
+            camera: current.camera,
+            viewDistance,
             distance: Math.round(Math.hypot(current.x - previous.x, current.y - previous.y)),
             intervalMs,
             uploads: current.uploads,
@@ -120,15 +177,51 @@ export function freePlayWatch() {
         }
         // Attribute the interval to the submission that preceded it.
         // Keep abrupt changes separate without altering the overall FPS.
+        // Separate the switch and its first two presentations from steady
+        // driving, while retaining every interval in the global totals.
+        if (previous.camera) {
+          const phase = previous.night ? 'night' : 'day';
+          const key = lightChange
+            ? 'lightingChange'
+            : transition
+              ? 'viewChange'
+              : [previous.vehicle ?? previous.mode, previous.camera, phase].join('/');
+          const segment = (byView[key] ??= {
+            intervals: 0,
+            elapsedMs: 0,
+            over60: 0,
+            over100: 0,
+            maxMs: 0,
+            submitMsTotal: 0,
+            simulationMsTotal: 0,
+            indices: 0,
+            calls: 0,
+          });
+          segment.intervals++;
+          segment.elapsedMs += intervalMs;
+          if (intervalMs > 60) segment.over60++;
+          if (intervalMs > 100) segment.over100++;
+          segment.maxMs = Math.max(segment.maxMs, intervalMs);
+          segment.submitMsTotal += previous.submitMs;
+          segment.simulationMsTotal += previous.simulationMs;
+          segment.indices += previous.activeIndices ?? 0;
+          segment.calls += previousWork.calls ?? 0;
+        }
+        if (transition) {
+          transition.intervalsMs.push(intervalMs);
+          if (transition.intervalsMs.length === 3) transition = undefined;
+        }
         const bucket = lightChange
           ? 'lightingChange'
-          : previous.mode !== 'drive'
-            ? 'other'
-            : previous.uploads == null
-              ? 'driveUnknown'
-              : previous.uploads > 0
-                ? 'driveUploading'
-                : 'driveResident';
+          : previous.mode === 'bus'
+            ? 'bus'
+            : previous.mode !== 'drive'
+              ? 'other'
+              : previous.uploads == null
+                ? 'driveUnknown'
+                : previous.uploads > 0
+                  ? 'driveUploading'
+                  : 'driveResident';
         const group = (cadence[bucket] ??= {
           intervals: 0,
           elapsedMs: 0,
@@ -237,6 +330,13 @@ export function freePlayWatch() {
         droneReturns,
         lightChanges,
         cadence,
+        viewChanges,
+        byView: Object.fromEntries(
+          Object.entries(byView).map(([key, v]) => [
+            key,
+            { ...v, fps: v.elapsedMs ? (1000 * v.intervals) / v.elapsedMs : null },
+          ])
+        ),
         gpuScene: gpu.samples ? { ...gpu, meanMs: gpu.totalMs / gpu.samples } : null,
         render: render.samples
           ? {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freePlayWatch } from '../../src/babylon/solano-watch.js';
+import { freePlayWatch, observedView } from '../../src/babylon/solano-watch.js';
 import { playBindings, prepareHidden, pipelineProbe } from '../../src/babylon/play-preparation.js';
 
 test('preparation waits for both hidden motion passes and restores normal draws', async () => {
@@ -221,4 +221,55 @@ test('free drive counts only new valid GPU timestamps and reports instance savin
   assert.equal(render.meanCalls, 12);
   assert.equal(render.meanIndices, 300);
   assert.equal(render.rejected, 20);
+});
+
+test('diagnostic follows the active bus, camera and actual lighting without losing switch intervals', () => {
+  const watch = freePlayWatch();
+  const parked = { mode: 'drive', x: 0, y: 0 };
+  const bus = { model: 'diesel', body: { x: 320, y: 0 } };
+  const taxi = observedView(parked, 'taxi', null, [116, 0, 188], 0);
+  const chase = observedView(parked, 'taxi', bus, [416, 0, 188], 0, 0);
+  const cabin = observedView(parked, 'taxi', bus, [436, 0, 188], 0, 1);
+  const add = (now, state, count) =>
+    watch.sample(
+      now,
+      1,
+      4,
+      {
+        hour: 22,
+        night: true,
+        uploadedTiles: count,
+        evictedTiles: 0,
+        streamMs: count,
+        uploadMs: count,
+        calls: 12,
+      },
+      state
+    );
+  add(0, taxi, 0);
+  add(33, taxi, 0);
+  add(66, chase, 40);
+  add(280, chase, 40);
+  add(313, chase, 40);
+  add(346, chase, 40);
+  add(379, cabin, 40);
+  const r = watch.report();
+  assert.equal(r.bursts[0].distance, 320);
+  assert.equal(r.bursts[0].viewDistance, 300);
+  assert.equal(r.worst.x, 320);
+  assert.equal(r.worst.vehicle, 'bus-diesel');
+  assert.equal(r.lastFrame.eyeX, 320);
+  assert.equal(r.viewChanges[1].toCamera, 'bus-1');
+  assert.deepEqual(r.viewChanges[0].intervalsMs, [33, 214, 33]);
+  assert.equal(r.byView['bus-diesel/bus-0/night'].intervals, 1);
+  assert.equal(r.byView.viewChange.over100, 1);
+  assert.equal(
+    Object.values(r.byView).reduce((s, b) => s + b.elapsedMs, 0),
+    379
+  );
+  watch.reset();
+  add(5000, taxi, 40);
+  assert.equal(watch.report().viewChanges.length, 2);
+  for (let i = 1; i < 30; i++) add(5000 + 33 * i, i % 2 ? chase : taxi, 40);
+  assert.equal(watch.report().viewChanges.length, 16);
 });

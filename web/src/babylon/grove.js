@@ -1,3 +1,4 @@
+import { shadowBatch } from './cascade-culling.js';
 import { localBox } from './instance-view.js';
 import { CityMaterial } from './city-material.js';
 import { lowerCrown, rootCollar } from './street-grove.js';
@@ -388,6 +389,7 @@ function batch(
   const matrices = new Float32Array(source.count * 16);
   const colors = source.instanceColor && new Float32Array(source.count * 4);
   mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+  shadowBatch(mesh, matrices, bounds);
   // Compaction reassigns slots. Static instances need their own current
   // transform as history, never the previous occupant of that slot.
   if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);

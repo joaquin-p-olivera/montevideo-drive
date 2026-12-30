@@ -78,6 +78,15 @@ export function surfaceSamples(scene, materials, ground) {
   return samples;
 }
 
+const intermittent = new Set([
+  'Street lamp glow',
+  'Left indicator',
+  'Right indicator',
+  'Mate',
+  'Termo',
+  'Bombilla',
+]);
+
 export function prepareInstances(scene, draw, warmPlay = false, variants = []) {
   // Empty batches retain one zero matrix. Use their real vertex layouts
   // after actor culling and restore the culling decision before returning.
@@ -129,6 +138,12 @@ export function prepareInstances(scene, draw, warmPlay = false, variants = []) {
       }
       if (warmPlay && mesh.name === 'npc-glass' && mesh.hasThinInstances) force(mesh);
       if (warmPlay && mesh.name === 'Luminaires') enable(mesh);
+      // The first turn, pedestrian props and the two lamp passes otherwise
+      // compile synchronously while driving. Restore even a disabled parent.
+      if (warmPlay && intermittent.has(mesh.name)) {
+        for (let node = mesh.parent; node; node = node.parent) enable(node);
+        force(mesh);
+      }
       if ((mesh.name === 'verge-grass' || mesh.name === 'npc-lamp') && mesh.hasThinInstances) enable(mesh);
     }
   });

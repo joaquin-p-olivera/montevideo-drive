@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { BoundingBox } from '@babylonjs/core/Culling/boundingBox.js';
 import { Observable } from '@babylonjs/core/Misc/observable.js';
-import { cascadeCulling } from '../../src/babylon/cascade-culling.js';
+import { cascadeCulling, shadowBatch } from '../../src/babylon/cascade-culling.js';
 
 function setup(matrices) {
   const map = { getRenderWidth: () => 1536, onAfterUnbindObservable: new Observable() };
@@ -80,4 +80,37 @@ test('Play culls only static tiles outside the current directional projection', 
   assert.deepEqual(map.getCustomRenderList(0, [actor, tile], 2), [actor, tile]);
   transform = Matrix.PerspectiveFovLH(1, 1, 0.1, 100);
   assert.equal(map.getCustomRenderList(0, [actor, tile], 2), null);
+});
+
+test('thin caster prefixes are layer-specific and never affect the following colour or reflection pass', () => {
+  const { map, shadow, filter } = setup([Matrix.Identity(), Matrix.Scaling(0.01, 0.01, 1)]);
+  shadow.getLight = () => ({ direction: Vector3.Down() });
+  const moving = { thinInstanceCount: 3, isEnabled: () => true, getTotalIndices: () => 30 };
+  const stream = new Float32Array(48);
+  for (const [i, x] of [0, 50, 140].entries()) Matrix.Translation(x, 0, 0).copyToArray(stream, i * 16);
+  shadowBatch(moving, stream, { a: 1, b: 1, c: 1 });
+  filter.receivers([]);
+  assert.deepEqual(map.getCustomRenderList(0, [moving], 1), [moving]);
+  assert.equal(moving.thinInstanceCount, 1);
+  assert.deepEqual(map.getCustomRenderList(1, [moving], 1), [moving]);
+  assert.equal(moving.thinInstanceCount, 2);
+  map.onAfterUnbindObservable.notifyObservers();
+  assert.equal(moving.thinInstanceCount, 3);
+  filter.receivers();
+  assert.deepEqual(map.getCustomRenderList(0, [moving], 1), [moving]);
+  assert.equal(moving.thinInstanceCount, 3);
+  filter.receivers([]);
+  stream[12] = 100;
+  assert.deepEqual(map.getCustomRenderList(0, [moving], 1), []);
+  assert.equal(moving.thinInstanceCount, 3);
+});
+
+test('a box outside the receiver volume still casts into it along the light ray', () => {
+  const { map, shadow, filter, tile } = setup([Matrix.Scaling(0.001, 0.001, 1), Matrix.Identity()]);
+  const distant = tile(100, 0, 0);
+  filter.receivers([{ normal: new Vector3(-1, 0, 0), d: 20 }]);
+  shadow.getLight = () => ({ direction: new Vector3(-1, -1, 0) });
+  assert.deepEqual(map.getCustomRenderList(0, [distant], 1), [distant]);
+  shadow.getLight = () => ({ direction: new Vector3(1, -1, 0) });
+  assert.deepEqual(map.getCustomRenderList(0, [distant], 1), []);
 });

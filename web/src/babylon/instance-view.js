@@ -4,11 +4,12 @@ import { hidden } from './occlusion.js';
 // Test a conservative world AABB, including rotations, scale and off-centre
 // parts. Keep geometry that can contribute to the directional shadow map.
 export function instanceView() {
-  let planes, light, cones;
+  let planes, light, cones, receivers;
   let candidates = 0,
     rejected = 0,
     occluded = 0;
-  function begin(cameraPlanes, sunMatrix, walls) {
+  function begin(cameraPlanes, sunMatrix, walls, shadowPlanes) {
+    receivers = shadowPlanes ?? cameraPlanes;
     cones = walls;
     planes = cameraPlanes;
     light = sunMatrix;
@@ -39,7 +40,7 @@ export function instanceView() {
       if (light?.direction) {
         // Babylon fits cascades only when binding the shadow target, after
         // actor submission. Previous-frame matrices are unsafe on a turn.
-        if (!outsideSweep(planes, light, x, y, z, w, h, d)) return false;
+        if (!outsideSweep(receivers, light, x, y, z, w, h, d)) return false;
       } else {
         if (!light || light[3] || light[7] || light[11] || light[15] !== 1) return false;
         if (!outsideSun(light, x, y, z, w, h, d)) return false;
@@ -58,7 +59,7 @@ export function instanceView() {
 // Intersect the swept box with each camera half-space along the direction
 // of sunlight. Only disjoint intervals prove that no visible receiver can
 // be reached. Include a filter border and the whole final cascade blend.
-function outsideSweep(planes, light, x, y, z, w, h, d) {
+export function outsideSweep(planes, light, x, y, z, w, h, d) {
   const ray = light.direction;
   let first = 0,
     last = Infinity;

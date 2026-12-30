@@ -1,3 +1,4 @@
+import { shadowBatch } from './cascade-culling.js';
 import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
 import { localBox } from './instance-view.js';
@@ -154,6 +155,7 @@ function layer(meshes, sites, trackStatic) {
     mesh.receiveShadows = true;
     mesh.setEnabled(false);
     mesh.thinInstanceSetBuffer('matrix', transforms, 16, false);
+    if (bounds) shadowBatch(mesh, transforms, bounds[meshes.indexOf(mesh)]);
     if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', transforms, 16, false);
   }
   let previous = -1,

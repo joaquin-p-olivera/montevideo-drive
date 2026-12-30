@@ -1,3 +1,4 @@
+import { shadowBatch } from './cascade-culling.js';
 import { localBox } from './instance-view.js';
 import { wheelMist } from './wheel-mist.js';
 import { weatherCar, roadFilm } from './road-film.js';
@@ -87,6 +88,7 @@ export function templates(scene, instances, texture, study = false, trackStatic 
     }
     const tint = (grass || source.instanceColor) && new Float32Array(matrices.length / 4);
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    if (!glass) shadowBatch(mesh, matrices, bounds);
     // Compaction reassigns slots. Static instances need their own current
     // transform as history, never the previous occupant of that slot.
     if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);
@@ -249,7 +251,7 @@ export function rig(scene, pilot, texture) {
       lastLevel = level;
       pilot.grass?.update({ x: observer.x, y: observer.z, z: -observer.y });
       pilot.store?.select(observer.x, observer.y);
-      pilot.fitted?.select(observer.x, observer.y);
+      pilot.fitted?.select(observer.x, observer.y, pilot.deferStatic);
       pilot.architecture?.select(observer.x, observer.y);
       near = pilot.riveraModels?.select(observer.x, observer.y) ?? 0;
       far = 0;
@@ -283,8 +285,10 @@ export function rig(scene, pilot, texture) {
       if (!Number.isFinite(lastX)) return;
       for (const p of plants) if (p.clip) p.select(lastX, lastY, [100, 148, 204, 245, 148][lastLevel], view);
       pilot.riveraModels?.submit(view);
+      pilot.fitted?.submit(view);
     },
     prepareTrails: trails.prepare,
+    prepareMist: mist?.prepare,
     parent,
     floor,
     focus,
