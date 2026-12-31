@@ -2,7 +2,7 @@ import { cascadeCulling } from './cascade-culling.js';
 import { distant } from './horizon.js';
 import { sectorCache } from './sectors.js';
 import { wallFaces, blockers } from './occlusion.js';
-import { splitDense } from './spatial.js';
+import { bindCameraBounds, cameraBounds, splitDense } from './spatial.js';
 import { Mesh, SubMesh, VertexData } from '@babylonjs/core';
 
 const reach = [105, 157, 218, 260, 157];
@@ -86,7 +86,7 @@ function describe({ g, materials }) {
   return { left, right, top, bottom, g, materials, bytes, mesh: null, backdrop: distant(g.kind) };
 }
 
-export function upload(scene, { g, materials, split }) {
+export function upload(scene, { g, materials, split, cameraBoxes }) {
   const mesh = new Mesh(g.kind, scene);
   const data = new VertexData();
   data.positions = g.positions;
@@ -104,6 +104,7 @@ export function upload(scene, { g, materials, split }) {
   mesh.material = materials.get(g.kind);
   mesh.receiveShadows = !distant(g.kind);
   mesh.freezeWorldMatrix();
+  if (cameraBoxes) bindCameraBounds(mesh, cameraBoxes);
   return mesh;
 }
 
@@ -142,6 +143,7 @@ export function streaming(
   if (spatial) {
     for (const tile of tiles) {
       tile.split = splitDense(tile.g, tile);
+      tile.cameraBoxes = cameraBounds(tile);
       if (tile.split) splitTiles++;
       if (tile.g.kind === 'brick' || tile.g.kind === 'plaster') {
         tile.faces = wallFaces(tile.g);
