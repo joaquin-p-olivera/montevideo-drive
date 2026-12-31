@@ -1,6 +1,14 @@
 import { WebGPUCacheBindGroups } from '@babylonjs/core/Engines/WebGPU/webgpuCacheBindGroups.js';
 import { studyBindings } from './solano-preparation.js';
 
+export function presentationPrime(signal, render) {
+  return () => {
+    // A frame may resolve just before recovery aborts the next pass.
+    signal?.throwIfAborted();
+    render();
+  };
+}
+
 // Babylon 9 can skip a draw while its pipeline compiles. Allow this only
 // behind loading. The visible scene, including its first checked frame,
 // always uses normal synchronous draws for any remaining variants.

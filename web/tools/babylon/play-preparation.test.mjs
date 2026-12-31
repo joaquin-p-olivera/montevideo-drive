@@ -1,7 +1,49 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freePlayWatch, observedView } from '../../src/babylon/solano-watch.js';
-import { playBindings, prepareHidden, pipelineProbe } from '../../src/babylon/play-preparation.js';
+import { presentationFrame } from '../../src/babylon/frame-check.js';
+import {
+  playBindings,
+  prepareHidden,
+  presentationPrime,
+  pipelineProbe,
+} from '../../src/babylon/play-preparation.js';
+
+for (const route of ['direct', 'prepareHidden']) {
+  test(`${route} checks for recovery after the first frame resolves and before the second prime`, async (t) => {
+    const frames = [];
+    globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+    t.after(() => delete globalThis.requestAnimationFrame);
+    for (const abort of [false, true]) {
+      const startup = new AbortController();
+      const engine = { asynchronousPipelineCreation: false, areAllEffectsReady: () => true };
+      let submits = 0;
+      const prime = presentationPrime(startup.signal, () => submits++);
+      const next = () => presentationFrame(startup.signal);
+      async function direct() {
+        prime();
+        await next();
+        prime();
+        await next();
+      }
+      const pending = route === 'direct' ? direct() : prepareHidden(engine, prime, 2, next);
+      assert.equal(submits, 1);
+      frames.shift()();
+      // Resolve the callback, then abort in the same turn before the await resumes.
+      if (abort) {
+        startup.abort();
+        await assert.rejects(pending, (error) => error === startup.signal.reason);
+      } else {
+        await Promise.resolve();
+        frames.shift()();
+        await pending;
+      }
+      assert.equal(submits, abort ? 1 : 2);
+      assert.equal(frames.length, 0);
+      assert.equal(engine.asynchronousPipelineCreation, false);
+    }
+  });
+}
 
 test('preparation waits for both hidden motion passes and restores normal draws', async () => {
   let waiting = 0,

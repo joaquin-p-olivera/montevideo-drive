@@ -12,7 +12,7 @@ import {
   studyBindings,
 } from './solano-preparation.js';
 import { solanoDay } from './solano-day.js';
-import { prepareHidden, playBindings, pipelineProbe } from './play-preparation.js';
+import { prepareHidden, presentationPrime, playBindings, pipelineProbe } from './play-preparation.js';
 import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
 import { historySample, resolveMotion, detailMotion, limitJitter } from './play-history.js';
@@ -874,16 +874,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             : [];
           if (prepareGame && ['gt', 'taxi'].includes(pilot.vehicle)) variants.push(pilot.rig.prepareTrails());
           if (prepareGame && pilot.rig.prepareMist) variants.push(pilot.rig.prepareMist());
-          const prime = () => {
-            // A frame may resolve just before recovery aborts the next pass.
-            signal?.throwIfAborted();
+          const prime = presentationPrime(signal, () => {
             prepareInstances(
               scene,
               paneStats ? () => paneStats.prime(draw, samples) : draw,
               prepareGame,
               variants
             );
-          };
+          });
           // Motion vectors require a second pass with previous matrices.
           const passes = motionAA ? 2 : 1;
           if (!prepareGame) {
