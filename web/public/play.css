@@ -43,6 +43,7 @@ input{accent-color:var(--sea);cursor:pointer}
 #effects{gap:6px;font-size:13px}
 @media(max-width:900px){#credits{display:none}#volume{display:none}#hint{left:18px;transform:none}}
 .sources{font-size:14px;line-height:1.7;color:#e1ebf0;max-width:46ch}
+.sources[open]{background:var(--glass);border-radius:10px;padding:0 10px 10px;box-sizing:border-box}
 .sources summary{width:fit-content;cursor:pointer;color:var(--sea);font-weight:650;padding:10px 0}
 .sources :focus-visible{outline:2px solid var(--sea);outline-offset:3px}
 #loading .sources{display:none}
