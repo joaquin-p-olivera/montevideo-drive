@@ -95,3 +95,29 @@ export function inletVanes(data) {
   }
   Object.assign(data, { positions, normals, colors, indices });
 }
+
+// Shape the GT bumper highlight on the existing 35 mm rows. The lip faces
+// the sky below the plate recess and rolls into shadow above the diffuser.
+// Keep the GLB normals intact so a second assembly starts from the same data.
+export function gtBumper(data) {
+  const { positions, colors } = data;
+  const normals = (data.normals = data.normals.slice());
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i];
+    const y = positions[i + 1];
+    if (x >= -1.89 || y >= 0.65 || normals[i] >= 0) continue;
+    const z = positions[i + 2];
+    const wrap = Math.min(1, (-x - 1.89) / 0.17) * -normals[i];
+    const height = y + 0.021 * z * z;
+    const lip = Math.max(0, 1 - Math.abs(height - 0.478) / 0.069);
+    const seam = Math.max(0, 1 - Math.abs(height - 0.55) / 0.054);
+    const skirt = Math.min(1, Math.max(0, (0.41 - height) / 0.08));
+    normals[i + 1] += wrap * (0.46 * lip - 0.21 * seam - 0.18 * skirt);
+    const scale = 1 / Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+    const shade = 1 + wrap * (0.18 * lip - 0.56 * seam - 0.46 * skirt);
+    for (let j = 0; j < 3; j++) {
+      normals[i + j] *= scale;
+      colors[(i / 3) * 4 + j] *= shade;
+    }
+  }
+}
