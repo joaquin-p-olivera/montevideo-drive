@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { busModel, urbanBus } from '../src/urban-bus.js';
 import { carMaterials } from '../src/cars.js';
 import { nose, flank } from '../src/cutcsa-shell.js';
+import { entrances } from '../src/bus-doors.js';
 
 for (const near of [true, false])
   test('Rivera bus geometry and lighting, ' + (near ? 'near' : 'far'), () => {
@@ -162,4 +163,24 @@ test('CUTCSA front panels and bumper returns share every lower edge at both dist
         }
       }
     }
+});
+
+test('Far bus entrances keep a glazed tint and the correct centre seal contrast', () => {
+  for (const model of ['diesel', 'electric']) {
+    const { position, color } = busModel(false, model).getObjectByName('bus-body').geometry.attributes;
+    // Sample the outside top edge, avoiding the side panels behind the doors.
+    function sample(x, y, offset) {
+      const z = flank(y) + offset;
+      for (let i = 0; i < position.count; i++)
+        if (Math.hypot(position.getX(i) - x, position.getY(i) - y, position.getZ(i) - z) < 1e-5)
+          return new Geo.Point().fromBufferAttribute(color, i);
+      assert.fail(model + ' missing door panel at ' + x);
+    }
+    for (const [a, b] of entrances[model]) {
+      const pane = sample(a, 2.64, 0.018);
+      const seal = sample((a + b) / 2 - 0.02, 2.62, 0.03);
+      assert.ok(pane.z > pane.y && pane.y > pane.x && pane.y > 0.015);
+      assert.equal(seal.y < pane.y, model === 'electric');
+    }
+  }
 });

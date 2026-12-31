@@ -368,8 +368,10 @@ export function cutcsaShell({ near, electric: e, patch: grid, add, box, steps })
       const entrance = gaps.findIndex(([left]) => left === a);
       if (entrance >= 0) {
         if (!near) {
-          panel(a, b, 0.29, 2.64, black, 0.018);
-          panel(m - 0.02, m + 0.02, 0.32, 2.62, steel, 0.03);
+          // Average the glazing and frame into the existing opaque far panels.
+          // The electric doors meet at a rubber seal instead of a bright rail.
+          panel(a, b, 0.29, 2.64, e ? 0x202d35 : 0x303d44, 0.018);
+          panel(m - 0.02, m + 0.02, 0.32, 2.62, e ? black : steel, 0.03);
         } else {
           // Fixed header, reveals and anti-slip treads remain in the aperture.
           panel(a, b, 2.627, 2.673, black, 0.028, 'body', false);
