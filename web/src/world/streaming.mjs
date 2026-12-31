@@ -332,7 +332,7 @@ export class ResourceWindow {
       errors: Object.fromEntries(this.errors),
       desiredBytes: this.selection.bytes,
       residentAndReservedBytes: [...this.loaded.values(), ...this.pending.values()].reduce(
-        (sum, e) => sum + e.task.asset.bytes,
+        (sum, e) => sum + e.reservedBytes,
         0
       ),
       ...this.metrics,
@@ -348,12 +348,17 @@ export class ResourceWindow {
       if (this.pending.size >= this.options.maxConcurrent) break;
       if (this.loaded.has(key) || this.pending.has(key) || this.errors.has(key)) continue;
       if (task.layer === 'facades' && !this.loaded.has(keyOf(task.tile.id, 'buildings'))) continue;
-      if (reserved + task.asset.bytes > this.options.maxBytes) continue;
-      reserved += task.asset.bytes;
+      // A caller may reuse the descriptor while an aborted load is still draining.
+      // Account for the admitted generation through disposal, including residency.
+      const generation = this.generations.get(key);
+      if (!generation || !matches(generation, version(task, this.selection.revision))) continue;
+      const reservedBytes = generation.bytes;
+      if (reserved + reservedBytes > this.options.maxBytes) continue;
+      reserved += reservedBytes;
       const controller = new AbortController();
-      this.pending.set(key, { task, controller });
+      this.pending.set(key, { task, controller, reservedBytes });
       this.metrics.started++;
-      this.load(key, task, controller, this.generations.get(key));
+      this.load(key, task, controller, generation);
     }
     this.notify();
   }
@@ -364,14 +369,14 @@ export class ResourceWindow {
     try {
       resource = await this.adapter.load(task, controller.signal);
       const desired = this.selection.tasks.get(key);
-      if (!current() || !desired) {
+      if (!current() || !desired || !matches(generation, version(desired, this.selection.revision))) {
         this.release(resource);
         resource = undefined;
         return;
       }
       this.adapter.attach(resource, desired);
       this.adapter.visibility?.(resource, desired);
-      this.loaded.set(key, { task, resource });
+      this.loaded.set(key, { task, resource, reservedBytes: generation.bytes });
       resource = undefined;
       this.metrics.completed++;
     } catch (error) {

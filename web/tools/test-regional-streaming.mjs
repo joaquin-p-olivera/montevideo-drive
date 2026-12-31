@@ -459,3 +459,79 @@ test('equal byte counts cannot hide a hash, sector or layer change in the same s
   assert.deepEqual(disposed, [replacementHash, other, other]);
   queue.close();
 });
+
+test('a reused props descriptor cannot lend cancelled bytes to terrain before settlement', async () => {
+  for (const outcome of ['resolve', 'reject', 'revisit']) {
+    const gate = Promise.withResolvers();
+    const started = [],
+      attached = [],
+      disposed = [];
+    const queue = new ResourceWindow(
+      {
+        async load(task) {
+          const hash = task.asset.sha256;
+          started.push(hash);
+          if (started.length === 1) await gate.promise;
+          return hash;
+        },
+        attach(resource) {
+          attached.push(resource);
+        },
+        dispose(resource) {
+          disposed.push(resource);
+        },
+      },
+      { maxConcurrent: 2, maxBytes: 884544 }
+    );
+    const selection = variant(baseHash);
+    const descriptor = selection.tasks.get(slot).asset;
+    queue.apply(selection);
+    Object.assign(descriptor, { sha256: replacementHash, bytes: 91164 });
+    const terrain = 'x0_y-7/terrain';
+    selection.tasks.set(terrain, {
+      key: terrain,
+      layer: 'terrain',
+      tile: { id: 'x0_y-7' },
+      asset: { bytes: 793380, sha256: sha },
+    });
+    selection.bytes = 884544;
+    queue.apply(selection);
+    assert.deepEqual(started, [baseHash]);
+    assert.equal(queue.snapshot().residentAndReservedBytes, 91420);
+    assert.equal(queue.metrics.cancelled, 1);
+    if (outcome === 'revisit') {
+      Object.assign(descriptor, { sha256: baseHash, bytes: 91420 });
+      selection.tasks.delete(terrain);
+      selection.bytes = 91420;
+      queue.apply(selection);
+    }
+    if (outcome === 'reject') gate.reject(Error('cancelled'));
+    else gate.resolve();
+    await settled(queue);
+    assert.deepEqual(disposed, outcome === 'reject' ? [] : [baseHash]);
+    assert.deepEqual(attached, outcome === 'revisit' ? [baseHash] : [replacementHash, sha]);
+    assert.equal(queue.errors.size, 0);
+    descriptor.bytes = 1;
+    assert.equal(queue.snapshot().residentAndReservedBytes, selection.bytes);
+    queue.close();
+    assert.equal(queue.snapshot().residentAndReservedBytes, 0);
+  }
+});
+
+test('a changed descriptor cannot mount or restart before its next selection is applied', async () => {
+  const { queue, attached, disposed } = probe(async (task) => task.asset.sha256);
+  const selection = variant(baseHash);
+  queue.apply(selection);
+  Object.assign(selection.tasks.get(slot).asset, { sha256: replacementHash, bytes: 91164 });
+  selection.bytes = 91164;
+  await settled(queue);
+  assert.deepEqual(attached, []);
+  assert.deepEqual(disposed, [baseHash]);
+  assert.equal(queue.metrics.started, 1);
+  assert.equal(queue.snapshot().residentAndReservedBytes, 0);
+  queue.apply(selection);
+  await settled(queue);
+  assert.deepEqual(attached, [[replacementHash, replacementHash]]);
+  assert.equal(queue.snapshot().residentAndReservedBytes, 91164);
+  queue.close();
+});
