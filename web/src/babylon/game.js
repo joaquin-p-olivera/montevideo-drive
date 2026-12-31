@@ -278,6 +278,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   const scale = adaptiveScale();
   function resize() {
+    if (startup.signal.aborted) return;
     if (settings.fixedReview) return engine.resolution(true, 1920, 1080);
     engine.resolution(
       true,
@@ -295,6 +296,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   let observed;
   function present() {
+    if (startup.signal.aborted) return;
     const camera = inspection && inspect(inspection);
     if (!camera) inspection = 0;
     const seat = sim.control.view();

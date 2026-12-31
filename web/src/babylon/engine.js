@@ -2,7 +2,7 @@ import { instanceView, reflectionViews } from './instance-view.js';
 import { createDisplay } from './presentation.js';
 import { initialSectors } from './streaming.js';
 import { carPanorama } from './car-panorama.js';
-import { firstView, presentationFrame } from './frame-check.js';
+import { presentationFrame, presentationReady, verifiedFrame } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
 import {
   animatedUVs,
@@ -851,21 +851,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       wetSurface(pilot?.sky?.wetAmount?.() ?? on);
     },
     async present(checkFrame, signal) {
+      signal?.throwIfAborted();
       const nextFrame = () => presentationFrame(signal);
       // Babylon can clear its ready observers without settling whenReadyAsync.
       // Surface a terminal shader failure or an expired wait to the launcher.
       const warm = settings.preparePipelines && !preparation;
       const start = performance.now();
       const samples = warm ? surfaceSamples(scene, materials, pilot.ground) : [];
-      let expired, failed;
       try {
-        const failure = new Promise((_, reject) => {
-          expired = scene.onReadyTimeoutObservable.addOnce(() => reject(Error('La escena no respondió.')));
-          failed = engine.onEffectErrorObservable.add(({ effect, errors }) => {
-            if (!effect.isReady() && effect.allFallbacksProcessed()) reject(Error(errors));
-          });
-        });
-        await Promise.race([scene.whenReadyAsync(), failure]);
+        await presentationReady(scene, engine, signal);
         signal?.throwIfAborted();
         if (warm) {
           warming = true;
@@ -910,8 +904,6 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         warming = false;
         // The engine retains effects independently of the disposable samples.
         for (const mesh of samples) mesh.dispose(false, false);
-        scene.onReadyTimeoutObservable.remove(expired);
-        engine.onEffectErrorObservable.remove(failed);
       }
       for (let k = 0; k < 36; k++) {
         signal?.throwIfAborted();
@@ -920,12 +912,13 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         // Queue the copy during this frame, before the swap texture expires.
         const visible = ready && checkFrame ? checkFrame() : true;
         await nextFrame();
-        if (ready && (await visible)) {
+        if (ready) {
+          const queue = settings.preparePipelines
+            ? canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue
+            : null;
+          if (!(await verifiedFrame(visible, checkFrame ? null : queue, signal))) continue;
+          signal?.throwIfAborted();
           if (settings.preparePipelines) {
-            // The automatic run presents the reset pose without a readback.
-            // Finish those submissions before handing control to the driver.
-            const queue = canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue;
-            if (!checkFrame && queue) await firstView(queue.onSubmittedWorkDone(), 90000);
             if (warm) {
               preparation.firstViewMs = performance.now() - start;
               preparation.verifyMs = preparation.firstViewMs - preparation.ms;
