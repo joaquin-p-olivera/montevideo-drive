@@ -133,3 +133,25 @@ test('discard an invalid or stale trip without losing progress or paying it agai
     assert.equal(next.service.account.balance, 0);
   }
 });
+
+test('a zero-time refresh during a ride cannot split one collision into two saved incidents', () => {
+  const storage = slot();
+  const s = session(storage);
+  s.command('start');
+  s.car.pos = job.pickup;
+  assert.equal(s.tick(3).phase, 'ride');
+  assert.equal(s.tick(0, true).incidents, 0);
+  assert.equal(s.tick(1 / 60, true).incidents, 1);
+
+  // Closing the map resumes with a zero-duration frame and no physics step.
+  const before = s.service.snapshot();
+  s.tick(0);
+  assert.deepEqual(s.service.snapshot(), before);
+  assert.equal(s.tick(1 / 60, true).incidents, 1);
+  s.checkpoint();
+  assert.equal(session(storage).tick(0).incidents, 1);
+
+  // A real gap between contacts still allows a second incident.
+  s.tick(1 / 60);
+  assert.equal(s.tick(1 / 60, true).incidents, 2);
+});
