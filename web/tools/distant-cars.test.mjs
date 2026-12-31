@@ -119,3 +119,26 @@ for (const [type, t] of Object.entries(CAR_TYPES)) {
     }
   });
 }
+
+test('SUV mirrors retain both outer silhouettes when the fleet switches to far LOD', async () => {
+  const file = await readFile(new URL('../public/models/buceo/suv-street.glb', import.meta.url));
+  const gltf = await new Geo.AssetReader().parseAsync(Uint8Array.from(file).buffer, '');
+  const reference = silhouette(unpackCar(gltf.scene, 'suv'), Math.PI / 2);
+  for (const detail of [false, true]) {
+    const model = distantCar('suv', detail);
+    assert.ok(triangles(model) <= (detail ? 814 : 774));
+    const mask = silhouette(model, Math.PI / 2);
+    // Compare each mirror independently outside the doors at window height.
+    for (const side of [-1, 1]) {
+      let union = 0,
+        intersection = 0;
+      for (let y = 40; y <= 50; y++)
+        for (let x = 37; x <= 48; x++) {
+          const i = y * 256 + 128 + side * x;
+          union += reference[i] | mask[i];
+          intersection += reference[i] & mask[i];
+        }
+      assert.ok(intersection / union > 0.65, 'mirror overlap ' + intersection + '/' + union);
+    }
+  }
+});

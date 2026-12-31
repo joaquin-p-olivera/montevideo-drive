@@ -185,11 +185,12 @@ export function distantCar(type, detail = false) {
       bottom(axle + arch + 0.025),
     ]);
     for (const s of signs) {
-      body.patch(
-        [rim.map(([x]) => [x, bottom(x), s * (w - 0.27)]), rim.map(([x, y]) => [x, y, s * (w - 0.27)])],
-        dark,
-        s < 0
-      );
+      const lower = rim.map(([x]) => [x, bottom(x), s * (w - 0.27)]);
+      const upper = rim.map(([x, y]) => [x, y, s * (w - 0.27)]);
+      // Spend five triangles per SUV liner on the mirrors instead. Only
+      // the hidden lower edge is straightened, preserving the arch.
+      if (type === 'suv') body.bridge([lower[0], lower.at(-1)], upper, dark, s < 0);
+      else body.patch([lower, upper], dark, s < 0);
       body.patch(
         [w - 0.27, w - 0.025].map((d) => rim.map(([x, y]) => [x, y, d * s])),
         dark,
@@ -203,6 +204,26 @@ export function distantCar(type, detail = false) {
     signs.map((s) => signs.map((q) => [q * end, low, s * (w - 0.16)])),
     dark
   );
+
+  // Match the street SUV's mirror span. The inner end sits inside the door.
+  if (type === 'suv') {
+    for (const s of signs) {
+      const ring = (x, y, z, dx, dy) => [
+        [x, y, s * z],
+        [x + dx, y, s * z],
+        [x + dx, y + dy, s * z],
+        [x, y + dy, s * z],
+        [x, y, s * z],
+      ];
+      const root = ring(0.58, 1.057, 0.78, 0.1, 0.088);
+      const tip = ring(0.496, 1.074, 1.106, 0.14, 0.121);
+      body.patch([root, tip], trim, s < 0);
+      // Close the outer face with the existing tip vertices.
+      const i = body.xyz.length / 3 - tip.length;
+      if (s < 0) body.indices.push(i, i + 3, i + 1, i + 1, i + 3, i + 2);
+      else body.indices.push(i, i + 1, i + 3, i + 1, i + 2, i + 3);
+    }
+  }
 
   // The screen, roof panel and side panes all meet at the same posts.
   const side = (u, v, s) => {
