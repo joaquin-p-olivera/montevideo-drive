@@ -219,6 +219,7 @@ export class Pedestrians {
       crossings.slice(0, n).forEach((path, i) => {
         path.lengths = cumulative(path.pts);
         Object.assign(this.people[first + i], { path, dir: 1, s: i % 2 ? 0 : 5, side: 0, speed: 1.65 });
+        traffic.watchCrossing?.(this.people[first + i], this);
       });
     }
     seedSidewalk(this.people);

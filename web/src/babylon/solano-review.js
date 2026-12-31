@@ -1,3 +1,18 @@
+// Regular Play shares the pipeline preparation, never the study's graphics
+// overrides. Keep other benchmarks isolated unless explicitly measuring it.
+export function preparePlay(params, settings) {
+  if (
+    !settings.stablePlay ||
+    settings.webgl ||
+    params.has('rivera') ||
+    params.has('frontage') ||
+    params.has('pair')
+  )
+    return;
+  if (params.has('test') && params.get('warm') !== '1') return;
+  settings.preparePipelines = params.get('warm') !== '0';
+}
+
 // Keep the experimental path out of normal Play, saved preferences and
 // the existing Rivera studies. The two runs use separate WebGPU devices.
 export function prepareSolano(params, settings) {

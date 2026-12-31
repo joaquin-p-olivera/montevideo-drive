@@ -114,5 +114,5 @@ export function busControl(traffic, world) {
       'Z ' + services[i].join(' ') + ' · Y Invertir · G ' + (notice || approach(i)) + ' · L Luces · ' + next
     );
   }
-  return { step, exit, current, key, view, hint };
+  return { step, exit, current, key, view, hint, angle: () => angle };
 }

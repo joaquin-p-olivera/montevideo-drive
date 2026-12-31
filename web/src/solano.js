@@ -912,17 +912,26 @@ export function solanoDetails(
     );
     details.at(-1).name = 'Farmashop columns';
   }
+  // A grille is one instance. Keep the size of an individual upright
+  // and the range after the horizontal rails, without adding vertex buffers.
+  function ironwork(parts, start) {
+    const geo = Geo.combine(parts);
+    const { width, depth } = parts[start].parameters;
+    const first = parts.slice(0, start).reduce((n, p) => n + p.attributes.position.count, 0);
+    geo.userData.uprights = { first, width, depth };
+    return geo;
+  }
   if (rails.length) {
     const bars = [];
     for (let i = 0; i < 5; i++) bars.push(Geo.box(1, 0.03, 0.6).translate(0, 0.47 - i * 0.2, 0));
     for (let i = 0; i < 4; i++) bars.push(Geo.box(0.008, 1, 1).translate((i / 3 - 0.5) * 0.99, 0, 0));
-    batch(rails, new Geo.Finish({ roughness: 0.46, metalness: 0.35 }), Geo.combine(bars));
+    batch(rails, new Geo.Finish({ roughness: 0.46, metalness: 0.35 }), ironwork(bars, 5));
   }
   if (grilles.length) {
     // One reusable open grille. Scale the frame as a whole at each gate.
     const bars = [Geo.box(1, 0.072, 1).translate(0, 0.34, 0)];
     for (let i = 0; i < 24; i++) bars.push(Geo.box(0.006, 1, 0.64).translate((i + 0.5) / 24 - 0.5, 0, 0));
-    batch(grilles, new Geo.Finish({ roughness: 0.46, metalness: 0.35 }), Geo.combine(bars));
+    batch(grilles, new Geo.Finish({ roughness: 0.46, metalness: 0.35 }), ironwork(bars, 1));
   }
   if (boxes.length) {
     const geo = Geo.box();

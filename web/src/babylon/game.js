@@ -1,5 +1,6 @@
-import { freePlayWatch } from './solano-watch.js';
-import { prepareSolano } from './solano-review.js';
+import { prepareTraffic } from '../traffic-kernel.mjs';
+import { freePlayWatch, observedView } from './solano-watch.js';
+import { preparePlay, prepareSolano } from './solano-review.js';
 import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
@@ -36,6 +37,20 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
+  const tracePlay = !test && params.get('diagnostico') === '1';
+  settings.tracePlay = tracePlay;
+  const detail = params.get('detalle') === '1';
+  settings.detailMotion = params.get('movimiento') === '1';
+  settings.crisp = settings.detailMotion && params.get('nitidez') !== '0';
+  settings.reconstruct = settings.detailMotion && params.get('reconstruccion') !== '0';
+  settings.display = settings.reconstruct && params.get('pantalla') !== '0';
+  settings.coverage = settings.reconstruct && params.get('cobertura') === '4';
+  settings.stableCoverage = settings.coverage && settings.crisp && params.get('estabilidad') !== '0';
+  settings.displayEdges =
+    settings.stableCoverage &&
+    settings.display &&
+    window.devicePixelRatio > 1 &&
+    params.get('retina') !== '0';
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
@@ -52,6 +67,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = temporalPlay(params, settings);
+  preparePlay(params, settings);
   prepareSolano(params, settings);
   const manual =
     settings.solano && params.get('manual') === '1' && !params.has('route') && !params.has('pair');
@@ -81,6 +97,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   settings.urban = urban;
   settings.detailedPlay = detailedPlay(params, settings);
+  settings.directResolve =
+    settings.detailedPlay && settings.temporal && settings.coverage && params.get('resolve') !== 'legacy';
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
@@ -94,14 +112,20 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     menu = el('options');
   // Sample the clock only when spawning. Changing the sun must not teleport traffic.
   if (!test) session.population.hour = settings.hour;
+  const begin = performance.now();
+  await prepareTraffic();
+  const trafficReadyMs = performance.now() - begin;
   const sim = await buceo(world, settings);
+  const setupMs = performance.now() - begin;
+  let readyMs;
   const { drive, explore, engine, nav } = sim;
   const backend = webgl ? 'WebGL 2' : 'WebGPU';
   const compatible = params.get('stability') === '0' && params.get('temporal') === '0';
   el('backend').textContent = compatible ? backend + ' compatible' : backend;
   let retrying = false,
     firstViewError;
-  const watch = manual ? freePlayWatch() : null;
+  let deviceClock, gpuReads;
+  const watch = manual || tracePlay ? freePlayWatch() : null;
   let stage,
     stopped = false;
   function failure(reason, phase) {
@@ -155,16 +179,56 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     elapsed = 0;
   let run, initial;
   const download = el('download');
-  const reportLink = manual ? document.createElement('a') : null;
+  const reportLink = watch ? document.createElement('a') : null;
   if (reportLink) {
     reportLink.textContent = 'Descargar diagnóstico libre';
     reportLink.download = 'solano-libre.json';
-    download.after(reportLink);
+    if (tracePlay) {
+      reportLink.textContent = 'Descargar sesión completa (JSON)';
+      reportLink.download = 'montevideo-drive-play.json';
+      const row = document.createElement('p');
+      row.append(reportLink);
+      el('heading').after(row);
+    } else download.after(reportLink);
   }
   function showReport() {
     if (!reportLink) return;
     if (reportLink.href) URL.revokeObjectURL(reportLink.href);
-    const data = new Blob([JSON.stringify(watch.report(), null, 2)], { type: 'application/json' });
+    const report = watch.report();
+    if (tracePlay) {
+      report.play = {
+        profile: 'Play',
+        setupMs,
+        readyMs,
+        backend,
+        cap: session.cap,
+        warm: !!settings.preparePipelines,
+        width: world.width,
+        height: world.height,
+        build: 'ge-v7.7',
+        directResolve: !!settings.directResolve,
+        trafficSim: document.documentElement.dataset.trafficSim,
+        trafficReadyMs,
+        trafficSteps: sim.traffic.kernel.steps,
+        displayEdges: !!engine.displaySize() && settings.displayEdges,
+        stableCoverage: settings.stableCoverage && engine.motionAA,
+        presentation: engine.displaySize(),
+        reconstruct: !!settings.reconstruct && engine.motionAA,
+        crisp: !!settings.crisp && engine.motionAA,
+        detailMotion: !!settings.detailMotion && engine.motionAA,
+        cssWidth: world.clientWidth,
+        cssHeight: world.clientHeight,
+        pixelRatio: window.devicePixelRatio || 1,
+        detail,
+        temporal: engine.motionAA,
+        adaptive: !!settings.adaptive,
+      };
+      if (!stopped) {
+        const { network, preparation, prePassSamples } = sim.stats();
+        Object.assign(report.play, { network, preparation, prePassSamples });
+      }
+    }
+    const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
     reportLink.href = URL.createObjectURL(data);
   }
   function cancelRecording() {
@@ -213,26 +277,41 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     if (settings.fixedReview) return engine.resolution(true, 1920, 1080);
     engine.resolution(
       true,
-      ...driveSize(world.clientWidth, world.clientHeight, session.height).map((n) =>
-        Math.max(1, Math.round(n * scale.ratio))
-      )
+      ...driveSize(
+        world.clientWidth,
+        world.clientHeight,
+        session.height,
+        detail ? window.devicePixelRatio || 1 : 1
+      ).map((n) => Math.max(1, Math.round(n * scale.ratio)))
     );
   }
   let inspection = 0;
   function inspect(mode) {
     return sim.castCameras[Math.floor((mode - 1) / 2)]?.(mode % 2 ? 1 : 2);
   }
+  let observed;
   function present() {
     const camera = inspection && inspect(inspection);
     if (!camera) inspection = 0;
-    engine.setPose(sim.control.view() || camera || explore.pose());
+    const seat = sim.control.view();
+    const pose = seat || camera || explore.pose();
+    if (watch)
+      observed = observedView(
+        explore.state(),
+        settings.vehicle,
+        seat && sim.control.current(),
+        pose.eye,
+        inspection,
+        sim.control.angle()
+      );
+    engine.setPose(pose);
     engine.draw();
     monitor?.afterDraw();
   }
   function schedule() {
     if (!paused() && !queued && (!test || manual)) {
       queued = true;
-      requestAnimationFrame(manual ? monitoredDraw : draw);
+      requestAnimationFrame(watch ? monitoredDraw : draw);
     }
   }
   function monitoredDraw(now) {
@@ -353,12 +432,21 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     present();
     if (watch) {
       stage = 'Interfaz';
+      const gpuMs = deviceClock && deviceClock.count !== gpuReads ? deviceClock.current / 1e6 : undefined;
+      gpuReads = deviceClock?.count;
       watch.sample(
         now,
         simulationMs,
         performance.now() - start - simulationMs,
-        engine.frameWork(),
-        explore.state(),
+        {
+          ...engine.frameWork(),
+          gpuMs,
+          calls: engine.calls(),
+          hour: settings.hour,
+          night: settings.night,
+          weather: el('weather').value,
+        },
+        observed,
         start
       );
     }
@@ -495,8 +583,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     button.textContent = name;
     if (key === 'msaa' && engine.motionAA) {
       button.disabled = true;
-      button.textContent = 'MSAA 4× · requiere desactivar TAA';
-      button.ariaPressed = 'false';
+      button.textContent = settings.coverage ? 'MSAA 4× + TAA · prueba' : 'MSAA 4× · requiere desactivar TAA';
+      button.ariaPressed = String(!!settings.coverage);
     } else button.ariaPressed = String(settings[key]);
     button.onclick = () => {
       settings[key] = !settings[key];
@@ -659,6 +747,12 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     monitor?.request();
     world.focus();
   };
+  readyMs = performance.now();
+  if (tracePlay && !webgl) {
+    deviceClock = engine.gpu(true);
+    gpuReads = deviceClock?.count;
+  }
+  if (tracePlay) el('status').textContent = 'Diagnóstico de sesión activo · Esc para descargar el JSON';
   el('start').focus();
   if (test) {
     // Drive the same Rivera input sequence used by the lab without

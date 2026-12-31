@@ -1,3 +1,6 @@
+import { instanceView, reflectionViews } from './instance-view.js';
+import { createDisplay } from './presentation.js';
+import { initialSectors } from './streaming.js';
 import { carPanorama } from './car-panorama.js';
 import { firstView } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
@@ -9,16 +12,18 @@ import {
   studyBindings,
 } from './solano-preparation.js';
 import { solanoDay } from './solano-day.js';
+import { prepareHidden, playBindings, pipelineProbe } from './play-preparation.js';
 import { applyEnamel } from './solano-skin.js';
 import { TrimCoverage } from './trim-coverage.js';
-import { historySample, resolveMotion, limitJitter } from './play-history.js';
+import { historySample, resolveMotion, detailMotion, limitJitter } from './play-history.js';
 import { PaintCoverage, preparePaint } from './paint-coverage.js';
 import { WireCoverage } from './wire-coverage.js';
-import { installBlock } from './rivera-block.js';
+import { kitReport } from './kit-textures.js';
+import { installBlock, preloadBlock } from './rivera-block.js';
 import { installStore } from './solano-store.js';
 import { installArchitecture } from './architecture.js';
 import { installRivera } from './rivera-models.js';
-import { fitCascades } from './cascade-budget.js';
+import { fitCascades, skipEmptyPenumbra } from './cascade-budget.js';
 import { residenceSheet } from './facade-atlas.js';
 import { loadPeople } from './people.js';
 import { backdrop } from './backdrop.js';
@@ -32,7 +37,7 @@ import { SignBack } from './sign-back.js';
 import { Dunes } from './dunes.js';
 import { createExplore } from './explore.js';
 import { finishFacade } from './facade-pbr.js';
-import { finishGround, dampPaving, masonry } from './ground.js';
+import { finishGround, dampPaving, masonry, playScans } from './ground.js';
 import { installHero } from './hero.js';
 import { groundCoords } from './bounce.js';
 import { atmosphere } from './skyline.js';
@@ -68,7 +73,7 @@ import { rainfall } from './rain.js';
 import { daylight, grade } from './daylight.js';
 import { probe, sun, surface, casts } from './look.js';
 
-export async function prepareGPU(canvas, integral, webgl = false, opaque = false) {
+export async function prepareGPU(canvas, integral, webgl = false, opaque = false, directResolve = false) {
   if (webgl) {
     const engine = new Engine(canvas, true, { disableWebGL2Support: false }, false);
     if (engine.webGLVersion < 2) {
@@ -83,7 +88,9 @@ export async function prepareGPU(canvas, integral, webgl = false, opaque = false
       'Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.'
     );
   const engine = new WebGPUEngine(canvas, {
-    antialias: true,
+    // A full-screen triangle already covers each output pixel. Keep the
+    // 4x sampling on the prepass geometry, avoid resolving it twice.
+    antialias: !directResolve,
     adaptToDeviceRatio: false,
     // Play draws a full opaque world. Intermediate post-process alpha
     // must never expose the page background when the canvas is composed.
@@ -100,7 +107,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   let { enhanced, graded, planar, integral } = settings;
   if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
-  const bindings = settings.preparePipelines ? studyBindings() : null;
+  const prepareGame = settings.preparePipelines && settings.solano === undefined && engine.isWebGPU;
+  const bindings = prepareGame ? playBindings(engine) : settings.preparePipelines ? studyBindings() : null;
   if (bindings) retainStudyEffects(engine);
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
@@ -160,6 +168,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   if (softSun) {
     // CSM scales the light footprint for the second split. PCSS needs
     // unclamped blocker depth to estimate the receiver separation.
+    if (settings.directResolve) skipEmptyPenumbra();
     shadow.depthClamp = false;
     shadow.useContactHardeningShadow = true;
     shadow.contactHardeningLightSizeUVRatio = 0.014;
@@ -195,10 +204,32 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     return cache.get(src);
   }
+  // The initial drive pose is already available here. Fetch its sectors in
+  // parallel with the vehicle and pedestrian assets. The normal selection
+  // rechecks the pose before the first render, including a restored save.
+  const earlySectors =
+    pilot?.stablePlay && pilot.city.tiles && engine.isWebGPU
+      ? initialSectors(pilot.city.tiles, pilot.drive.state(), pilot.session?.level ?? 1)
+      : null;
+  if (earlySectors) scene.onDisposeObservable.addOnce(earlySectors.close);
   const roads = [],
     tiles = [],
     materials = new Map();
+  const peakScans = pilot?.riveraDetail && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans;
+  const scans =
+    prepareGame && integral
+      ? playScans(groups, undefined, pilot.riveraBlock || pilot.solano, pilot.film?.materials, peakScans)
+      : undefined;
+  const times = pilot?.loadTimes;
+  const actorsStart = times && performance.now();
+  let earlyBlock;
   if (pilot) {
+    pilot.trackStatic = !!(
+      settings.temporal &&
+      pilot.stablePlay &&
+      engine.isWebGPU &&
+      engine.getCaps().texelFetch
+    );
     if (pilot.riveraDetail && (settings.loadCivilian || settings.urban)) {
       pilot.riveraModels = await installRivera(scene, pilot).catch((error) => {
         console.warn('Rivera models unavailable, keeping the district trees', error);
@@ -206,12 +237,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         return null;
       });
     }
-    pilot.trackStatic = !!(
-      settings.temporal &&
-      pilot.stablePlay &&
-      engine.isWebGPU &&
-      engine.getCaps().texelFetch
-    );
+    if (prepareGame && pilot.blockSites?.length) earlyBlock = preloadBlock(pilot.blockSites);
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (settings.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
@@ -252,6 +278,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         shadow.addShadowCaster(mesh);
     }
   }
+  const materialsStart = times && performance.now();
+  if (times) times.actorsMs = materialsStart - actorsStart;
   for (const g of groups) {
     const s = surface(g);
     if (pilot?.film?.materials) s.map = filmTexture(s.map);
@@ -370,7 +398,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         pilot.districtStudy || pilot.solano,
         pilot.film?.materials,
         pilot.film?.glass,
-        pilot.riveraDetail && engine.getCaps().maxTextureSize >= 4096 && !settings.compactScans
+        peakScans,
+        scans
       );
       if (g.kind === 'road-signs' || g.kind === 'stop-plates') new SignBack(mat);
       if ((g.kind === 'ground' || g.kind === 'roof') && pilot.cover) {
@@ -409,20 +438,41 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     mesh.receiveShadows = true;
     if (casts(s) && g.kind !== 'shop-glass') shadow.addShadowCaster(mesh);
   }
+  // The frontage GLB needs the district finishes but not the store or its
+  // LOD kits. Overlap the independent imports; join before lighting and
+  // the immutable snapshots of casters and reflection sources.
+  let facades;
   if (pilot?.riveraDetail && pilot.deepFronts && (settings.loadCivilian || settings.urban)) {
-    pilot.architecture = await installArchitecture(scene, shadow, materials, settings.detailedPlay).catch(
-      (error) => {
-        console.warn('Keeping the original Rivera elevations', error);
-        return null;
-      }
-    );
+    facades = installArchitecture(scene, shadow, materials, settings.detailedPlay).catch((error) => {
+      console.warn('Keeping the original Rivera elevations', error);
+      return null;
+    });
   }
+  const storeStart = times && performance.now();
+  if (times) times.surfaceMs = storeStart - materialsStart;
   if (pilot?.storefront?.anchor) {
     pilot.store = await installStore(scene, shadow, pilot);
   }
-  if (pilot?.blockSites?.length) pilot.fitted = await installBlock(scene, shadow, pilot.blockSites);
+  const blockStart = times && performance.now();
+  if (times) times.storeMs = blockStart - storeStart;
+  if (pilot?.blockSites?.length)
+    pilot.fitted = await installBlock(scene, shadow, pilot.blockSites, pilot.trackStatic, earlyBlock?.load);
+  const blockEnd = times && performance.now();
+  if (facades) pilot.architecture = await facades;
+  const heroStart = times && performance.now();
+  if (times) {
+    times.blockMs = blockEnd - blockStart;
+    times.facadeWaitMs = heroStart - blockEnd;
+    times.facadeMs = pilot.architecture?.stats().setupMs ?? 0;
+  }
   if (integral) exposure(scene, materials, pilot);
   if (integral) await installHero(scene, pilot, shadow);
+  if (times) {
+    times.kits = kitReport(scene);
+    if (earlyBlock) times.prefetch = earlyBlock.report;
+    times.heroMs = performance.now() - heroStart;
+    times.materialsMs = performance.now() - materialsStart;
+  }
   if (pilot?.film?.detail || pilot?.stablePlay) {
     // High frequency normal detail and polished trim alias before FXAA.
     // Limit specular variance on the affected PBR surfaces only.
@@ -447,7 +497,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   // this separately from the always-available spatial AA toggle. The
   // cascade budget leaves two slots for motion vectors in Play.
   if (pilot?.trackStatic) {
-    PostProcess.RegisterShaderCodeProcessing('TAA', { processCodeAfterIncludes: resolveMotion });
+    PostProcess.RegisterShaderCodeProcessing('TAA', {
+      processCodeAfterIncludes: settings.detailMotion
+        ? (name, stage, code) => detailMotion(name, stage, code, settings.reconstruct)
+        : resolveMotion,
+    });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('TAA', null));
   }
   const temporal =
@@ -464,27 +518,71 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     temporal.factor = 0.28;
     if (motionAA) {
       temporal.reprojectHistory = true;
-      limitJitter(scene, camera, () => history?.jitter);
+      // MSAA already supplies subpixel coverage. Keep a small, fixed
+      // temporal footprint so stopping does not widen it on parked objects.
+      limitJitter(scene, camera, () =>
+        settings.stableCoverage ? (settings.displayEdges ? 0.05 : 0.1) : history?.jitter
+      );
     }
     temporal.disableOnCameraMove = !motionAA;
     temporal.clampHistory = true;
   }
   let wet = true,
     ao;
+  const staticView = settings.spatial && pilot?.trackStatic && cascades ? instanceView() : null;
+  if (staticView) pilot.deferStatic = true;
   if (settings.spatial && pilot?.actors) {
     const planes = Frustum.GetPlanes(camera.getTransformationMatrix());
-    // Registered after shopMirror selects its pane. A reflected view can
-    // see behind the driver, so preserve the full fleet for either mirror.
+    // Colour can see to the horizon. Only receivers in the last shadow split
+    // can see a caster. Limit the receiver volume, never the caster distance.
+    const far = planes[1].clone();
+    const receivers = cascades ? planes.map((p, i) => (i === 1 ? far : p)) : undefined;
+    // Registered after shopMirror selects the pane for this frame.
+    const reflect = reflectionViews();
     scene.onBeforeRenderObservable.add(() => {
-      if ((wet && planar) || paneStats?.() || cascades) {
+      const road = wet && planar;
+      const shop = paneStats?.();
+      if (
+        warming ||
+        ((road || shop) &&
+          (!settings.directResolve ||
+            !cascades ||
+            (road && !pilot.mirror?.mirrorPlane) ||
+            (shop && !paneStats.plane?.())))
+      ) {
+        pilot.view.receivers?.();
+        if (staticView) {
+          staticView.begin();
+          pilot.rig.submitStatic();
+        }
         pilot.actors.submit();
         return;
       }
       camera.getViewMatrix();
       camera.getProjectionMatrix();
-      Frustum.GetPlanesToRef(camera.getTransformationMatrix(), planes);
+      const projection = camera.getTransformationMatrix();
+      Frustum.GetPlanesToRef(projection, planes);
+      const mirrors =
+        road || shop
+          ? reflect(projection, road && pilot.mirror.mirrorPlane, shop && paneStats.plane())
+          : undefined;
+      if (receivers) {
+        far.normal.copyFrom(planes[1].normal);
+        far.d = shadow.shadowMaxZ + 12 - Vector3.Dot(far.normal, camera.position);
+        pilot.view.receivers?.(receivers, mirrors);
+      }
+      if (staticView) {
+        staticView.begin(planes, light, undefined, receivers, mirrors);
+        pilot.rig.submitStatic(staticView);
+      }
       const cones = pilot.view.blockers?.(camera.position, planes);
-      pilot.actors.submit(planes, shadow.getTransformMatrix()?.m, cones);
+      pilot.actors.submit(
+        planes,
+        cascades ? light : shadow.getTransformMatrix()?.m,
+        cones,
+        receivers,
+        mirrors
+      );
     });
   }
   if (enhanced) {
@@ -536,11 +634,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       pilot.city.perimeter = null;
     }
     if (pilot.city.tiles)
-      pilot.view.connect(pilot.city.tiles, (g) => {
-        if (pilot.stablePlay && engine.isWebGPU && g.kind === 'mark') preparePaint(g);
-        groundCoords(g, pilot.ground);
-        return { g, materials };
-      });
+      pilot.view.connect(
+        pilot.city.tiles,
+        (g) => {
+          if (pilot.stablePlay && engine.isWebGPU && g.kind === 'mark') preparePaint(g);
+          groundCoords(g, pilot.ground);
+          return { g, materials };
+        },
+        earlySectors
+      );
     pilot.light = light;
     pilot.update(0);
     if (pilot.urban) {
@@ -607,9 +709,22 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     camera.setTarget(Vector3.FromArray(aim));
     camera.fov = fov;
   }
+  let display;
+  if (settings.display && motionAA && window.devicePixelRatio > 1) {
+    display = await createDisplay(canvas, settings.displayEdges).catch((error) => {
+      console.warn('Display reconstruction unavailable', error);
+      return null;
+    });
+    if (display) scene.onDisposeObservable.addOnce(display.close);
+  }
+  // Pipeline warmup can record draws without submitting them. Only
+  // present real frames, after Babylon has submitted its own commands.
+  let warming = false;
+  let latePipelines;
   const reflectCar =
     pilot?.integral && pilot.drive.car.automatic ? carPanorama(scene, pilot, settings) : null;
   function draw() {
+    latePipelines?.begin();
     reflectCar?.();
     if (pose) {
       history = historySample(history, pose.eye, pose.aim, pose.fov, engine.getRenderHeight(true));
@@ -618,12 +733,18 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     }
     pilot?.view?.prefetch?.();
     engine.beginFrame();
-    scene.render();
+    try {
+      scene.render();
+    } finally {
+      pilot?.view?.restoreCounts?.();
+    }
     engine.endFrame();
+    if (!warming) display?.draw();
     bindings?.afterFrame();
   }
   return {
     motionAA,
+    displaySize: () => display?.stats() ?? null,
     hour: (h) => pilot.sky?.hour(h),
     gpu(value) {
       if (!engine.getCaps().timerQuery) return null;
@@ -633,6 +754,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     resolution(fixed, w = 1920, h = 1080) {
       if (fixed) engine.setSize(w, h);
       else engine.resize();
+      display?.resize();
     },
     carDetail(value) {
       settings.carDetail = value;
@@ -655,13 +777,23 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     draw,
     calls: () => instrumentation.drawCallsCounter.current,
     frameWork: () => ({
-      ...(settings.solano !== undefined
+      ...(settings.solano !== undefined || settings.preparePipelines
         ? { pipelines: WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame }
         : {}),
+      ...(settings.tracePlay
+        ? {
+            meshes: scene.meshes.length,
+            geometries: scene.geometries.length,
+            textures: scene.textures.length,
+          }
+        : {}),
       ...bindings?.stats(),
-      reflectedMeshes: paneStats?.()?.submitted ?? 0,
+      pipelineDetail: latePipelines?.read(),
+      reflectedMeshes:
+        (paneStats?.()?.submitted ?? 0) + (wet && planar ? (pilot?.mirrorStats?.submitted ?? 0) : 0),
       activeIndices: scene.getActiveIndices(),
       instances: pilot?.actors?.visibility?.(),
+      staticInstances: staticView?.stats(),
       ...pilot?.view?.work?.(),
     }),
     grade: (on) => grade(pipeline, on),
@@ -734,19 +866,47 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         });
         await Promise.race([scene.whenReadyAsync(), failure]);
         if (warm) {
+          warming = true;
+          const sceneReadyMs = performance.now() - start;
           const before = WebGPUCacheRenderPipeline.NumCacheMiss;
-          // The motion pass binds its previous instance matrices on frame two.
-          for (let i = 0; i < (motionAA ? 2 : 1); i++) {
-            prepareInstances(scene, paneStats ? () => paneStats.prime(draw, samples) : draw);
-            await new Promise((r) => requestAnimationFrame(r));
+          const variants = prepareGame
+            ? [
+                ...(pilot.fitted?.samples() ?? []),
+                ...(pilot.architecture?.samples() ?? []),
+                ...(pilot.riveraModels?.samples() ?? []),
+              ]
+            : [];
+          if (prepareGame && ['gt', 'taxi'].includes(pilot.vehicle)) variants.push(pilot.rig.prepareTrails());
+          if (prepareGame && pilot.rig.prepareMist) variants.push(pilot.rig.prepareMist());
+          const prime = () =>
+            prepareInstances(
+              scene,
+              paneStats ? () => paneStats.prime(draw, samples) : draw,
+              prepareGame,
+              variants
+            );
+          // Motion vectors require a second pass with previous matrices.
+          const passes = motionAA ? 2 : 1;
+          if (!prepareGame) {
+            for (let i = 0; i < passes; i++) {
+              prime();
+              await new Promise((r) => requestAnimationFrame(r));
+            }
           }
+          const parallel = prepareGame && (await prepareHidden(engine, prime, passes));
           preparation = {
+            ...times,
+            sceneReadyMs,
+            surfaceSamples: samples.length,
+            instanceSamples: variants.length,
+            parallel,
             pipelines: WebGPUCacheRenderPipeline.NumCacheMiss - before,
             ms: performance.now() - start,
           };
         }
       } finally {
-        // The study retains effects independently of the disposable samples.
+        warming = false;
+        // The engine retains effects independently of the disposable samples.
         for (const mesh of samples) mesh.dispose(false, false);
         scene.onReadyTimeoutObservable.remove(expired);
         engine.onEffectErrorObservable.remove(failed);
@@ -763,7 +923,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             // Finish those submissions before handing control to the driver.
             const queue = canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue;
             if (!checkFrame && queue) await firstView(queue.onSubmittedWorkDone(), 90000);
-            if (warm) preparation.firstViewMs = performance.now() - start;
+            if (warm) {
+              preparation.firstViewMs = performance.now() - start;
+              preparation.verifyMs = preparation.firstViewMs - preparation.ms;
+              preparation.drawsToVerify = k + 1;
+              if (settings.tracePlay) latePipelines = pipelineProbe(scene, WebGPUCacheRenderPipeline, queue);
+            }
           }
           if (enhanced && !pilot) shadow.getShadowMap().refreshRate = 0;
           return;

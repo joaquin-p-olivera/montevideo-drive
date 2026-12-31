@@ -25,7 +25,7 @@ export function wheelMist(scene, root, [half, track], ground) {
     mat.specularColor.setAll(0);
     mat.emissiveColor.setAll(0.026);
   }
-  return (p, time) => {
+  function update(p, time) {
     const pace = Math.min(1, Math.abs(p.speed) / 14);
     const wet = p.wet ?? 0;
     const smoke = Math.min(
@@ -89,5 +89,13 @@ export function wheelMist(scene, root, [half, track], ground) {
     }
     mesh.updateVerticesData(VertexBuffer.PositionKind, pos);
     mesh.updateVerticesData(VertexBuffer.ColorKind, rgba);
+  }
+  update.prepare = () => {
+    if (!mesh) {
+      init();
+      mesh.setEnabled(false);
+    }
+    return mesh;
   };
+  return update;
 }

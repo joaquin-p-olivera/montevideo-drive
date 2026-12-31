@@ -1,5 +1,6 @@
 import { weatherTransition } from './weather-transition.js';
-import { traceEdges, temporalEdges } from './edge-guard.js';
+import { geometrySamples } from './presentation.js';
+import { traceEdges, temporalEdges, crispEdges, coverageEdges } from './edge-guard.js';
 import { taxiLight } from './taxi-light.js';
 import { headlightGain } from './dipped.js';
 import { lampHalo } from './lamp-halo.js';
@@ -69,8 +70,11 @@ export function atmosphere(
     image.colorGradingEnabled = settings.graded;
   }
   if (pilot.stablePlay) {
+    const sharpen = settings.stableCoverage
+      ? (name, stage, code) => coverageEdges(name, stage, code, settings.displayEdges)
+      : crispEdges;
     PostProcess.RegisterShaderCodeProcessing('fxaa', {
-      processCodeAfterIncludes: pilot.motionAA ? temporalEdges : traceEdges,
+      processCodeAfterIncludes: pilot.motionAA ? (settings.crisp ? sharpen : temporalEdges) : traceEdges,
     });
     scene.onDisposeObservable.addOnce(() => PostProcess.RegisterShaderCodeProcessing('fxaa', null));
   }
@@ -102,9 +106,14 @@ export function atmosphere(
   local.diffuse.set(1, 0.778, 0.516);
   local.range = 20;
   const beam = new SpotLight('Dipped headlights', Vector3.Zero(), Vector3.Right(), 1.05, 2, scene);
-  beam.setEnabled(false);
+  // Changing the active light list invalidates lit material variants at dusk.
+  // Keep the same WebGPU layout as the hidden warmup, including during daylight.
+  const fixedLights =
+    !!settings.preparePipelines && settings.solano === undefined && scene.getEngine().isWebGPU;
+  if (!fixedLights) beam.setEnabled(false);
   beam.range = 33;
-  beam.intensity = 56;
+  beam.intensity = fixedLights ? 0 : 56;
+  if (fixedLights) local.intensity = 0;
   beam.diffuse.set(0.84, 0.91, 1);
   if (pilot.volume) {
     beam.angle = 0.94;
@@ -178,7 +187,8 @@ export function atmosphere(
     const high = p.lights === 'alta';
     const power = high || p.lights === 'baja' ? 1 : p.lights === 'apagada' ? 0 : nightLevel;
     spill?.(p, power, nightLevel, coach ? bus.mesh.position : null);
-    beam.setEnabled(power > 0.001);
+    if (!fixedLights) beam.setEnabled(power > 0.001);
+    else if (power <= 0.001) beam.intensity = 0;
     if (power > 0.001) {
       beam.range = high ? 65 : 33;
       beam.angle = high ? 0.62 : pilot.volume ? 0.94 : 1.05;
@@ -210,7 +220,10 @@ export function atmosphere(
         beam.position.y += 0.86;
       }
     }
-    if (!dark) return;
+    if (!dark) {
+      if (fixedLights) local.intensity = 0;
+      return;
+    }
     const { x, z } = pilot.rig.focus;
     let nearest = Infinity,
       head;
@@ -294,7 +307,7 @@ export function atmosphere(
     }
     if (old !== dark || !style.initialized) {
       fixtures.setEnabled(dark);
-      local.setEnabled(dark);
+      if (!fixedLights) local.setEnabled(dark);
       style.initialized = true;
     }
     pilot.hero.night(night);
@@ -518,8 +531,9 @@ export function atmosphere(
     post.sharpenEnabled = !!s.sharp;
     // Multisample only the geometry pass. The prepass owns the depth
     // attachment when AO or SSR is active. Never jitter the driving camera.
-    const samples = s.msaa && !pilot.motionAA ? 4 : 1;
-    const prepass = s.ao || s.ssr;
+    const samples = geometrySamples(s, pilot.motionAA);
+
+    const prepass = s.ao || s.ssr || pilot.motionAA;
     const lensSamples = prepass ? 1 : samples;
     if (post.samples !== lensSamples) post.samples = lensSamples;
     if (ao.textureSamples !== samples) ao.textureSamples = samples;

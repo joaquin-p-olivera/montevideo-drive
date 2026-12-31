@@ -127,3 +127,16 @@ test('WebGPU jitter is bounded on the Play camera without modifying shared offse
   assert.equal(scene._getTaaJitter, read);
   assert.doesNotThrow(() => limitJitter({}, camera));
 });
+
+test('moving detail keeps the stationary path, edges, cuts and glint limit', async () => {
+  const { detailMotion } = await import('../../src/babylon/play-history.js');
+  const src = taaPixelShaderWGSL.shader;
+  const next = detailMotion('TAA', 'fragment', src);
+  assert.match(next, /velocityPx>0.1 && uniforms.factor<1/);
+  assert.match(next, /all\(oldPx>=vec2f\(1./);
+  assert.match(next, /h=clamp\(h,cmin,cmax\)/);
+  assert.match(next, /min\(cmax.rgb,vec3f\(limit\)\)/);
+  assert.equal(detailMotion('TAA', 'vertex', src), src);
+  const changed = src.replace('var h=textureSample(', 'var h=otherSample(');
+  assert.equal(detailMotion('TAA', 'fragment', changed), resolveMotion('TAA', 'fragment', changed));
+});

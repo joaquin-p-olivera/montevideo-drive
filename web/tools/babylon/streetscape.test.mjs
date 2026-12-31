@@ -77,6 +77,30 @@ function verifyDecks(city, slabs, rails) {
   assert.equal(misses.length, 0, 'Unsupported slabs: ' + misses.length);
 }
 
+test('grilles retain every bar and identify only uprights for grazing highlights', (t) => {
+  canvas(t);
+  const details = solanoDetails(city, new Ground(city));
+  const frames = details.map((m) => m.geometry).filter((g) => g?.userData?.uprights);
+  assert.equal(frames.length, 2);
+  const count = Geo.box().attributes.position.count;
+  for (const g of frames) {
+    const { first, width, depth } = g.userData.uprights;
+    const { position } = g.attributes;
+    const grille = width === 0.006;
+    assert.equal(first, (grille ? 1 : 5) * count);
+    assert.equal(position.count - first, (grille ? 24 : 4) * count);
+    for (let i = first; i < position.count; i += count) {
+      const span = (axis) => {
+        const v = Array.from({ length: count }, (_, j) => position.getComponent(i + j, axis));
+        return Math.max(...v) - Math.min(...v);
+      };
+      assert.ok(Math.abs(span(0) - width) < 1e-6);
+      assert.ok(Math.abs(span(2) - depth) < 1e-6);
+      assert.equal(span(1), 1);
+    }
+  }
+});
+
 test('every matched elevation and the nested Rambla corner survive district assembly', (t) => {
   canvas(t);
   const ids = new Set(matchedElevations(city).rows.map(([id]) => id));

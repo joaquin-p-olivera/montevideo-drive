@@ -51,6 +51,9 @@ test('only thin vertical metal posts carry a footprint, independent of yaw', () 
     0,
   ];
   assert.ok(Math.abs(postWidth(matrix(0.05, 0.87, 0.055)) - 0.055) < 1e-6);
+  const grille = matrix(2.72, 2.6, 0.055);
+  assert.equal(postWidth(grille), 1);
+  assert.ok(Math.abs(postWidth(grille, 0.006, 0.64) - 0.0352) < 1e-6);
   for (const other of [
     matrix(11.5, 0.045, 0.055),
     matrix(0.05, 1, 0.3),

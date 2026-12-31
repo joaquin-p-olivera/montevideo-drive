@@ -241,11 +241,12 @@ export function planSelection(
   };
 }
 
-export class StreamManager {
-  constructor(catalog, adapter, options = {}) {
-    this.tiles = validateCatalog(catalog);
+// Both the regional GLB planner and Play's irregular survey cells supply
+// ordered tasks. Keep cancellation, reservation and resource lifetime shared.
+export class ResourceWindow {
+  constructor(adapter, options) {
     this.adapter = adapter;
-    this.options = { radius: 80, maxTiles: 9, maxBytes: 32 * 1024 * 1024, maxConcurrent: 2, ...options };
+    this.options = options;
     require(Number.isSafeInteger(this.options.maxConcurrent) &&
       this.options.maxConcurrent > 0, 'Invalid concurrency limit');
     this.selection = { active: [], skipped: [], tasks: new Map(), bytes: 0, missing: true, owner: null };
@@ -255,10 +256,10 @@ export class StreamManager {
     this.closed = false;
     this.metrics = { started: 0, completed: 0, disposed: 0, cancelled: 0 };
   }
-  update(east, north, velocity = [0, 0]) {
+  apply(selection) {
     if (this.closed) return;
     const previous = this.selection.tasks;
-    this.selection = planSelection(this.tiles, east, north, { ...this.options, velocity });
+    this.selection = selection;
     const desired = this.selection.tasks;
     // The same tile can now switch between measured-only and combined
     // packets. Never retain or attach the old variant under the new budget.
@@ -365,5 +366,16 @@ export class StreamManager {
     this.errors.clear();
     this.selection = { active: [], skipped: [], tasks: new Map(), bytes: 0, missing: true, owner: null };
     this.notify();
+  }
+}
+
+export class StreamManager extends ResourceWindow {
+  constructor(catalog, adapter, options = {}) {
+    super(adapter, { radius: 80, maxTiles: 9, maxBytes: 32 * 1024 * 1024, maxConcurrent: 2, ...options });
+    this.tiles = validateCatalog(catalog);
+  }
+  update(east, north, velocity = [0, 0]) {
+    if (this.closed) return;
+    this.apply(planSelection(this.tiles, east, north, { ...this.options, velocity }));
   }
 }

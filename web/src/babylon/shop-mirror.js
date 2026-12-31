@@ -178,7 +178,8 @@ export function shopMirror(scene, pilot, mat, enabled) {
     try {
       target.mirrorPlane = panels[0].plane;
       target.renderList = pilot.mirror.renderList.filter(reflectable);
-      for (const sample of samples ?? []) if (sample.name === 'garage') target.renderList.push(sample);
+      for (const sample of samples ?? [])
+        if (['garage', 'columns', 'panel-concrete'].includes(sample.name)) target.renderList.push(sample);
       target.getCustomRenderList = (_pass, list) => mirrorSamples(list);
       scene.customRenderTargets.push(target);
       draw();
@@ -191,6 +192,7 @@ export function shopMirror(scene, pilot, mat, enabled) {
       target.mirrorPlane = previousPlane;
     }
   };
+  read.plane = () => active?.plane;
   return read;
 }
 

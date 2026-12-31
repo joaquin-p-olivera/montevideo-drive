@@ -69,9 +69,9 @@
       window.failed = true;
       console.error('Babylon startup failed', error);
       document.getElementById('status').textContent =
-        'No se pudo mostrar la ciudad. Podés reintentar sin borrar tu partida.';
+        error?.name === 'TrafficLoadError' ? error.message : 'No se pudo mostrar la ciudad. Podés reintentar sin borrar tu partida.';
       const button = document.getElementById('start');
-      if (solano) {
+      if (solano && error?.name !== 'TrafficLoadError') {
         const status = document.getElementById('status');
         status.style.cssText = 'max-width:min(80vw,42rem);overflow-wrap:anywhere';
         status.textContent = 'Solano requiere WebGPU. Abrí la prueba en una pestaña de Chrome y cerrá las otras ventanas del juego. ';

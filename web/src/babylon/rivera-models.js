@@ -1,5 +1,7 @@
+import { shadowBatch } from './cascade-culling.js';
 import { LoadAssetContainerAsync, Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
+import { localBox } from './instance-view.js';
 import { CityMaterial } from './city-material.js';
 
 export class CanopyWind extends CityMaterial {
@@ -145,16 +147,28 @@ export function inventory(stands, ground, fitted) {
   };
 }
 
-function layer(meshes, sites) {
+function layer(meshes, sites, trackStatic) {
+  const bounds = trackStatic && meshes.map(localBox);
   const transforms = new Float32Array(sites.length * 16);
   for (const mesh of meshes) {
     mesh.parent = null;
     mesh.receiveShadows = true;
     mesh.setEnabled(false);
     mesh.thinInstanceSetBuffer('matrix', transforms, 16, false);
+    if (bounds) shadowBatch(mesh, transforms, bounds[meshes.indexOf(mesh)]);
+    if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', transforms, 16, false);
   }
-  let previous = -1;
-  return (mask) => {
+  let previous = -1,
+    requested = 0;
+  // Keep the trunk and canopy together. A culled slot may be restored on
+  // a camera turn even when no new distance selection has taken place.
+  return (mask = requested, view) => {
+    requested = mask;
+    if (bounds && view)
+      for (let i = 0; i < sites.length; i++) {
+        if (mask & (1 << i) && bounds.every((box) => view.skip(sites[i].matrix.m, 0, box, true, true)))
+          mask &= ~(1 << i);
+      }
     if (previous === mask) return;
     previous = mask;
     let count = 0;
@@ -165,6 +179,7 @@ function layer(meshes, sites) {
       if (count) {
         mesh.thinInstanceCount = count;
         mesh.thinInstanceBufferUpdated('matrix');
+        if (trackStatic) mesh.thinInstanceBufferUpdated('previousMatrix');
         mesh.thinInstanceRefreshBoundingInfo();
       }
     }
@@ -206,7 +221,7 @@ export async function installRivera(scene, pilot) {
         }
         triangles += mesh.getTotalIndices() / 3;
       }
-      layers[name] = layer(meshes, sites);
+      layers[name] = layer(meshes, sites, pilot.trackStatic);
     }
     if (!wind) throw Error('Missing Rivera leaf material');
     pack.addAllToScene();
@@ -214,6 +229,12 @@ export async function installRivera(scene, pilot) {
       street = false;
     return {
       replaced: supply.replaced,
+      submit(view) {
+        layers.jacaranda(undefined, view);
+        layers.terrace(undefined, view);
+        layers.planter(undefined, view);
+      },
+      samples: () => pack.meshes.filter((mesh) => mesh.hasThinInstances),
       illuminate(sun) {
         wind.sun = sun;
       },

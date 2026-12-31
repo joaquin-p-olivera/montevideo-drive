@@ -10,12 +10,49 @@ import { pavementField, rainField } from './rain-field.js';
 // within each twelve-metre patch lives in the fourth ORM channel. No street photography is baked into this layer.
 const sets = new WeakMap();
 const fieldSize = 1024;
-const scan = async (name) => {
+function photo(name) {
   const image = new Image();
   image.src = './textures/' + name;
+  return image;
+}
+async function scan(name) {
+  const image = photo(name);
   await image.decode();
   return image;
-};
+}
+
+const asphaltScans = [
+  'asphalt_02_diff_1k.jpg',
+  'asphalt_02_nor_1k.jpg',
+  'asphalt_02_rough_1k.jpg',
+  'fractures.png',
+];
+const sidewalkScans = ['concrete_tiles_diff_1k.jpg', 'concrete_tiles_rough_1k.jpg'];
+const coastalScan = 'gravel_concrete_diff_1k.jpg';
+
+// Normal Play uses the district scans. Let the browser transfer the exact
+// files present in this view during actor assembly. Decode only on demand,
+// sharing the gravel scan between both paths without retaining a global cache.
+export function playScans(groups, create = photo, block = false, high = false, peak = false) {
+  const kinds = new Set(groups.map((g) => g.kind));
+  const images = new Map();
+  function queue(name) {
+    if (!images.has(name)) images.set(name, create(name));
+  }
+  if (kinds.has('promenade') || kinds.has('beach-path')) queue(coastalScan);
+  if (kinds.has('road') || kinds.has('mark') || kinds.has('road_concrete'))
+    asphaltScans.forEach((name) => queue(surfaceScan(name, high, peak)));
+  if (kinds.has('sidewalk')) {
+    if (!block || !walkSource()) sidewalkScans.forEach(queue);
+    if (block) queue(surfaceScan('concrete_pavement_diff_1k.jpg', high, peak));
+  }
+  return async (name) => {
+    const image = images.get(name);
+    if (!image) return scan(name);
+    await image.decode();
+    return image;
+  };
+}
 function layer(size) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -112,11 +149,9 @@ export function surfaceScan(name, high, peak) {
   return high ? filmTexture('./textures/' + name).slice('./textures/'.length) : name;
 }
 
-async function roads(texture, district, high, pooled, peak) {
+async function roads(texture, district, high, pooled, peak, read) {
   const [asphalt, relief, roughness, cracks] = await Promise.all(
-    ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_1k.jpg', 'asphalt_02_rough_1k.jpg', 'fractures.png'].map(
-      (name) => scan(surfaceScan(name, high, peak))
-    )
+    asphaltScans.map((name) => read(surfaceScan(name, high, peak)))
   );
   const { wet, dry, paint } = pavementField(
     fieldSize,
@@ -294,10 +329,11 @@ export async function finishGround(
   district = false,
   high = false,
   pooled = false,
-  peak = false
+  peak = false,
+  read = scan
 ) {
   if (kind === 'promenade' || kind === 'beach-path') {
-    const source = await scan('gravel_concrete_diff_1k.jpg');
+    const source = await read(coastalScan);
     mat.albedoTexture = coastalPaving(texture, source, kind === 'beach-path');
     mat.roughness = 0.84;
     return;
@@ -320,14 +356,12 @@ export async function finishGround(
     mat.roughness = 0.87;
     mat.metallic = 0;
   } else if (kind === 'sidewalk') {
-    const [tiles, rough] = atlas
-      ? []
-      : await Promise.all(['concrete_tiles_diff_1k.jpg', 'concrete_tiles_rough_1k.jpg'].map(scan));
+    const [tiles, rough] = atlas ? [] : await Promise.all(sidewalkScans.map(read));
     const maps = sidewalk(
       texture,
       tiles,
       rough,
-      block && (await scan(high ? 'film/concrete_pavement_diff_2k.jpg' : 'concrete_pavement_diff_1k.jpg')),
+      block && (await read(surfaceScan('concrete_pavement_diff_1k.jpg', high, peak))),
       district,
       atlas
     );
@@ -336,7 +370,7 @@ export async function finishGround(
     mat.useAmbientOcclusionFromMetallicTextureRed = true;
     mat.roughness = 0.82;
   } else {
-    if (!sets.has(texture)) sets.set(texture, roads(texture, district, high, pooled, peak));
+    if (!sets.has(texture)) sets.set(texture, roads(texture, district, high, pooled, peak, read));
     const maps = await sets.get(texture);
     mat.albedoTexture = maps[kind];
     if (kind === 'mark') {

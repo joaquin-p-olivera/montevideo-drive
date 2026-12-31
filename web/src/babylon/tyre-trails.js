@@ -28,7 +28,7 @@ export function tyreTrails(scene, ground, [half, track]) {
     rubber.zOffset = -1;
     mesh.material = rubber;
   }
-  return (car, time) => {
+  function paint(car, time) {
     if (time < last || time - last > 8) {
       if (mesh?.isEnabled()) {
         mesh.setEnabled(false);
@@ -84,5 +84,15 @@ export function tyreTrails(scene, ground, [half, track]) {
     }
     previous = { x, y, points, alpha };
     last = time;
+  }
+  // The empty strip is degenerate. Submit it only behind the Play loading
+  // screen so the first skid can reuse the real transparent material.
+  paint.prepare = () => {
+    if (!mesh) {
+      init();
+      mesh.setEnabled(false);
+    }
+    return mesh;
   };
+  return paint;
 }

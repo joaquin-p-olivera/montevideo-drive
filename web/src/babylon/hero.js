@@ -133,15 +133,26 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
   return mount(pilot, root, triangles, material('front'), material('rear'));
 }
 
+// Download only the selected body. The common car already supplies
+// the other variants, so they need no second GLB.
+export function heroBody(pilot, read = assetBytes) {
+  const vehicle = selectedVehicle(pilot.vehicle);
+  if (vehicle === 'taxi') return read('./models/elysee-taxi.glb');
+  if (vehicle !== 'gt') return null;
+  return pilot.riveraTrial ? read('./models/buceo/concept.glb.gz', true) : read('./models/hero-sedan.glb');
+}
+
 export async function installHero(scene, pilot, shadow) {
   const vehicle = selectedVehicle(pilot.vehicle);
+  const bytes = pilot.heroBody ?? (await heroBody(pilot));
+  delete pilot.heroBody;
   if (vehicle === 'taxi') {
     const root = scene.getTransformNodeByName('Player');
     const { triangles, front, rear, doors, steering } = elyseeParts(
       scene,
       root,
       shadow,
-      await assetBytes('./models/elysee-taxi.glb'),
+      bytes,
       !!pilot.urban
     );
     const hero = mount(pilot, root, triangles, front, rear);
@@ -153,11 +164,7 @@ export async function installHero(scene, pilot, shadow) {
     return hero;
   }
   if (vehicle !== 'gt') return finishPlayer(scene, pilot, shadow, vehicle);
-  if (pilot.riveraTrial) {
-    const bytes = await assetBytes('./models/buceo/concept.glb.gz', true);
-    return assembleHero(assetStreams(bytes).parts, scene, pilot, shadow);
-  }
-  const { parts } = assetStreams(await assetBytes('./models/hero-sedan.glb'));
+  const { parts } = assetStreams(bytes);
   return assembleHero(parts, scene, pilot, shadow);
 }
 

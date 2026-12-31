@@ -2,6 +2,7 @@ import { busControl } from './bus-control.js';
 import { centerSun, districtVisuals } from './film.js';
 import { createNavigator } from './navigator.js';
 import { createDrive } from './drive.js';
+import { heroBody } from './hero.js';
 import { createActors } from './actors.js';
 import { rig, visibility } from './blocks.js';
 import { district } from './district.js';
@@ -26,27 +27,38 @@ export async function buceo(canvas, settings) {
     neighborhood,
   };
   // Let the browser acquire the device during transfer of the common grid.
-  const [data, device] = await Promise.all([
+  const early = pilot.integral && settings.preparePipelines && pilot.solano === undefined;
+  const started = performance.now();
+  const [data, device, body] = await Promise.all([
     district(true, pilot),
-    prepareGPU(canvas, pilot.integral, settings.webgl, !!settings.session),
+    prepareGPU(canvas, pilot.integral, settings.webgl, !!settings.session, settings.directResolve),
+    early ? heroBody(pilot) : null,
   ]);
+  if (body) pilot.heroBody = body;
+  if (settings.tracePlay) pilot.loadTimes = { districtMs: performance.now() - started };
   const drive = (pilot.drive = createDrive(pilot.city, pilot.ground, pilot.start, pilot.integral));
   let clock = 0,
     level = settings.session?.level ?? 1,
     population = settings.session?.population;
-  let control;
+  let control,
+    flying = false;
   pilot.update = (dt, observer) => {
     clock += dt;
     drive.lights.advance(dt, drive.car);
     const player = drive.state();
     const seat = control?.view();
+    const personal = !observer && !seat;
     observer ??= seat
       ? { ...player, mode: 'drone', x: seat.eye[0] - 116, y: 188 - seat.eye[2], z: seat.eye[1] + 15 }
       : pilot.explore?.state();
     pilot.actors.update(dt, player, level, population, observer, pilot.explore?.walker());
-    if (pilot.rig.place(player, clock, level, observer)) {
+    // A bus takes over the camera while the player's car stays parked.
+    // Keep one bounded return area across the entire bus/drone excursion.
+    const away = !!seat || (personal && observer?.mode === 'drone');
+    if (pilot.rig.place(player, clock, level, observer) || away !== flying) {
+      flying = away;
       const center = pilot.rig.focus;
-      pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y);
+      pilot.view.select(center, level, center.y - pilot.rig.shadowFocus.y, away);
       centerSun(pilot.light, pilot.rig.shadowFocus, pilot.shadowResolution);
     }
     pilot.sky?.update(player, clock, control?.current());

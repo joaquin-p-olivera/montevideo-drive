@@ -37,8 +37,9 @@ export function persist(storage, options) {
   }
 }
 
-// Preserve the viewport aspect and avoid supersampling small windows.
-export function driveSize(w, h, limit) {
-  const ratio = limit ? Math.min(1, limit / h, (limit * 16) / (9 * w)) : 1;
+// Default to CSS pixels. The optional HiDPI trial still respects the selected box.
+export function driveSize(w, h, limit, density = 1) {
+  const scale = Math.min(1.25, Math.max(1, density));
+  const ratio = limit ? Math.min(scale, limit / h, (limit * 16) / (9 * w)) : scale;
   return [w, h].map((n) => Math.max(1, Math.round(n * ratio)));
 }

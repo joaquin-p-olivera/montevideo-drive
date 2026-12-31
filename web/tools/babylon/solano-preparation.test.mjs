@@ -1,3 +1,4 @@
+import { installBlock } from '../../src/babylon/rivera-block.js';
 import { shopMirror, mirrorSamples } from '../../src/babylon/shop-mirror.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,9 +12,42 @@ import {
 } from '../../src/babylon/solano-preparation.js';
 import { freePlayWatch } from '../../src/babylon/solano-watch.js';
 import { recording } from '../../src/babylon/diagnostics.js';
-import { prepareSolano } from '../../src/babylon/solano-review.js';
+import { preparePlay, prepareSolano } from '../../src/babylon/solano-review.js';
 
-test('preparation is limited to Solano studies and can be disabled for both halves', () => {
+test('Play prepares WebGPU without copying the noon graphics preset or changing the save', () => {
+  for (const [url, webgl, expected] of [
+    ['', false, true],
+    ['hour=22&weather=rain&spatial=0', false, true],
+    ['warm=0', false, false],
+    ['test=1', false, undefined],
+    ['test=1&warm=1', false, true],
+    ['test=1&pair=street&warm=1', false, undefined],
+    ['renderer=webgl&warm=1', true, undefined],
+    ['rivera=volume', false, undefined],
+    ['frontage=1', false, undefined],
+    ['stability=0&temporal=0&warm=1', false, undefined],
+  ]) {
+    const params = new URLSearchParams(url);
+    const settings = {
+      webgl,
+      stablePlay: params.get('stability') !== '0',
+      hour: 22,
+      night: true,
+      wet: true,
+      temporal: true,
+      ao: true,
+      adaptive: true,
+      session: { cap: 30 },
+    };
+    const original = structuredClone(settings);
+    preparePlay(params, settings);
+    prepareSolano(params, settings);
+    assert.equal(settings.preparePipelines, expected, url);
+    delete settings.preparePipelines;
+    assert.deepEqual(settings, original);
+  }
+});
+test('Solano study preparation stays isolated and can be disabled for both halves', () => {
   for (const [url, warm] of [
     ['test=1', undefined],
     ['warm=1', undefined],
@@ -44,9 +78,11 @@ test('coastal probes use streamed vertex layouts and cover no pixels', (t) => {
   const engine = new NullEngine();
   t.after(() => engine.dispose());
   const scene = new Scene(engine);
-  const materials = new Map(['promenade', 'sand', 'sea'].map((k) => [k, new PBRMaterial(k, scene)]));
+  const materials = new Map(
+    ['promenade', 'sand', 'sea', 'columns'].map((k) => [k, new PBRMaterial(k, scene)])
+  );
   const samples = surfaceSamples(scene, materials, { w: 100, h: 100 });
-  assert.equal(samples.length, 3);
+  assert.equal(samples.length, 4);
   for (const mesh of samples) {
     assert.ok(mesh.getVerticesData('position').every((n) => n === 0));
     assert.equal(mesh.isVerticesDataPresent('uv2'), mesh.name === 'promenade');
@@ -84,16 +120,28 @@ test('instance preparation restores visibility even after a failed submission', 
     })),
   };
   const enabled = () => scene.meshes.map((m) => m.enabled);
+  const variants = scene.meshes.slice(2);
+  variants[0].alwaysSelectAsActiveMesh = true;
   assert.throws(
     () =>
-      prepareInstances(scene, () => {
-        callback();
-        assert.deepEqual(enabled(), [true, true, true, false]);
-        throw Error('submission');
-      }),
+      prepareInstances(
+        scene,
+        () => {
+          callback();
+          assert.deepEqual(enabled(), [true, true, true, true]);
+          assert.ok(variants.every((m) => m.alwaysSelectAsActiveMesh));
+          throw Error('submission');
+        },
+        true,
+        variants
+      ),
     /submission/
   );
   assert.deepEqual(enabled(), [false, false, true, false]);
+  assert.deepEqual(
+    variants.map((m) => m.alwaysSelectAsActiveMesh),
+    [true, false]
+  );
   assert.equal(callback, null);
 });
 test('the first submission and its entire stall stay in pipeline diagnostics', () => {
@@ -280,6 +328,10 @@ test('free-play memory samples stay bounded, keep the initial value and exclude 
       1,
       {
         residentBytes: n * 100,
+        meshes: 50,
+        geometries: 40,
+        textures: 20,
+        residentTiles: 5,
         uploadedTiles: n + 5,
         evictedTiles: n,
         bindGroupResets: n,
@@ -298,6 +350,171 @@ test('free-play memory samples stay bounded, keep the initial value and exclude 
   assert.equal(memory[0].elapsedMs, 0);
   assert.equal(memory[1].elapsedMs, 210000);
   assert.equal(memory.at(-1).residentSectorBytes, 20000);
+  assert.equal(memory.at(-1).meshes, 50);
+  assert.equal(memory.at(-1).geometries, 40);
+  assert.equal(memory.at(-1).textures, 20);
+  assert.equal(memory.at(-1).residentTiles, 5);
   assert.equal(memory.at(-1).bindGroupResets, 200);
   assert.equal(memory.at(-1).evictedTiles, 200);
+});
+
+test('WebGPU Play warms street fixtures without turning them on during the day', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const lamp = MeshBuilder.CreateBox('Luminaires', {}, scene);
+  for (const active of [true, false]) {
+    for (const warmLights of [true, false]) {
+      lamp.setEnabled(active);
+      prepareInstances(
+        scene,
+        () => {
+          scene.onBeforeRenderObservable.notifyObservers(scene);
+          assert.equal(lamp.isEnabled(), active || warmLights);
+        },
+        warmLights
+      );
+      assert.equal(lamp.isEnabled(), active);
+    }
+  }
+});
+
+test('gaps include lighting and weather on both sides of the stall', () => {
+  const watch = freePlayWatch();
+  const state = { mode: 'drive', x: 0, y: 0 };
+  watch.sample(0, 0, 1, { hour: 12, weather: 'clear' }, state);
+  watch.sample(200, 0, 1, { hour: 22, weather: 'rain' }, state);
+  const { worst, over100 } = watch.report();
+  assert.equal(over100, 1);
+  assert.equal(worst.hour, 12);
+  assert.equal(worst.next.hour, 22);
+  assert.equal(worst.weather, 'clear');
+  assert.equal(worst.next.weather, 'rain');
+});
+
+test('drone return diagnostics keep both frame intervals and ignore menu pauses', () => {
+  const watch = freePlayWatch();
+  const sample = (n, mode) =>
+    watch.sample(
+      n * 33,
+      1,
+      2,
+      {
+        landingBytes: mode === 'drone' ? 4200 : 0,
+        reused: 17,
+        uploadedTiles: 2 * n,
+        evictedTiles: n,
+        streamMs: n * 3,
+      },
+      { x: 0, y: 0, mode }
+    );
+  sample(0, 'drone');
+  watch.reset();
+  sample(1, 'drive');
+  assert.equal(watch.report().droneReturns.length, 0);
+  for (let i = 0; i < 20; i++) {
+    sample(2 + i * 3, 'drone');
+    sample(3 + i * 3, 'drive');
+    sample(4 + i * 3, 'drive');
+  }
+  const { droneReturns } = watch.report();
+  assert.equal(droneReturns.length, 12);
+  assert.deepEqual(droneReturns.at(-1), {
+    frame: 60,
+    mode: 'drive',
+    beforeMs: 33,
+    afterMs: 33,
+    reservedBytes: 4200,
+    reused: 17,
+    uploads: 2,
+    evictions: 1,
+    streamMs: 3,
+    uploadMs: null,
+  });
+});
+
+test('large streaming changes keep the twelve costliest samples, excluding pauses', () => {
+  const watch = freePlayWatch();
+  const sample = (i) =>
+    watch.sample(
+      i * 33,
+      1,
+      2,
+      { streamMs: i * i, uploadedTiles: 40 * i, queuedReleases: i },
+      { x: i * 20, y: 0, mode: 'drive' }
+    );
+  for (let i = 0; i <= 14; i++) sample(i);
+  watch.reset();
+  sample(100);
+  const { bursts } = watch.report();
+  assert.equal(bursts.length, 12);
+  assert.deepEqual(
+    bursts.map((b) => b.frame),
+    Array.from({ length: 12 }, (_, i) => 14 - i)
+  );
+  assert.equal(bursts[0].intervalMs, 33);
+  assert.equal(bursts[0].distance, 20);
+  assert.equal(bursts[0].queuedReleases, 14);
+});
+
+test('repacked sites have zero world motion before their first draw on every tier', async (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const sites = [0, 30].map((x) => ({
+    family: 'bins',
+    model: 'marked',
+    x,
+    y: 0,
+    z: 15,
+    yaw: 0,
+    scale: [1, 1, 1],
+  }));
+  const meshes = [];
+  const load = async () => {
+    const mesh = MeshBuilder.CreateBox('bin', {}, scene);
+    mesh.material = new PBRMaterial('Shell', scene);
+    meshes.push(mesh);
+    return { meshes: [mesh], textures: [], addAllToScene() {} };
+  };
+  const block = await installBlock(scene, { addShadowCaster() {} }, sites, true, load);
+  assert.equal(block.samples().length, 1);
+  for (const x of [0, 30, 100, 0]) {
+    block.select(x, 0);
+    for (const mesh of meshes) {
+      assert.ok(mesh.isVerticesDataPresent('previousWorld0'));
+      if (!mesh.isEnabled()) continue;
+      const data = mesh._thinInstanceDataStorage;
+      assert.equal(data.previousMatrixData, data.matrixData);
+    }
+    if (x < 100) assert.equal(meshes[0]._thinInstanceDataStorage.previousMatrixData[12], x + 116);
+  }
+});
+
+test('preparing tyre marks leaves no visible strip and the first skid reuses the material', async (t) => {
+  const { tyreTrails } = await import('../../src/babylon/tyre-trails.js');
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const paint = tyreTrails(scene, { roadAt: () => 15 }, [1.3, 0.7]);
+  const mesh = paint.prepare();
+  const material = mesh.material;
+  assert.equal(mesh.isEnabled(), false);
+  assert.ok(mesh.getVerticesData('position').every((n) => n === 0));
+  prepareInstances(
+    scene,
+    () => {
+      scene.onBeforeRenderObservable.notifyObservers(scene);
+      assert.equal(mesh.isEnabled(), true);
+    },
+    true,
+    [mesh]
+  );
+  assert.equal(mesh.isEnabled(), false);
+  const car = { x: 0, y: 0, heading: 0, speed: 12, pressure: 1, slide: 0, wet: 0 };
+  paint(car, 0);
+  paint({ ...car, x: 0.45 }, 0.04);
+  assert.equal(mesh.isEnabled(), true);
+  assert.equal(mesh.material, material);
+  assert.equal(scene.meshes.length, 1);
 });
