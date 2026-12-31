@@ -187,7 +187,7 @@ export function preloadBlock(placements) {
   return prefetchKits([...families].flatMap((key) => [0, 1, 2].map((lod) => key + '-' + lod + '.glb')));
 }
 
-export async function installBlock(scene, shadow, placements, trackStatic = false, load) {
+export async function installBlock(scene, shadow, placements, trackStatic = false, load, timeline) {
   const groups = new Map();
   const finishes = new Map();
   for (const site of placements) {
@@ -209,7 +209,8 @@ export async function installBlock(scene, shadow, placements, trackStatic = fals
       residentTriangles += batch.triangles;
       group.layers.push(batch);
     },
-    load
+    load,
+    timeline
   );
   const leaves = finishes.get('trees/Sprays');
   if (leaves) {

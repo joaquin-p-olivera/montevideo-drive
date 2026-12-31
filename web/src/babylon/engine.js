@@ -104,7 +104,14 @@ export async function prepareGPU(canvas, integral, webgl = false, opaque = false
   return engine;
 }
 
-export async function babylon(canvas, { groups, center, down, pilot }, ssr, settings = {}, prepared) {
+export async function babylon(
+  canvas,
+  { groups, center, down, pilot },
+  ssr,
+  settings = {},
+  prepared,
+  timeline
+) {
   let { enhanced, graded, planar, integral } = settings;
   if (pilot?.volume) pilot.singleBounce = settings.singleBounce;
   const engine = prepared ?? (await prepareGPU(canvas, integral, settings.webgl));
@@ -238,7 +245,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         return null;
       });
     }
-    if (prepareGame && pilot.blockSites?.length) earlyBlock = preloadBlock(pilot.blockSites);
+    if (prepareGame && pilot.blockSites?.length) {
+      timeline?.mark('prefetchStart');
+      earlyBlock = preloadBlock(pilot.blockSites);
+    }
     pilot.rig = pilot.createRig(scene, pilot, texture);
     if (settings.volume)
       pilot.wardrobe = await loadPeople(scene, settings.loadCivilian).catch((error) => {
@@ -452,12 +462,24 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
   const storeStart = times && performance.now();
   if (times) times.surfaceMs = storeStart - materialsStart;
   if (pilot?.storefront?.anchor) {
-    pilot.store = await installStore(scene, shadow, pilot);
+    timeline?.mark('storeStart');
+    pilot.store = await installStore(scene, shadow, pilot, timeline);
+    timeline?.mark('storeEnd');
   }
   const blockStart = times && performance.now();
   if (times) times.storeMs = blockStart - storeStart;
-  if (pilot?.blockSites?.length)
-    pilot.fitted = await installBlock(scene, shadow, pilot.blockSites, pilot.trackStatic, earlyBlock?.load);
+  if (pilot?.blockSites?.length) {
+    timeline?.mark('blockStart');
+    pilot.fitted = await installBlock(
+      scene,
+      shadow,
+      pilot.blockSites,
+      pilot.trackStatic,
+      earlyBlock?.load,
+      timeline
+    );
+    timeline?.mark('blockEnd');
+  }
   const blockEnd = times && performance.now();
   if (facades) pilot.architecture = await facades;
   const heroStart = times && performance.now();
@@ -467,7 +489,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     times.facadeMs = pilot.architecture?.stats().setupMs ?? 0;
   }
   if (integral) exposure(scene, materials, pilot);
+  timeline?.mark('heroStart');
   if (integral) await installHero(scene, pilot, shadow);
+  timeline?.mark('heroEnd');
   if (times) {
     times.kits = kitReport(scene);
     if (earlyBlock) times.prefetch = earlyBlock.report;
@@ -650,7 +674,9 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       await pilot.urban.ready();
       pilot.update(0);
     }
+    timeline?.mark('sectorsWait');
     await pilot.view.ready?.();
+    timeline?.mark('sectorsReady');
   }
   const gain = integral ? 0.31 : 1.35;
   let reflection;
@@ -854,9 +880,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       // Surface a terminal shader failure or an expired wait to the launcher.
       const warm = settings.preparePipelines && !preparation;
       const start = performance.now();
+      timeline?.mark('firstViewStart', start);
       const samples = warm ? surfaceSamples(scene, materials, pilot.ground) : [];
       try {
+        timeline?.mark('sceneWait');
         await presentationReady(scene, engine, signal);
+        timeline?.mark('sceneReady');
         signal?.throwIfAborted();
         if (warm) {
           warming = true;
@@ -872,12 +901,14 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           if (prepareGame && ['gt', 'taxi'].includes(pilot.vehicle)) variants.push(pilot.rig.prepareTrails());
           if (prepareGame && pilot.rig.prepareMist) variants.push(pilot.rig.prepareMist());
           const prime = presentationPrime(signal, () => {
+            const endPass = timeline?.pass();
             prepareInstances(
               scene,
               paneStats ? () => paneStats.prime(draw, samples) : draw,
               prepareGame,
               variants
             );
+            endPass?.();
           });
           // Motion vectors require a second pass with previous matrices.
           const passes = motionAA ? 2 : 1;
@@ -888,6 +919,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             }
           }
           const parallel = prepareGame && (await prepareHidden(engine, prime, passes, nextFrame));
+          timeline?.mark('preparationEnd');
           preparation = {
             ...times,
             sceneReadyMs,
@@ -905,17 +937,22 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       }
       for (let k = 0; k < 36; k++) {
         signal?.throwIfAborted();
+        if (timeline && !k) timeline.mark('firstDrawStart');
         draw();
+        if (timeline && !k) timeline.mark('firstDrawEnd');
         const ready = k >= 2 && scene.isReady() && (!reflection?.isEnabled || reflection.isReady());
         // Queue the copy during this frame, before the swap texture expires.
+        if (ready) timeline?.mark('firstCheck');
         const visible = ready && checkFrame ? checkFrame() : true;
         await nextFrame();
         if (ready) {
           const queue = settings.preparePipelines
             ? canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue
             : null;
+          timeline?.mark(checkFrame ? 'checkCallbackWait' : queue ? 'queueWait' : 'readyOnly');
           if (!(await verifiedFrame(visible, checkFrame ? null : queue, signal))) continue;
           signal?.throwIfAborted();
+          timeline?.mark('verified');
           if (settings.preparePipelines) {
             if (warm) {
               preparation.firstViewMs = performance.now() - start;

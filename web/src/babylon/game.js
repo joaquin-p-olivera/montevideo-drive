@@ -11,6 +11,7 @@ import { detailedPlay, filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
+import { startupTrace } from './startup-trace.js';
 import { gpuTimingStatus } from './gpu-timing-status.js';
 import { rafTrace } from './raf-trace.js';
 import { adaptiveScale, cadence } from './cadence.js';
@@ -120,8 +121,17 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const begin = performance.now();
   await prepareTraffic();
   const trafficReadyMs = performance.now() - begin;
-  const sim = await buceo(world, settings);
+  const timeline = tracePlay ? startupTrace(params, webgl) : undefined;
+  timeline?.mark('setupStart', begin);
+  timeline?.mark('trafficEnd', begin + trafficReadyMs);
+  let sim;
+  try {
+    sim = await buceo(world, settings, timeline);
+  } finally {
+    timeline?.closeResources();
+  }
   const setupMs = performance.now() - begin;
+  timeline?.mark('setupEnd', begin + setupMs);
   let readyMs;
   const { drive, explore, engine, nav } = sim;
   const backend = webgl ? 'WebGL 2' : 'WebGPU';
@@ -232,6 +242,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         temporal: engine.motionAA,
         adaptive: !!settings.adaptive,
       };
+      if (timeline) report.play.startup = timeline.report();
       if (timing) report.play.gpuTiming = timing.report();
       if (trace) report.play.pacing = trace.report();
       if (!stopped) {
@@ -779,6 +790,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     world.focus();
   };
   readyMs = performance.now();
+  timeline?.finish(readyMs);
   if (tracePlay && !webgl) {
     deviceClock = engine.gpu(true, timing);
     timing?.started(deviceClock);

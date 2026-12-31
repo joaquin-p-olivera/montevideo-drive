@@ -35,7 +35,7 @@ export function fitFoot(mesh, anchor, ground, floor) {
   mesh.setVerticesData(VertexBuffer.PositionKind, positions);
 }
 
-export async function installStore(scene, shadow, pilot) {
+export async function installStore(scene, shadow, pilot, timeline) {
   const { tenant, anchor, room } = pilot.storefront;
   const floor = footElevation(anchor, pilot.ground, 0);
   const yaw = Math.atan2(-anchor.dy, -anchor.dx);
@@ -51,6 +51,7 @@ export async function installStore(scene, shadow, pilot) {
   }
   const kits = [];
   await installKits(scene, files, (kit) => kits.push(kit));
+  timeline?.mark('storeImportEnd');
   for (let lod = 0; lod < 3; lod++) {
     const kit = kits.shift();
     const root = kit.meshes[0];

@@ -9,7 +9,7 @@ import { district } from './district.js';
 import { neighborhood } from './neighborhood.js';
 import { babylon, prepareGPU } from './engine.js';
 
-export async function buceo(canvas, settings) {
+export async function buceo(canvas, settings, timeline) {
   const pilot = {
     session: settings.session,
     stablePlay: settings.stablePlay,
@@ -34,6 +34,7 @@ export async function buceo(canvas, settings) {
     prepareGPU(canvas, pilot.integral, settings.webgl, !!settings.session, settings.directResolve),
     early ? heroBody(pilot) : null,
   ]);
+  timeline?.mark('districtJoin');
   if (body) pilot.heroBody = body;
   if (settings.tracePlay) pilot.loadTimes = { districtMs: performance.now() - started };
   const drive = (pilot.drive = createDrive(pilot.city, pilot.ground, pilot.start, pilot.integral));
@@ -63,7 +64,7 @@ export async function buceo(canvas, settings) {
     }
     pilot.sky?.update(player, clock, control?.current());
   };
-  const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device);
+  const engine = await babylon(canvas, data, settings.ssr, { ...settings, enhanced: true }, device, timeline);
   control = busControl(pilot.actors.traffic, {
     graph: pilot.actors.traffic.graph,
     ground: drive.car.ground,
