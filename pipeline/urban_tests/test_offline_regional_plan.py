@@ -49,7 +49,17 @@ class OfflineRegionalPlan(unittest.TestCase):
         selection = select_region(region)
         plan = lc.source_plan(catalog, indices=selection["indices"])
         self.assertEqual(plan["grid"]["processingHaloMeters"], 60)
+        self.assertEqual(plan["coverage"], "sheet-envelope-overlap-only")
         tiles = plan["tiles"]
+        # Pin the actual EPSG:5382 extents independently of the planner's metadata.
+        for tile in tiles:
+            i, j = tile["index"]
+            self.assertEqual(tile["id"], f"x{i}_y{j}")
+            x, y = 580000 + 256 * i, 6140000 + 256 * j
+            self.assertEqual(tile["bounds"], [x, y, x + 256, y + 256])
+            self.assertEqual(
+                tile["processingBounds"], [x - 60, y - 60, x + 256 + 60, y + 256 + 60]
+            )
         self.assertEqual(len(tiles), len(EXPECTED[region]))
         self.assertEqual({t["id"]: t["sourceSheets"] for t in tiles}, EXPECTED[region])
         # lidar_evidence recomputes sourceSheets. Check the original planner above.
@@ -71,6 +81,10 @@ class OfflineRegionalPlan(unittest.TestCase):
         self.assertEqual(catalog["source"], "mapstore-tematicas:fa_sig_lidar2024_v4")
         self.assertEqual(catalog["sheetCount"], 3)
         self.assertEqual([s["id"] for s in catalog["sheets"]], ["A", "B", "C"])
+        self.assertEqual(
+            [s["url"] for s in catalog["sheets"]],
+            [f"https://fixture.invalid/{key}.laz" for key in ("A", "B", "C")],
+        )
         for region in EXPECTED:
             with self.subTest(region=region):
                 self.assertEqual(
