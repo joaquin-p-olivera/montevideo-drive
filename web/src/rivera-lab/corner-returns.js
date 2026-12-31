@@ -99,20 +99,6 @@ export function pharmacyEdge(box, w) {
   for (let i = 0; i <= n; i++) box((w * i) / n, 3.88, 1.13, 0.038, 0.55, 0.063, 0x4d4e49, METAL);
 }
 
-export function podiumReturns(box, w) {
-  const n = Math.round(w / 1.62);
-  for (let i = 0; i < n; i++) {
-    const x = (w * (i + 0.5)) / n;
-    const width = w / n - 0.14;
-    box(x, 0.23, 0.785, width, 3.47, 0.022, [0x243537, 0x344042, 0x26343b, 0x404343][i % 4], METAL);
-    box(x, 0.88, 0.845, width, 0.063, 0.109, 0x999990, METAL);
-    if (i % 4 === 2) box(x, 3.19, 0.822, width, 0.58, 0.045, 0x504f4b, METAL);
-    box(x, 4.85, 1.34, width, 0.081, 0.27, 0x2d3032, METAL);
-  }
-  box(w / 2, 5.5, 1.47, w, 0.068, 0.114, 0x59544d, METAL);
-  box(w / 2, 5.025, 1.48, w, 0.061, 0.12, edge, PLASTER);
-}
-
 // March 2025 corner reference looking past the post on Solano. Keep the
 // other fascia unlettered where the street sign obscures its identity.
 export function neighboringShops(box, sign, w) {

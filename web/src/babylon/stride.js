@@ -6,6 +6,9 @@ const clamp = (x, limit = 1) => Math.max(-limit, Math.min(limit, x));
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const pos = (n) => n.computeWorldMatrix(true).getTranslation();
+// Forcing a descendant updates its entire parent chain in Babylon. Read
+// ancestors only within that pose, before the next joint rotation.
+const current = (n) => n.getWorldMatrix().getTranslation();
 const up = V.Up(),
   pitch = V.Forward(),
   yaw = V.Right();
@@ -46,8 +49,9 @@ export function upcoming(p) {
 }
 
 function aim(node, tip, dir) {
-  const inv = node.parent.computeWorldMatrix(true).clone().invert();
-  const from = V.TransformNormal(pos(tip).subtract(pos(node)), inv).normalize();
+  const end = pos(tip);
+  const inv = node.parent.getWorldMatrix().clone().invert();
+  const from = V.TransformNormal(end.subtract(current(node)), inv).normalize();
   const to = V.TransformNormal(dir, inv).normalize();
   const q = node.rotationQuaternion;
   q.copyFrom(Q.FromUnitVectorsToRef(from, to, Q.Identity()).multiply(q));
@@ -57,9 +61,9 @@ function aim(node, tip, dir) {
 // weight transfer, and compensate the ankle for the two parent rotations.
 function solve(leg, target, toeDir, forward) {
   const { hip, knee, ankle, toe } = leg;
-  const a = pos(hip),
-    b = pos(knee),
-    c = pos(ankle);
+  const c = pos(ankle),
+    b = current(knee),
+    a = current(hip);
   const u = V.Distance(a, b),
     v = V.Distance(b, c);
   const axis = target.subtract(a);
@@ -252,8 +256,8 @@ export function strideController(actor) {
     const offset = right.scale(sway + 0.034 * transfer * scale + (player?.shift ?? 0));
     let lower = 0;
     for (const leg of legs) {
-      const a = pos(leg.ankle),
-        b = pos(leg.toe);
+      const b = pos(leg.toe),
+        a = current(leg.ankle);
       const toeDir = b.subtract(a);
       const lift = Math.max(0, b.y - floor - leg.sole * scale);
       // Two alternating steps during a half turn. The unloaded foot
@@ -318,8 +322,9 @@ export function strideController(actor) {
       toeDir.y += correction;
       leg.target = ankle;
       leg.direction = toeDir;
-      const hip = pos(leg.hip).add(offset);
-      const reach = V.Distance(hip.subtract(offset), pos(leg.knee)) + V.Distance(pos(leg.knee), a);
+      const hip = current(leg.hip).add(offset);
+      const knee = current(leg.knee);
+      const reach = V.Distance(hip.subtract(offset), knee) + V.Distance(knee, a);
       lower = Math.max(lower, V.Distance(hip, ankle) - reach);
     }
     offset.y =

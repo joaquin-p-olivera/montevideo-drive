@@ -150,7 +150,7 @@ ${this._material.name === 'window' ? (this.deep ? furnishedLobby : lobby) : this
 }
 // Resolve the local opening in survey space once per material. A ray
 // intersects at most one lobby, even at the two changes of setback.
-function lobbyLayer(interior, retail = false) {
+function lobbyLayer(deep, retail = false) {
   const endpoints = lobbies.map((q) => 'vec4f(' + q.map((v) => v.toFixed(3)).join(',') + ')');
   const opening = retail
     ? `let chord: vec2f = station - vec2f(125.,11.1);
@@ -162,6 +162,12 @@ function lobbyLayer(interior, retail = false) {
        let span: f32 = length(boundsST.zw-boundsST.xy);
        let tangentST: vec2f = (boundsST.zw-boundsST.xy)/span;
        let outside: vec2f = vec2f(-tangentST.y,tangentST.x);`;
+  // The cool Rivera curtain wall filters the light behind it. Leave street
+  // reflections and the clear shop windows under the Solano canopy alone.
+  const filter = retail
+    ? ''
+    : `
+    room*=mix(vec3f(.78,.83,.86),vec3f(.19,.39,.49),skyShare);`;
   return `
 {
   let coord: vec2f = (fragmentInputs.vPositionW.xz-vec2f(82.27766,71.87003))*vec2f(1.,-1.);
@@ -189,7 +195,9 @@ function lobbyLayer(interior, retail = false) {
       let ceiling: vec3f = vec3f(.074,.069,.055)+vec3f(.74,.60,.41)*downlight;
       room=select(vec3f(.14,.128,.11)*exp(-.26*hit*dz),ceiling,transmission.y>0.);
     }
-    ${interior}
+    ${retail ? '' : 'let skyShare: f32 = smoothstep(.18,.60,uniforms.probeLight);'}
+    ${deep ? colonnade(retail) : ''}
+    ${filter}
     let through: f32 = .91*(1.-pow(1.-clamp(dz,.08,1.),4.));
     finalDiffuse=mix(finalDiffuse,room*(.65+.68*uniforms.probeLight),through);
     finalIrradiance*=1.-through;
@@ -198,15 +206,24 @@ function lobbyLayer(interior, retail = false) {
 }`;
 }
 
-export const lobby = lobbyLayer('');
+export const lobby = lobbyLayer(false);
 // Intersect an intermediate colonnade before the far wall. Keep the light
 // wells on the rear plane so the columns can pass in front as the car moves.
-const colonnade = `
+function colonnade(retail) {
+  // The two interior piers on Rivera sit about a quarter span in from
+  // each end (482303326220669). Keep their parallax behind the mullions.
+  const axis = retail ? 'abs(fract((faceX+2.35)/4.7)-.5)*4.7' : 'abs(fract(2.*faceX/span)-.5)*span*.5';
+  // Daylight spreads across the rear wall of Diamantis. Keep the individual
+  // pools of warm light at night and under the covered Solano arcade.
+  const wash = retail
+    ? 'vec3f(.94,.59,.33)*glow'
+    : `mix(vec3f(.94,.59,.33)*glow,vec3f(.94,.46,.36)*(.24*glow+.09),skyShare)`;
+  return `
     let recess: f32 = 1.-smoothstep(.035,.065,abs(bay-.355));
     let glow: f32 = exp(-7.*bay*bay-1.7*abs(3.16-wall.y));
     if(hit*dz>5.19){
       // A warm wall wash and low stone plinth behind the cooler outer pane.
-      room+=vec3f(.94,.59,.33)*glow;
+      room+=${wash};
       let trimLine: f32 = 1.-smoothstep(.03,.075,abs(wall.y-.89));
       let openingMark: f32 = 1.-smoothstep(.10,.13,abs(bay-.29));
       room += trimLine*vec3f(.22,.17,.12)+openingMark*reveal*vec3f(.048,.064,.072);
@@ -217,9 +234,9 @@ const colonnade = `
     if(inner<hit){
       let faceX: f32 = u+du*inner;
       let faceY: f32 = h+transmission.y*inner;
-      let axis: f32 = abs(fract((faceX+2.35)/4.7)-.5)*4.7;
-      if(axis<.31){
-        let flank: f32 = smoothstep(.19,.3,axis);
+      let axis: f32 = ${axis};
+      if(axis<${retail ? '.31' : '.49'}){
+        let flank: f32 = smoothstep(${retail ? '.19,.3' : '.34,.48'},axis);
         room=mix(vec3f(.322,.257,.186),vec3f(.086,.069,.057),flank)*(.35+.65*smoothstep(.04,1.2,faceY));
       }
       if(faceY>3.64){
@@ -228,5 +245,6 @@ const colonnade = `
       }
     }
 `;
-export const furnishedLobby = lobbyLayer(colonnade);
-export const arcade = lobbyLayer(colonnade, true);
+}
+export const furnishedLobby = lobbyLayer(true);
+export const arcade = lobbyLayer(true, true);

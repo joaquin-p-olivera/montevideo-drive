@@ -6,6 +6,7 @@ import { Material, NullEngine, Scene, Mesh } from '@babylonjs/core';
 import { CAR_TYPES, carContact } from '../../src/carmodels.js';
 import { rig } from '../../src/babylon/blocks.js';
 import { assembleHero } from '../../src/babylon/hero.js';
+import { damageAt } from '../../src/crash-damage.mjs';
 
 test('GT sedan fits the existing axles, casts and steers without extra v3 shells', async () => {
   const data = await readFile(new URL('../../public/models/hero-sedan.glb', import.meta.url));
@@ -125,4 +126,68 @@ test('GT floor turns up inside the valance and clears the diffuser', async () =>
     assert.ok(position.getY(i) > 0.25 && Math.abs(position.getZ(i)) < 0.61);
   }
   assert.equal(rear, 3);
+});
+
+test('contact shade follows individual loads, airborne wheels and diagonal kerb travel', async () => {
+  const { tyreShade } = await import('../../src/babylon/tyre-shade.js');
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const root = new Mesh('Car', scene);
+    const place = tyreShade(root, [1.3, 0.74]);
+    place({ wheelTwist: 0.03, wheelAir: [0, 0, 0.12, 0], wheelLoad: [0.12, 0.4, 0.18, 0.3] });
+    const mesh = root.getChildMeshes()[0],
+      n = mesh.getTotalVertices() / 4;
+    const colors = mesh.getVerticesData('color'),
+      positions = mesh.getVerticesData('position');
+    assert.ok(colors[3] < colors[4 * n + 3]);
+    assert.equal(colors[8 * n + 3], 0);
+    assert.ok(Math.abs(positions[1] - positions[n * 3 + 1] - 0.06) < 1e-6);
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('GT bumper shading keeps the authored mesh and survives rear damage and repair', async () => {
+  const bytes = await readFile(new URL('../../public/models/hero-sedan.glb', import.meta.url));
+  const { parts } = assetStreams(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  const { attributes, index } = parts.find((p) => p.name === 'paint').geometry;
+  const source = attributes.normal.array.slice();
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const { sedan } = CAR_TYPES;
+    const pilot = {
+      vehicle: 'gt',
+      instances: [],
+      start: { axles: carContact(sedan).axles, radius: sedan.r },
+    };
+    rig(scene, pilot);
+    const car = assembleHero(parts, scene, pilot, { addShadowCaster() {}, removeShadowCaster() {} });
+    const paint = scene.getMeshByName('GT paint');
+    const positions = paint.getVerticesData('position').slice();
+    const normals = paint.getVerticesData('normal').slice();
+    assert.deepEqual(positions, attributes.position.array);
+    assert.equal(paint.getTotalIndices(), index.array.length);
+    assert.deepEqual(attributes.normal.array, source);
+    let lip = false,
+      recess = false;
+    for (let i = 0; i < normals.length; i += 3) {
+      const delta = normals[i + 1] - source[i + 1];
+      if (!delta) continue;
+      assert.ok(positions[i] < -1.89 && positions[i + 1] < 0.65);
+      assert.ok(Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) < 1e-5);
+      lip ||= delta > 0.2;
+      recess ||= delta < -0.1;
+    }
+    assert.ok(lip && recess);
+    car.suspend({ damage: damageAt(undefined, -2, 0.42, 12) });
+    assert.notDeepEqual(paint.getVerticesData('position'), positions);
+    assert.notDeepEqual(paint.getVerticesData('normal'), normals);
+    car.suspend({});
+    assert.deepEqual(paint.getVerticesData('position'), positions);
+    assert.deepEqual(paint.getVerticesData('normal'), normals);
+  } finally {
+    engine.dispose();
+  }
 });

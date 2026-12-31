@@ -1,4 +1,6 @@
-import { loadSolano, releaseUnusedMaps } from './kit-textures.js';
+import { shadowBatch } from './cascade-culling.js';
+import { localBox } from './instance-view.js';
+import { prefetchKits, installKits, releaseUnusedMaps } from './kit-textures.js';
 import { Matrix, Quaternion, Vector3, VertexBuffer } from '@babylonjs/core';
 
 import { CanopyWind } from './rivera-models.js';
@@ -33,18 +35,19 @@ export function blockTransform({ x, y, z, scale, yaw }) {
 
 // These models were authored in survey orientation. Match the pruned
 // positions rather than relying on the order of props.json.
-const ash = [
-  [-80.44, 187.66, 'tree-273', 10.4, 4.46, 5.5],
-  [-84.17, 192.7, 'tree-297', 10.1, 3.53, 5.3],
+const streetTrees = [
+  [-80.44, 187.66, 'Fresno americano', 'tree-273', 10.4, 4.46, 5.5],
+  [-84.17, 192.7, 'Fresno americano', 'tree-297', 10.1, 3.53, 5.3],
+  [-203.27, 121.72, 'Tipa', 'tree-172', 13.4, 6.4, 6.5],
 ];
 
 export function blockTrees(stands, sites) {
   if (!sites) return;
   for (const [x, y, z, height, radius, species, clearance] of stands) {
-    if (species !== 'Fresno americano' || clearance >= height - 1) continue;
-    const match = ash.find(([u, v]) => Math.hypot(x - u, y - v) < 0.025);
+    if (clearance >= height - 1) continue;
+    const match = streetTrees.find(([u, v, kind]) => species === kind && Math.hypot(x - u, y - v) < 0.025);
     if (!match) continue;
-    const [, , model, tip, fork, spread] = match;
+    const [, , , model, tip, fork, spread] = match;
     const width = radius / spread;
     sites.push({
       family: 'trees',
@@ -108,13 +111,15 @@ function finish(material) {
   return material;
 }
 
-async function layer(scene, shadow, finishes, sites, lod) {
+function layer(kit, shadow, finishes, sites, lod, trackStatic) {
   const { family, model } = sites[0];
-  const url = family + '/' + model + '-' + lod + '.glb';
-  const kit = await loadSolano(url, scene);
   const parts = kit.meshes.filter((mesh) => mesh.getTotalVertices());
   const matrices = new Float32Array(sites.length * 16);
   let triangles = 0;
+  // Capture individual local bounds before Babylon expands them across
+  // instances. Keep every part of a kit when any part can reach the view.
+  const bounds = trackStatic ? [] : null;
+  const selected = trackStatic && new Uint32Array(sites.length);
   kit.addAllToScene();
   for (const mesh of parts) {
     // Each source has a single identity node in our right-handed scene.
@@ -130,33 +135,59 @@ async function layer(scene, shadow, finishes, sites, lod) {
     mesh.name = model + ' ' + source.name + ' ' + lod;
     mesh.receiveShadows = source.name !== 'Pane';
     if (mesh.receiveShadows && lod < 2) shadow.addShadowCaster(mesh, false);
+    if (bounds) {
+      mesh.refreshBoundingInfo();
+      bounds.push(localBox(mesh));
+    }
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    if (bounds) shadowBatch(mesh, matrices, bounds.at(-1));
+    // These sites never move. Babylon otherwise creates previousWorld
+    // after the first draw, compiling another pipeline on first sight and
+    // attributing motion to a different site when a tier is repacked.
+    if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);
     triangles += mesh.getTotalIndices() / 3;
   }
   releaseUnusedMaps(kit);
   return {
     triangles,
+    meshes: parts,
     parts: parts.length,
     count: 0,
-    update() {
-      let count = 0;
-      for (const site of sites) {
-        if (site.lod === lod) site.matrix.copyToArray(matrices, 16 * count++);
+    update(view) {
+      let count = 0,
+        changed = false;
+      for (let i = 0; i < sites.length; i++) {
+        const site = sites[i];
+        if (site.lod !== lod) continue;
+        if (bounds && view && bounds.every((box) => view.skip(site.matrix.m, 0, box, lod < 2, true)))
+          continue;
+        if (!selected || count >= this.count || selected[count] !== i) {
+          if (selected) selected[count] = i;
+          site.matrix.copyToArray(matrices, 16 * count);
+          changed = true;
+        }
+        count++;
       }
-      if (!count && !this.count) return;
+      if (!changed && count === this.count) return;
       this.count = count;
       for (const mesh of parts) {
         mesh.setEnabled(count > 0);
         if (!count) continue;
         mesh.thinInstanceCount = count;
         mesh.thinInstanceBufferUpdated('matrix');
+        if (trackStatic) mesh.thinInstanceBufferUpdated('previousMatrix');
         mesh.thinInstanceRefreshBoundingInfo();
       }
     },
   };
 }
 
-export async function installBlock(scene, shadow, placements) {
+export function preloadBlock(placements) {
+  const families = new Set(placements.map((site) => site.family + '/' + site.model));
+  return prefetchKits([...families].flatMap((key) => [0, 1, 2].map((lod) => key + '-' + lod + '.glb')));
+}
+
+export async function installBlock(scene, shadow, placements, trackStatic = false, load, timeline) {
   const groups = new Map();
   const finishes = new Map();
   for (const site of placements) {
@@ -165,13 +196,22 @@ export async function installBlock(scene, shadow, placements) {
     groups.get(key).sites.push({ ...site, matrix: blockTransform(site), lod: 3 });
   }
   let residentTriangles = 0;
-  for (const { sites, layers } of groups.values()) {
-    for (let i = 0; i < 3; i++) {
-      const batch = await layer(scene, shadow, finishes, sites, i);
-      residentTriangles += batch.triangles;
-      layers.push(batch);
-    }
+  const jobs = [];
+  for (const [key, group] of groups) {
+    for (let lod = 0; lod < 3; lod++) jobs.push({ group, lod, file: key + '-' + lod + '.glb' });
   }
+  await installKits(
+    scene,
+    jobs.map((job) => job.file),
+    (kit, index) => {
+      const { group, lod } = jobs[index];
+      const batch = layer(kit, shadow, finishes, group.sites, lod, trackStatic);
+      residentTriangles += batch.triangles;
+      group.layers.push(batch);
+    },
+    load,
+    timeline
+  );
   const leaves = finishes.get('trees/Sprays');
   if (leaves) {
     leaves.twoSidedLighting = true;
@@ -179,6 +219,20 @@ export async function installBlock(scene, shadow, placements) {
   }
   const breeze = leaves && new CanopyWind(leaves, 7.4);
   return {
+    // One real thin-instance draw per material and vertex layout. Use the
+    // lightest existing tier without touching the distances or GPU buffers.
+    samples() {
+      const variants = new Map();
+      for (const { layers } of groups.values()) {
+        for (const { meshes } of layers)
+          for (const mesh of meshes) {
+            const key = mesh.material.uniqueId + '/' + mesh.geometry.getVerticesDataKinds().join(',');
+            const other = variants.get(key);
+            if (!other || mesh.getTotalIndices() < other.getTotalIndices()) variants.set(key, mesh);
+          }
+      }
+      return [...variants.values()];
+    },
     walls: [...finishes].filter(([name]) => name.endsWith('/Shell')).map(([, mat]) => mat),
     sway(clock) {
       if (breeze) breeze.time = clock;
@@ -186,7 +240,11 @@ export async function installBlock(scene, shadow, placements) {
     illuminate(sun) {
       if (breeze) breeze.sun = sun;
     },
-    select(x, y) {
+    submit(view) {
+      if (!trackStatic) return;
+      for (const { layers } of groups.values()) for (const batch of layers) batch.update(view);
+    },
+    select(x, y, defer = false) {
       for (const { sites, layers } of groups.values()) {
         let dirty = false;
         for (const site of sites) {
@@ -194,7 +252,7 @@ export async function installBlock(scene, shadow, placements) {
           if (lod !== site.lod) dirty = true;
           site.lod = lod;
         }
-        if (dirty) for (const batch of layers) batch.update();
+        if (dirty && !defer) for (const batch of layers) batch.update();
       }
     },
     stats() {

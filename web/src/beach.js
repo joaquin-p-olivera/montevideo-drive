@@ -116,6 +116,43 @@ export function beachAccess(city, ground) {
   const wallMat = exteriorMaterial();
   wallMat.color.set(0xe6e2d8);
   const walls = new Geo.Batch(box, wallMat, 2 * (steps + 1));
+  // Keep the authored boxes, the on-foot floor and the render cut in the
+  // same survey frame. DIR is rounded, so invert the actual basis.
+  const norm = DIR[0] ** 2 + DIR[1] ** 2;
+  const along = (x, y) => ((x - START[0]) * DIR[0] + (y - START[1]) * DIR[1]) / norm;
+  const across = (x, y) => ((x - START[0]) * n[0] + (y - START[1]) * n[1]) / norm;
+  const wallWidth = 0.25;
+  const wallOffset = WIDTH / 2 + wallWidth / 2;
+  const end = PATH + RUN;
+  const wallStart = 0.3;
+  const half = (end + 0.01 - wallStart) / 2;
+  ground.beachStairs = {
+    center: at(PATH + RUN / 2),
+    radius: Math.hypot(RUN / 2, wallOffset),
+    edges: [
+      ([x, , z]) => along(x, -z) - PATH,
+      ([x, , z]) => end - along(x, -z),
+      ([x, , z]) => wallOffset + across(x, -z),
+      ([x, , z]) => wallOffset - across(x, -z),
+    ],
+    floorAt(x, y) {
+      const t = along(x, y);
+      if (t < PATH || t >= end || Math.abs(across(x, y)) > WIDTH / 2) return;
+      const i = Math.floor((t - PATH) / tread);
+      return zTop - (i + 1) * rise;
+    },
+    walls: [-1, 1].map((side) => {
+      const [x, y] = at(wallStart + half, side * wallOffset);
+      return {
+        x,
+        y,
+        heading: angle,
+        half,
+        width: wallWidth / 2,
+        radius: Math.hypot(half, wallWidth / 2),
+      };
+    }),
+  };
   const finish = [];
   const place = (mesh, i, t0, t1, o, zb, zt, width) => {
     const [x, y] = at((t0 + t1) / 2, o);
@@ -132,13 +169,13 @@ export function beachAccess(city, ground) {
   // walls: a low curb along the path, then one piece per step, 0.55 m above the treads, 0.25 m thick
   let k = 0;
   for (const side of [-1, 1]) {
-    const o = side * (WIDTH / 2 + 0.125);
-    place(walls, k++, 0.3, PATH, o, zTop - 1.0, zTop + 0.3, 0.25);
+    const o = side * wallOffset;
+    place(walls, k++, wallStart, PATH, o, zTop - 1.0, zTop + 0.3, wallWidth);
     finish.push(PLASTER, 0, 0); // low curb along the path
     for (let s = 0; s < steps; s++) {
       const t0 = PATH + s * tread,
         top = zTop - (s + 1) * rise;
-      place(walls, k++, t0 - 0.01, t0 + tread + 0.01, o, zSand - 0.6, top + 0.55, 0.25);
+      place(walls, k++, t0 - 0.01, t0 + tread + 0.01, o, zSand - 0.6, top + 0.55, wallWidth);
       finish.push(PLASTER, s * tread, 0);
     }
   }

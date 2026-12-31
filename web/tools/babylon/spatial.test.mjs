@@ -86,3 +86,38 @@ test('the pause report uses the preceding frame and excludes pre-recording uploa
   assert.equal(result.uploadMs.max, 3);
   assert.equal(result.instances.rejected, 15);
 });
+
+test('current sun sweep protects off-camera casters even on a camera cut', () => {
+  const view = instanceView();
+  const planes = [
+    { normal: { x: 1, y: 0, z: 0 }, d: 0 },
+    { normal: { x: 0, y: 1, z: 0 }, d: 0 },
+  ];
+  const pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -140, 20, -188, 1];
+  const bounds = extent([1, 1, 1]);
+  const direction = { x: 1, y: -0.1, z: 0 };
+  view.begin(planes, { direction });
+  assert.equal(view.skip(pose, 0, bounds, true), false);
+  assert.equal(view.skip(pose, 0, bounds, false), true);
+  direction.y = -1;
+  assert.equal(view.skip(pose, 0, bounds, true), true);
+  direction.x = -1;
+  assert.equal(view.skip(pose, 0, bounds, true), true);
+  planes[0].normal.x = -1;
+  assert.equal(view.skip(pose, 0, bounds, true), false);
+  view.begin();
+  assert.equal(view.skip(pose, 0, bounds, true), false);
+});
+
+test('a surveyed floor uses its real off-centre vertices and converts world coordinates once', () => {
+  const view = instanceView();
+  const pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 15, -188, 1];
+  const bounds = { cx: -126, cy: 0, cz: 0, a: 1, b: 1, c: 1 };
+  view.begin([{ normal: { x: 1, y: 0, z: 0 }, d: 0 }], { direction: { x: 0, y: -1, z: 0 } });
+  assert.equal(view.skip(pose, 0, bounds, true), true);
+  pose[12] = 10;
+  assert.equal(view.skip(pose, 0, bounds, true), false);
+  assert.equal(view.skip(pose, 0, bounds, true, true), true);
+  pose[12] = 126;
+  assert.equal(view.skip(pose, 0, bounds, true, true), false);
+});

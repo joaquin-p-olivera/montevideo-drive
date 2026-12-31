@@ -1,5 +1,7 @@
-import { freePlayWatch } from './solano-watch.js';
-import { prepareSolano } from './solano-review.js';
+import { prepareTraffic } from '../traffic-kernel.mjs';
+import { freePlayWatch, observedView } from './solano-watch.js';
+import { preparePlay, prepareSolano } from './solano-review.js';
+import { weatherReview } from './weather-transition.js';
 import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
@@ -9,6 +11,9 @@ import { detailedPlay, filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
+import { startupTrace } from './startup-trace.js';
+import { gpuTimingStatus } from './gpu-timing-status.js';
+import { rafTrace } from './raf-trace.js';
 import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
 import { profiles } from './profiles.js';
@@ -36,6 +41,22 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
+  const pacing = !test && params.get('pacing') === '1';
+  const tracePlay = pacing || (!test && params.get('diagnostico') === '1');
+  settings.tracePlay = tracePlay;
+  const timing = tracePlay && params.get('gpuTiming') === '1' ? gpuTimingStatus() : null;
+  const detail = params.get('detalle') === '1';
+  settings.detailMotion = params.get('movimiento') === '1';
+  settings.crisp = settings.detailMotion && params.get('nitidez') !== '0';
+  settings.reconstruct = settings.detailMotion && params.get('reconstruccion') !== '0';
+  settings.display = settings.reconstruct && params.get('pantalla') !== '0';
+  settings.coverage = settings.reconstruct && params.get('cobertura') === '4';
+  settings.stableCoverage = settings.coverage && settings.crisp && params.get('estabilidad') !== '0';
+  settings.displayEdges =
+    settings.stableCoverage &&
+    settings.display &&
+    window.devicePixelRatio > 1 &&
+    params.get('retina') !== '0';
   settings.webgl = webgl;
   settings.stablePlay = !params.has('rivera') && params.get('stability') !== '0';
   settings.spatial = settings.stablePlay && params.get('spatial') !== '0';
@@ -52,6 +73,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   if (settings.integratedBlock && settings.storefront === 'coffee')
     settings.interior = rooms.includes(room) ? room : 'cafe';
   settings.temporal = temporalPlay(params, settings);
+  preparePlay(params, settings);
   prepareSolano(params, settings);
   const manual =
     settings.solano && params.get('manual') === '1' && !params.has('route') && !params.has('pair');
@@ -81,6 +103,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   settings.urban = urban;
   settings.detailedPlay = detailedPlay(params, settings);
+  settings.directResolve =
+    settings.detailedPlay && settings.temporal && settings.coverage && params.get('resolve') !== 'legacy';
   settings.loadCivilian = loadCivilian;
   settings.streetStudy = !!settings.film || params.get('rivera') === 'street';
   settings.districtStudy =
@@ -94,14 +118,30 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     menu = el('options');
   // Sample the clock only when spawning. Changing the sun must not teleport traffic.
   if (!test) session.population.hour = settings.hour;
-  const sim = await buceo(world, settings);
+  const begin = performance.now();
+  await prepareTraffic();
+  const trafficReadyMs = performance.now() - begin;
+  const timeline = tracePlay ? startupTrace(params, webgl) : undefined;
+  timeline?.mark('setupStart', begin);
+  timeline?.mark('trafficEnd', begin + trafficReadyMs);
+  let sim;
+  try {
+    sim = await buceo(world, settings, timeline);
+  } finally {
+    timeline?.closeResources();
+  }
+  const setupMs = performance.now() - begin;
+  timeline?.mark('setupEnd', begin + setupMs);
+  let readyMs;
   const { drive, explore, engine, nav } = sim;
   const backend = webgl ? 'WebGL 2' : 'WebGPU';
   const compatible = params.get('stability') === '0' && params.get('temporal') === '0';
   el('backend').textContent = compatible ? backend + ' compatible' : backend;
+  const startup = new AbortController();
   let retrying = false,
     firstViewError;
-  const watch = manual ? freePlayWatch() : null;
+  let deviceClock, gpuReads;
+  const watch = manual || tracePlay ? freePlayWatch() : null;
   let stage,
     stopped = false;
   function failure(reason, phase) {
@@ -138,6 +178,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     const url = recoveryURL(location.href, webgl, lost);
     if (!url || retrying) return false;
     retrying = true;
+    startup.abort(reason);
     console.warn(reason, 'Reiniciando en modo compatible.');
     if (!playing) el('status').textContent = 'Reintentando en modo compatible…';
     location.replace(url);
@@ -145,8 +186,10 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   const monitor = webgl ? null : frameCheck(world, recover);
   const keys = new Set(),
-    limiter = cadence();
+    trace = pacing ? rafTrace(cadence(), drive.car) : null,
+    limiter = trace ?? cadence();
   const sound = (session.sound = drivingAudio(drive.car, drive.input, sim.traffic));
+  const reviewWeather = test && params.get('route') === 'weather' ? weatherReview() : null;
   let playing = false,
     queued = false,
     last,
@@ -155,16 +198,59 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     elapsed = 0;
   let run, initial;
   const download = el('download');
-  const reportLink = manual ? document.createElement('a') : null;
+  const reportLink = watch ? document.createElement('a') : null;
   if (reportLink) {
     reportLink.textContent = 'Descargar diagnóstico libre';
     reportLink.download = 'solano-libre.json';
-    download.after(reportLink);
+    if (tracePlay) {
+      reportLink.textContent = 'Descargar sesión completa (JSON)';
+      reportLink.download = 'montevideo-drive-play.json';
+      const row = document.createElement('p');
+      row.append(reportLink);
+      el('heading').after(row);
+    } else download.after(reportLink);
   }
   function showReport() {
     if (!reportLink) return;
     if (reportLink.href) URL.revokeObjectURL(reportLink.href);
-    const data = new Blob([JSON.stringify(watch.report(), null, 2)], { type: 'application/json' });
+    const report = watch.report();
+    if (tracePlay) {
+      report.play = {
+        profile: 'Play',
+        setupMs,
+        readyMs,
+        backend,
+        cap: session.cap,
+        warm: !!settings.preparePipelines,
+        width: world.width,
+        height: world.height,
+        build: 'ge-v7.7',
+        directResolve: !!settings.directResolve,
+        trafficSim: document.documentElement.dataset.trafficSim,
+        trafficReadyMs,
+        trafficSteps: sim.traffic.kernel.steps,
+        displayEdges: !!engine.displaySize() && settings.displayEdges,
+        stableCoverage: settings.stableCoverage && engine.motionAA,
+        presentation: engine.displaySize(),
+        reconstruct: !!settings.reconstruct && engine.motionAA,
+        crisp: !!settings.crisp && engine.motionAA,
+        detailMotion: !!settings.detailMotion && engine.motionAA,
+        cssWidth: world.clientWidth,
+        cssHeight: world.clientHeight,
+        pixelRatio: window.devicePixelRatio || 1,
+        detail,
+        temporal: engine.motionAA,
+        adaptive: !!settings.adaptive,
+      };
+      if (timeline) report.play.startup = timeline.report();
+      if (timing) report.play.gpuTiming = timing.report();
+      if (trace) report.play.pacing = trace.report();
+      if (!stopped) {
+        const { network, preparation, prePassSamples } = sim.stats();
+        Object.assign(report.play, { network, preparation, prePassSamples });
+      }
+    }
+    const data = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
     reportLink.href = URL.createObjectURL(data);
   }
   function cancelRecording() {
@@ -210,29 +296,46 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   const scale = adaptiveScale();
   function resize() {
+    if (startup.signal.aborted) return;
     if (settings.fixedReview) return engine.resolution(true, 1920, 1080);
     engine.resolution(
       true,
-      ...driveSize(world.clientWidth, world.clientHeight, session.height).map((n) =>
-        Math.max(1, Math.round(n * scale.ratio))
-      )
+      ...driveSize(
+        world.clientWidth,
+        world.clientHeight,
+        session.height,
+        detail ? window.devicePixelRatio || 1 : 1
+      ).map((n) => Math.max(1, Math.round(n * scale.ratio)))
     );
   }
   let inspection = 0;
   function inspect(mode) {
     return sim.castCameras[Math.floor((mode - 1) / 2)]?.(mode % 2 ? 1 : 2);
   }
+  let observed;
   function present() {
+    if (startup.signal.aborted) return;
     const camera = inspection && inspect(inspection);
     if (!camera) inspection = 0;
-    engine.setPose(sim.control.view() || camera || explore.pose());
+    const seat = sim.control.view();
+    const pose = seat || camera || explore.pose();
+    if (watch)
+      observed = observedView(
+        explore.state(),
+        settings.vehicle,
+        seat && sim.control.current(),
+        pose.eye,
+        inspection,
+        sim.control.angle()
+      );
+    engine.setPose(pose);
     engine.draw();
     monitor?.afterDraw();
   }
   function schedule() {
-    if (!paused() && !queued && (!test || manual)) {
+    if (!paused() && !queued && (!test || manual || (reviewWeather && !reviewWeather.done))) {
       queued = true;
-      requestAnimationFrame(manual ? monitoredDraw : draw);
+      requestAnimationFrame(watch ? monitoredDraw : draw);
     }
   }
   function monitoredDraw(now) {
@@ -245,12 +348,16 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   function sync() {
     watch?.reset();
-    if (paused()) resetReactions(sim.traffic);
-    keys.clear();
+    // dialog.close() clears open before the queued close event. Discard
+    // pre-pause input on entry, never a fresh keydown during that gap.
+    if (paused()) {
+      resetReactions(sim.traffic);
+      keys.clear();
+      cancelRecording();
+    }
     limiter.reset();
     last = mark = undefined;
     frames = 0;
-    if (paused()) cancelRecording();
     sound?.pause(paused());
     schedule();
   }
@@ -347,20 +454,40 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     if (settings.adaptive && scale.update((now - last) / 1000, session.cap)) resize();
     last = now;
     if (watch) stage = 'Simulación';
+    reviewWeather?.advance(
+      dt,
+      keys,
+      (value) => {
+        el('weather').value = value;
+        changeWeather(value);
+      },
+      explore.state()
+    );
     advance(dt);
     const simulationMs = run || watch ? performance.now() - start : 0;
     if (watch) stage = 'Dibujo';
     present();
     if (watch) {
       stage = 'Interfaz';
+      const gpuMs = deviceClock && deviceClock.count !== gpuReads ? deviceClock.current / 1e6 : undefined;
+      gpuReads = deviceClock?.count;
       watch.sample(
         now,
         simulationMs,
         performance.now() - start - simulationMs,
-        engine.frameWork(),
-        explore.state(),
+        {
+          ...engine.frameWork(),
+          gpuMs,
+          calls: engine.calls(),
+          hour: settings.hour,
+          night: settings.night,
+          weather: el('weather').value,
+        },
+        observed,
         start
       );
+      timing?.sample(gpuMs);
+      trace?.finish(dt, observed.mode);
     }
     if (run) measure(now, performance.now() - start, simulationMs);
     mark ??= now;
@@ -470,14 +597,15 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       engine.carDetail(settings.carDetail);
     });
   }
-  select('weather', [], settings.storm ? 'rain' : session.weather, (v) => {
+  function changeWeather(v) {
     Object.assign(settings, weatherFlags(v));
     // The launch screen has no simulation clock. Select its initial sky
     // immediately, then use the same weight for the road and the mirror.
     engine.style(settings, playing);
     engine.wet(settings.wet);
     updateTime(settings.hour);
-  });
+  }
+  select('weather', [], settings.storm ? 'rain' : session.weather, changeWeather);
   if (!webgl && settings.stablePlay && !settings.solano) {
     const toggleAA = document.createElement('button');
     toggleAA.textContent = 'TAA · reinicia la vista';
@@ -495,8 +623,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     button.textContent = name;
     if (key === 'msaa' && engine.motionAA) {
       button.disabled = true;
-      button.textContent = 'MSAA 4× · requiere desactivar TAA';
-      button.ariaPressed = 'false';
+      button.textContent = settings.coverage ? 'MSAA 4× + TAA · prueba' : 'MSAA 4× · requiere desactivar TAA';
+      button.ariaPressed = String(!!settings.coverage);
     } else button.ariaPressed = String(settings[key]);
     button.onclick = () => {
       settings[key] = !settings[key];
@@ -538,7 +666,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     world.focus();
   };
   addEventListener('keydown', (e) => {
-    if (!playing || menu.open || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!playing || stopped || document.hidden || menu.open || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code !== 'KeyJ' && e.code !== 'KeyV') inspection = 0;
     if (
       !paused() &&
@@ -562,7 +690,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       /^(Key[WASD]|Arrow(Up|Down|Left|Right)|Space)$/.test(e.code)
     ) {
       e.preventDefault();
-      keys.add(e.code);
+      if (!e.repeat) keys.add(e.code);
       return;
     }
     if (sim.control.current() && !['KeyN', 'KeyV', 'KeyP', 'Escape', 'KeyR'].includes(e.code)) return;
@@ -629,9 +757,10 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   engine.setPose(explore.pose());
   el('status').textContent = 'Preparando la primera vista…';
   try {
-    await firstView(engine.present(monitor?.check), test ? 300000 : 90000);
+    await firstView(engine.present(monitor?.check, startup.signal), test ? 300000 : 90000);
   } catch (error) {
     if (recover(error, true) || retrying) return;
+    startup.abort(error);
     throw error;
   }
   if (firstViewError) throw firstViewError;
@@ -643,6 +772,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   el('status').textContent = continuing
     ? 'Tu partida en Buceo'
     : 'WASD o flechas para conducir · Esc para configurar';
+  if (reviewWeather) el('status').textContent = 'Prueba automática de lluvia · Recargá para repetir';
   if (glassWalk) el('status').textContent = 'Solano López · Caminá con W hacia ACTITUD y mirá la vidriera.';
   if (compatible) el('status').textContent += ' · ' + el('backend').textContent;
   el('fresh').hidden = !continuing;
@@ -659,12 +789,21 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     monitor?.request();
     world.focus();
   };
+  readyMs = performance.now();
+  timeline?.finish(readyMs);
+  if (tracePlay && !webgl) {
+    deviceClock = engine.gpu(true, timing);
+    timing?.started(deviceClock);
+    gpuReads = deviceClock?.count;
+  }
+  if (tracePlay) el('status').textContent = 'Diagnóstico de sesión activo · Esc para descargar el JSON';
   el('start').focus();
   if (test) {
     // Drive the same Rivera input sequence used by the lab without
     // importing its measurement or reporting UI into the game.
     let follow;
     window.study = {
+      reviewWeather,
       // Step real input without a chase render when the review uses sim.view.
       tick(dt) {
         if (!paused()) advance(dt);

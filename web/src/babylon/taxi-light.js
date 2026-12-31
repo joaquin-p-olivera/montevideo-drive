@@ -46,6 +46,7 @@ export function taxiLight(shell, materials, gt = false, concept = false) {
     if (mat) new TaxiLight(mat, state);
   }
   return (player, power, night, bus) => {
+    state.lamps = bus ? undefined : player.damage?.lamps;
     state.wheels = !!shell && !bus && player.contacts !== 0;
     state.beam = bus ? power * (0.52 + 0.48 * night) : 0;
     state.high = bus && player.lights === 'alta' ? 1 : 0;
@@ -80,10 +81,10 @@ export function taxiLight(shell, materials, gt = false, concept = false) {
     Vector3.TransformNormalToRef(Vector3.RightReadOnly, matrix, state.forward);
     const flash = player.flashing;
     state.red = (player.braking ? 1.25 : power * 0.16) * (0.38 + 0.24 * night);
-    for (const point of state.points) {
+    for (const [i, point] of state.points.entries()) {
       Vector3.TransformCoordinatesToRef(point.local, matrix, point.world);
       const active = flash === 2 || flash === -Math.sign(point.local.z);
-      point.amber = active ? (player.filament ?? 1) * (0.45 + 0.24 * night) : 0;
+      point.amber = active && state.lamps?.[i] !== 0 ? (player.filament ?? 1) * (0.45 + 0.24 * night) : 0;
     }
     return state;
   };
@@ -101,7 +102,7 @@ class TaxiLight extends CityMaterial {
   }
   getUniforms() {
     return {
-      ubo: ['coachBeam', 'taxiAxis', ...corners.map(([name]) => name)].map((name) => ({
+      ubo: ['coachBeam', 'taxiAxis', 'liveBulbs', ...corners.map(([name]) => name)].map((name) => ({
         name,
         size: 4,
         type: 'vec4',
@@ -111,6 +112,8 @@ class TaxiLight extends CityMaterial {
   bindForSubMesh(buffer) {
     const { forward, red, points } = this.state;
     buffer.updateFloat4('coachBeam', this.state.beam, this.state.high, Number(this.state.wheels), 0);
+    const live = this.state.lamps;
+    buffer.updateFloat4('liveBulbs', live?.[0] ?? 1, live?.[1] ?? 1, live?.[2] ?? 1, live?.[3] ?? 1);
     buffer.updateFloat4('taxiAxis', forward.x, forward.y, forward.z, red);
     for (let i = 0; i < points.length; i++) {
       const { world, amber } = points[i];
@@ -137,7 +140,8 @@ class TaxiLight extends CityMaterial {
           let highBus: f32 = (1.-smoothstep(.27,1.,coneBus/(.74+depthBus*.14)))*(1.-smoothstep(.25,1.55,verticalBus+.012*depthBus))*(1.-smoothstep(28.,64.,depthBus));
           let sourceBus: vec3f = -pathBus/max(length(pathBus),.001);
           let incidenceBus: f32 = clamp(dot(normalW,sourceBus)*min(18.,1.+depthBus),0.,1.);
-          let fluxBus: f32 = (lowBus*(1.06+.61*beamCore)+uniforms.coachBeam.y*highBus*(1.28+.58*beamCore))*incidenceBus*uniforms.coachBeam.x*smoothstep(.35,3.5,depthBus)*smoothstep(-3.2,-1.55,verticalBus);
+          let liveBeam: f32 = mix(uniforms.liveBulbs.x,uniforms.liveBulbs.y,smoothstep(-.4,.4,sideBus));
+          let fluxBus: f32 = liveBeam*(lowBus*(1.06+.61*beamCore)+uniforms.coachBeam.y*highBus*(1.28+.58*beamCore))*incidenceBus*uniforms.coachBeam.x*smoothstep(.35,3.5,depthBus)*smoothstep(-3.2,-1.55,verticalBus);
           finalDiffuse+=vec3f(1.,.88,.65)*surfaceAlbedo*fluxBus;
           #ifdef REFLECTION
           let lobeBeam: f32 = max(0.,dot(reflect(-sourceBus,normalW),viewDirectionW));
@@ -168,7 +172,7 @@ class TaxiLight extends CityMaterial {
             let along: f32 = dot(Ltaxi,uniforms.taxiAxis.xyz)*${x > 0 ? '-1.' : '1.'};
             let across: f32 = dot(Ltaxi.xz,vec2f(-uniforms.taxiAxis.z,uniforms.taxiAxis.x))*${z > 0 ? '-1.' : '1.'};
             let sideBeam: f32 = smoothstep(-.12,.70,along*.83+across*.56)*smoothstep(-.44,.06,along);
-            let energy: vec3f = vec3f(3.2,1.02,.045)*bulb.w*sideBeam${x < 0 ? '+vec3f(1.65,.035,.008)*uniforms.taxiAxis.w*smoothstep(.02,.77,along)' : ''};
+            let energy: vec3f = vec3f(3.2,1.02,.045)*bulb.w*sideBeam${x < 0 ? `+vec3f(1.65,.035,.008)*uniforms.taxiAxis.w*uniforms.liveBulbs.${z < 0 ? 'z' : 'w'}*smoothstep(.02,.77,along)` : ''};
             let incidence: f32 = max(0.,dot(normalW,Ltaxi));
             let halfRay: vec3f = Ltaxi+viewDirectionW;
             let peak: f32 = clamp(dot(normalW,halfRay)/sqrt(max(.001,dot(halfRay,halfRay))),0.,1.);

@@ -87,6 +87,58 @@ export function frameCheck(canvas, recover) {
   };
 }
 
+// Keep the ready callback removable even if Babylon never settles its wait.
+export async function presentationReady(scene, engine, signal) {
+  signal?.throwIfAborted();
+  let ready, expired, failed, cancel;
+  try {
+    await new Promise((resolve, reject) => {
+      ready = () => resolve();
+      cancel = () => reject(signal.reason);
+      signal?.addEventListener('abort', cancel, { once: true });
+      expired = scene.onReadyTimeoutObservable.addOnce(() => reject(Error('La escena no respondió.')));
+      failed = engine.onEffectErrorObservable.add(({ effect, errors }) => {
+        if (!effect.isReady() && effect.allFallbacksProcessed()) reject(Error(errors));
+      });
+      scene.executeWhenReady(ready);
+    });
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+    scene.onReadyObservable.removeCallback(ready);
+    scene.onReadyTimeoutObservable.remove(expired);
+    engine.onEffectErrorObservable.remove(failed);
+  }
+}
+
+// Let submitted reads release their buffers. Never publish a late result.
+// Automatic runs without a readback must also drain the reset pose.
+export async function verifiedFrame(visible, queue, signal) {
+  const shown = await visible;
+  signal?.throwIfAborted();
+  if (shown && queue) {
+    await firstView(queue.onSubmittedWorkDone(), 90000);
+    signal?.throwIfAborted();
+  }
+  return shown;
+}
+
+// Navigation can leave the old document alive until the retry responds.
+// Cancel only its pending callback, never work already submitted to the GPU.
+export function presentationFrame(signal) {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const id = requestAnimationFrame(() => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    });
+    function cancel() {
+      cancelAnimationFrame(id);
+      reject(signal.reason);
+    }
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
+}
+
 // Babylon clears its ready observers on timeout without rejecting
 // whenReadyAsync(). Bound the entire first view, including the GPU read.
 export async function firstView(promise, timeout) {

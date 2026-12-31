@@ -114,8 +114,11 @@ export class TaxiService {
       const goal = this.occupied ? m.job.dropoff : m.job.pickup;
       const gap = distance(goal, car.pos);
       near = gap <= 5;
-      if (collided && !this.contact && this.occupied) view.incidents++;
-      this.contact = collided;
+      // A null sample between physics ticks is not a separation. UI refreshes also have zero dt.
+      if (dt > 0 && collided !== null) {
+        if (collided && !this.contact && this.occupied) view.incidents++;
+        this.contact = collided;
+      }
       const previous = m.phase;
       m.update(dt, { near, stopped });
       if (m.phase === 'complete') {

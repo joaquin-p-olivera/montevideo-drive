@@ -1,3 +1,6 @@
+import { crumple } from './crumple.js';
+import { conceptApron, gtBumper, inletVanes } from './coach-detail.js';
+import { tyreShade } from './tyre-shade.js';
 import { brakes } from './brakes.js';
 import { coachFinish } from './coach-finish.js';
 import { elyseeParts } from './elysee.js';
@@ -60,7 +63,7 @@ function glazing(mat) {
   mat.backFaceCulling = true;
 }
 
-function mount(pilot, root, triangles, front, rear) {
+function mount(pilot, root, triangles, front, rear, doors) {
   // Only the sprung body pivots at hub height. Wheel transforms and the
   // underbody contact remain in the unsprung, road-aligned local frame.
   const shell = new TransformNode('Suspension', root.getScene());
@@ -73,12 +76,18 @@ function mount(pilot, root, triangles, front, rear) {
     pilot.integral && (pilot.vehicle === 'gt' || pilot.vehicle === 'taxi')
       ? brakes(root, pilot.vehicle === 'taxi')
       : null;
+  const patches = calipers ? tyreShade(root, pilot.start.axles) : null;
+  const blink = indicators(shell, front, rear, pilot.vehicle === 'taxi');
+  // Include both the indicator strips and articulated door panels in the rest pose.
+  if (doors) for (const door of doors) door.parent = shell;
+  const crash = crumple(shell, pilot.vehicle === 'taxi', pilot.vehicle === 'gt' || pilot.vehicle === 'taxi');
   function suspend(player) {
+    crash(player.damage);
+    patches?.(player);
     shell.position.y = player.bodyLift ?? 0;
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
     lighting(player);
   }
-  const blink = indicators(shell, front, rear, pilot.vehicle === 'taxi');
   let mode = 'auto',
     automatic = false,
     stopping = false;
@@ -133,31 +142,37 @@ export function finishPlayer(scene, pilot, shadow, vehicle) {
   return mount(pilot, root, triangles, material('front'), material('rear'));
 }
 
+// Download only the selected body. The common car already supplies
+// the other variants, so they need no second GLB.
+export function heroBody(pilot, read = assetBytes) {
+  const vehicle = selectedVehicle(pilot.vehicle);
+  if (vehicle === 'taxi') return read('./models/elysee-taxi.glb');
+  if (vehicle !== 'gt') return null;
+  return pilot.riveraTrial ? read('./models/buceo/concept.glb.gz', true) : read('./models/hero-sedan.glb');
+}
+
 export async function installHero(scene, pilot, shadow) {
   const vehicle = selectedVehicle(pilot.vehicle);
+  const bytes = pilot.heroBody ?? (await heroBody(pilot));
+  delete pilot.heroBody;
   if (vehicle === 'taxi') {
     const root = scene.getTransformNodeByName('Player');
     const { triangles, front, rear, doors, steering } = elyseeParts(
       scene,
       root,
       shadow,
-      await assetBytes('./models/elysee-taxi.glb'),
+      bytes,
       !!pilot.urban
     );
-    const hero = mount(pilot, root, triangles, front, rear);
+    const hero = mount(pilot, root, triangles, front, rear, doors);
     if (doors) {
-      for (const door of doors) door.parent = hero.shell;
       hero.doors = doors;
       hero.steering = steering;
     }
     return hero;
   }
   if (vehicle !== 'gt') return finishPlayer(scene, pilot, shadow, vehicle);
-  if (pilot.riveraTrial) {
-    const bytes = await assetBytes('./models/buceo/concept.glb.gz', true);
-    return assembleHero(assetStreams(bytes).parts, scene, pilot, shadow);
-  }
-  const { parts } = assetStreams(await assetBytes('./models/hero-sedan.glb'));
+  const { parts } = assetStreams(bytes);
   return assembleHero(parts, scene, pilot, shadow);
 }
 
@@ -221,6 +236,9 @@ export function assembleHero(model, scene, pilot, shadow) {
       rgba[4 * i + 2] = color.getZ(i);
       rgba[4 * i + 3] = 1;
     }
+    if (name === 'trim' && !pilot.riveraTrial) inletVanes(data);
+    if (name === 'paint' && !pilot.riveraTrial) gtBumper(data);
+    if (name === 'roof' && pilot.riveraTrial && pilot.riveraDetail) conceptApron(data);
     mesh.material = finish(scene, name, pilot.riveraTrial);
     if (pilot.riveraTrial && name === 'paint') {
       mesh.material.albedoColor = Color3.FromHexString('#8395a3').toLinearSpace();

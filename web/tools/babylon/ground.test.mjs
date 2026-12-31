@@ -126,3 +126,51 @@ test('only frozen cells outside the reflected frustum are dropped from wet roads
   assert.deepEqual(stats, { candidates: 3, submitted: 2 });
   assert.equal(list.length, 4);
 });
+
+test('only registered rigid facade batches leave and reenter each mirror beyond its guard band', async (t) => {
+  const { Matrix, NullEngine, Scene } = await import('@babylonjs/core');
+  const { clipRoadMirror } = await import('../../src/babylon/rain.js');
+  const { templates } = await import('../../src/babylon/blocks.js');
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  t.after(() => engine.dispose());
+  const transforms = new Float32Array(32);
+  for (const [i, x] of [1.9, 4].entries())
+    Matrix.Translation(x - 116, 15, -188).copyToArray(transforms, 16 * i);
+  const sources = ['More Buceo panels', 'More Buceo decks', 'More Buceo frames', 'moving'].map((name) => ({
+    name,
+    count: 2,
+    instanceMatrix: { array: transforms },
+    userData: {},
+    material: { color: { r: 1, g: 1, b: 1 } },
+    geometry: {
+      attributes: {
+        position: {
+          array: new Float32Array([0, 0, 0, 0.1, 0, 0, 0, 0.1, 0]),
+          count: 3,
+        },
+        normal: { array: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]) },
+      },
+    },
+  }));
+  const groups = templates(scene, sources, undefined, false, true);
+  const list = groups.map((g) => g.mesh);
+  const mirror = { mirrorPlane: {} };
+  let projection = Matrix.Identity();
+  const s = {
+    clipPlane: mirror.mirrorPlane,
+    getTransformMatrix: () => projection,
+  };
+  clipRoadMirror(s, mirror);
+  const draw = () => mirror.getCustomRenderList(0, list, list.length);
+  for (const g of groups) g.select(0, 0, 100);
+  assert.deepEqual(draw(), list);
+  for (const slot of [0, 1, 0]) {
+    for (const g of groups) g.select(0, 0, 100, { skip: (_, i) => i !== slot * 16 });
+    assert.deepEqual(draw(), slot ? [list[3]] : list);
+    projection = Matrix.Translation(-3, 0, 0);
+    assert.deepEqual(draw(), list);
+    projection = Matrix.Identity();
+  }
+  assert.equal(list.length, 4);
+});

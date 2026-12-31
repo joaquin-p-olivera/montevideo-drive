@@ -43,7 +43,7 @@ export function navigationState({ drive, explore, pilot }) {
       Object.assign(drone.pos, { x: player.x, y: player.y, z: player.z });
       drone.yaw = player.heading;
     }
-    return d.collided;
+    return d.physicsAdvanced === false ? null : d.collided;
   }
   sample();
   // Returning from the Babylon drone keeps the original car in place.

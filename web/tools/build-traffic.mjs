@@ -6,7 +6,6 @@ const source = fileURLToPath(new URL('../../simulation/traffic.rs', import.meta.
 const output = fileURLToPath(new URL('../public/traffic.wasm', import.meta.url));
 const target = 'wasm32-unknown-unknown';
 const ci = process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux';
-const required = process.argv.includes('--required');
 function run(command, args) {
   const result = spawnSync(command, args, { stdio: 'inherit' });
   if (result.error) throw result.error;
@@ -17,24 +16,20 @@ function hasTarget() {
   return result.status === 0 && existsSync(result.stdout.trim());
 }
 rmSync(output, { force: true });
-if (!existsSync(source) && !required) {
-  console.log('Web-only checkout: using JS traffic.');
-} else if (!hasTarget() && !ci && !required) {
-  console.log('Using JS traffic. For WASM, install Rust and run rustup target add ' + target);
-} else {
-  if (!hasTarget() && ci) run('rustup', ['target', 'add', target]);
-  run('rustc', [
-    source,
-    '--edition=2021',
-    '--crate-type=cdylib',
-    '--target',
-    target,
-    '-O',
-    '-C',
-    'panic=abort',
-    '-C',
-    'strip=symbols',
-    '-o',
-    output,
-  ]);
-}
+if (!existsSync(source)) throw Error('Missing simulation/traffic.rs. Include simulation/ in the checkout.');
+if (!hasTarget() && ci) run('rustup', ['target', 'add', target]);
+if (!hasTarget()) throw Error('Traffic requires Rust. Run rustup target add ' + target);
+run('rustc', [
+  source,
+  '--edition=2021',
+  '--crate-type=cdylib',
+  '--target',
+  target,
+  '-O',
+  '-C',
+  'panic=abort',
+  '-C',
+  'strip=symbols',
+  '-o',
+  output,
+]);

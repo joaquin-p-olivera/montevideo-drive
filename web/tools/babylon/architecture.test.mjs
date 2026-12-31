@@ -1,9 +1,11 @@
+import { diamantis, podium, lobbies } from '../../src/rivera-lab/diamantis.js';
+import { glass, railingGlass } from '../../src/exterior.js';
 import { openingMetrics, Apartment } from '../../src/babylon/apartment.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { floorTransforms, frontageRange } from '../../src/babylon/architecture.js';
-import { furnishedLobby } from '../../src/babylon/rivera-probes.js';
+import { arcade, furnishedLobby } from '../../src/babylon/rivera-probes.js';
 import { glslChunk } from '../../src/babylon/city-material.js';
 import { roomDepth, retailRoom } from '../../src/babylon/retail-room.js';
 
@@ -174,6 +176,9 @@ test('the old room depth and both corner clearances survive the new shop lightin
 test('the intermediate lobby plane translates to the WebGL dialect', () => {
   const shader = glslChunk(furnishedLobby);
   assert.match(shader, /inner<hit/);
+  assert.match(shader, /room\+=mix\(.*glow.*skyShare\)/);
+  assert.match(glslChunk(arcade), /room\+=vec3\(.*\)\*glow/);
+  assert.doesNotMatch(arcade, /skyShare/);
   assert.doesNotMatch(shader, /vec[234]f|let |var |fragmentInputs\.|uniforms\./);
 });
 
@@ -196,4 +201,37 @@ test('each apartment has constant metric bounds on all four vertices, including 
   assert.throws(() => openingMetrics(new Float32Array(12)));
   const shader = Apartment.prototype.chunks('fragment').CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION;
   assert.doesNotMatch(glslChunk(shader), /vec[234]f|let |var |fragmentInputs\.|uniforms\./);
+});
+
+test('all five Rivera spans share the fascia and expose the lower windows without street steps', () => {
+  for (let i = 0; i < lobbies.length * 2 - 1; i++) {
+    const tower = i % 2 === 0;
+    const [x, y, a, b] = lobbies.flat().slice(2 * i, 2 * i + 4);
+    const w = Math.hypot(a - x, b - y);
+    const pieces = [];
+    const build = tower ? diamantis : podium;
+    build(
+      (...p) => pieces.push(p),
+      () => {},
+      w
+    );
+    const fascia = pieces.find(
+      ([, h, , width, height, , , finish]) => finish === 0 && width === w && h === -1.2 && h + height === 0
+    );
+    assert.ok(fascia);
+    assert.ok(pieces.filter(([, h, , , , , color]) => h < -1.2 && color === glass).length >= 3);
+    assert.ok(pieces.every(([, h, d, , , depth]) => h >= 0 || d + depth / 2 < 1.2));
+    if (!tower) {
+      assert.ok(pieces.some(([, h, , width, , , color]) => h === 0 && width === w && color === railingGlass));
+      continue;
+    }
+    const pane = pieces.find(([, h, , width, , , color]) => h === 0 && width === w && color === glass);
+    assert.ok(pane && pane[4] >= 4.8);
+    assert.equal(pane[2] + pane[5] / 2, 0.77);
+    // Only thin mullions and transoms may project in front of the ray surface.
+    for (const [, h, d, width, height, depth] of pieces) {
+      if (h + height <= 0.05 || h >= 4.8 || d + depth / 2 <= 0.77) continue;
+      assert.ok(Math.min(width, height) < 0.08 && d + depth / 2 < 0.9);
+    }
+  }
 });

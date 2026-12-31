@@ -536,10 +536,15 @@ export function createCityMap({ ground, network, places, onDestination, onClear,
           ? 'Cerrá el mapa y pulsá C para volver a pie.'
           : 'Cerrá el mapa y pulsá C para conducir.'
         : 'Cerrá el mapa para seguir.';
+    let unavailable = 'Sin ruta confirmada desde acá. Probá otro punto.';
+    if (view.mode === 'car' && nav?.missingProjection === 'origin')
+      unavailable = 'El GPS busca una posición válida. Recalculará la ruta al avanzar.';
+    if (view.mode === 'car' && nav?.missingProjection === 'destination')
+      unavailable = 'Sin acceso confirmado al destino en auto. Probá otro punto.';
     $('footer p').textContent = !dest
       ? 'Hacé clic en el mapa o elegí un lugar de la lista.'
       : nav.status === 'unreachable'
-        ? 'Sin ruta confirmada desde acá. Probá otro punto.'
+        ? unavailable
         : nav.status === 'arrived'
           ? lastLeg
             ? 'Tramo final · ' + lastLeg

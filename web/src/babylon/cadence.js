@@ -3,6 +3,9 @@
 export function cadence() {
   let due;
   return {
+    deadline() {
+      return due;
+    },
     reset() {
       due = undefined;
     },

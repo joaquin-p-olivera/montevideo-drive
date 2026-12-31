@@ -4,7 +4,7 @@
 export const exitZone = 6;
 export const halfLength = (car) => car.body?.half ?? (car.bus ? 6 : 2.3);
 
-export function queueSnapshot(cars, gates) {
+export function queueSnapshot(cars, gates, fits) {
   const room = new Map();
   for (const car of cars) {
     const lane = gates.get(car.edge)?.[+car.forward];
@@ -14,7 +14,7 @@ export function queueSnapshot(cars, gates) {
   }
   return (car, route) => {
     const lane = gates.get(route.edge)?.[+route.forward];
-    return (room.get(lane) ?? Infinity) >= exitZone + 2 * halfLength(car) + 2;
+    return fits(room.get(lane) ?? Infinity, halfLength(car));
   };
 }
 

@@ -200,6 +200,30 @@ test('More Buceo levels and both faces of the Grido sign survive their dedicated
       assert.deepEqual(Array.from(matrices[j].m), Array.from(expected));
     }
   }
+  // A turn can replace half the visible floors without changing their
+  // count. A mirror then needs the entire original stack in survey order.
+  const clipped = templates(scene, more, undefined, false, true);
+  for (const [i, { mesh, select }] of clipped.entries()) {
+    const source = more[i];
+    for (const side of [0, 1]) {
+      const visible = select(-110, 187, 150, { skip: (_src, j) => (j / 16) % 2 !== side });
+      assert.equal(visible, Math.floor((source.count + 1 - side) / 2));
+      // Babylon caches thinInstanceGetWorldMatrices on first read. Inspect
+      // the actual dynamic buffers used by the colour and velocity passes.
+      const { matrixData, previousMatrixData } = mesh._thinInstanceDataStorage;
+      assert.equal(mesh.thinInstanceCount, visible);
+      assert.deepEqual(previousMatrixData, matrixData);
+      for (let j = 0; j < visible; j++) {
+        const original = source.instanceMatrix.array[16 * (2 * j + side) + 13];
+        assert.ok(Math.abs(matrixData[16 * j + 13] - (original - 15)) < 1e-4);
+      }
+    }
+    assert.equal(select(-110, 187, 150, { skip: () => true }), 0);
+    assert.equal(mesh.isEnabled(), false);
+    assert.equal(select(-110, 187, 150), source.count);
+    assert.ok(mesh.isEnabled());
+    assert.equal(mesh.thinInstanceCount, source.count);
+  }
   const disc = parts.find((m) => m.name === 'Grido disc');
   const batches = [];
   gridoSign(parts, (kind, g, m) => batches.push({ kind, g, m }));

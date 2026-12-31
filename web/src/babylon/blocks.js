@@ -1,3 +1,7 @@
+import { registerFacade } from './rain.js';
+import { shadowBatch } from './cascade-culling.js';
+import { localBox } from './instance-view.js';
+import { crashEffects } from './crash-effects.js';
 import { wheelMist } from './wheel-mist.js';
 import { weatherCar, roadFilm } from './road-film.js';
 import { tyreTrails } from './tyre-trails.js';
@@ -72,6 +76,12 @@ export function templates(scene, instances, texture, study = false, trackStatic 
       mat.needDepthPrePass = true;
     }
     mesh.receiveShadows = true;
+    // These rigid batches refresh their full instance bounds on every selection change.
+    if (['More Buceo decks', 'More Buceo frames', 'More Buceo panels'].includes(source.name))
+      registerFacade(mesh);
+    const bounds = trackStatic && source.name.startsWith('More Buceo ') ? localBox(mesh) : null;
+    const selected = bounds && new Uint32Array(source.count);
+    let previous = -1;
     const grass = source.name === 'verge-grass';
     if (grass) mesh.alwaysSelectAsActiveMesh = true;
     const matrices = new Float32Array(source.instanceMatrix.array.length);
@@ -83,12 +93,14 @@ export function templates(scene, instances, texture, study = false, trackStatic 
     }
     const tint = (grass || source.instanceColor) && new Float32Array(matrices.length / 4);
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    if (!glass) shadowBatch(mesh, matrices, bounds);
     // Compaction reassigns slots. Static instances need their own current
     // transform as history, never the previous occupant of that slot.
     if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);
     if (tint) mesh.thinInstanceSetBuffer('color', tint, 4, false);
     const lod = source.userData.instanceLOD;
-    function select(x, y, reach) {
+    function select(x, y, reach, view) {
+      let changed = false;
       const src = source.instanceMatrix.array;
       let count = 0;
       for (let i = 0; i < source.count; i++) {
@@ -103,6 +115,15 @@ export function templates(scene, instances, texture, study = false, trackStatic 
           const d2 = (src[j + 12] - x) ** 2 + (-src[j + 14] - y) ** 2;
           if (d2 > reach ** 2 || lod.near !== d2 < lod.distance ** 2) continue;
         }
+        if (bounds) {
+          if (view?.skip(src, j, bounds, !glass)) continue;
+          if (count < previous && selected[count] === i) {
+            count++;
+            continue;
+          }
+          selected[count] = i;
+          changed = true;
+        }
         matrices.set(src.subarray(j, j + 16), 16 * count);
         matrices[count * 16 + 12] += 116;
         matrices[count * 16 + 13] -= 15;
@@ -115,6 +136,8 @@ export function templates(scene, instances, texture, study = false, trackStatic 
         }
         count++;
       }
+      if (bounds && !changed && previous === count) return count;
+      previous = count;
       mesh.setEnabled(count > 0);
       // Scene.isReady checks disabled meshes too. Keep the instance shader
       // layout when a bucket empties. setEnabled(false) suppresses the draw.
@@ -127,7 +150,7 @@ export function templates(scene, instances, texture, study = false, trackStatic 
       }
       return count;
     }
-    groups.push({ mesh, tree, leaves, select, near: lod?.near });
+    groups.push({ mesh, tree, leaves, select, clip: !!bounds, near: lod?.near });
   }
   return groups;
 }
@@ -150,6 +173,7 @@ export function rig(scene, pilot, texture) {
   chassis.rotationQuaternion = Quaternion.Identity();
   const wheels = [];
   const trails = tyreTrails(scene, pilot.ground, start.axles);
+  const debris = pilot.integral ? crashEffects(chassis) : null;
   const mist = pilot.integral ? wheelMist(scene, chassis, start.axles, pilot.ground) : null;
   for (const axle of [-1, 1])
     for (const side of [-1, 1]) {
@@ -182,6 +206,9 @@ export function rig(scene, pilot, texture) {
     chassis.position.set(x + 116, z - 15, 188 - y);
     weatherCar(scene, clock, player.wet);
     const film = roadFilm(scene);
+    film.damage = player.damage;
+    film.centerX = x + 116;
+    film.centerZ = 188 - y;
     film.heading = heading;
     film.speed = Math.abs(player.speed ?? 0);
     film.front = player.frontLoad ?? 0.5;
@@ -190,6 +217,7 @@ export function rig(scene, pilot, texture) {
     pilot.hero?.suspend?.(player);
     trails(player, clock);
     mist?.(player, clock);
+    debris?.(player, clock);
     // The dome follows continuously, independently of the 3 m tile updates.
     if (pilot.integral) {
       sky ??= scene.getMeshByName('sky');
@@ -199,7 +227,10 @@ export function rig(scene, pilot, texture) {
     for (const { node, side, axle } of wheels) {
       const corner = (axle > 0 ? 0 : 2) + (side < 0 ? 0 : 1);
       node.position.y =
-        start.radius - axle * side * (player.wheelTwist ?? 0) + (player.wheelAir?.[corner] ?? 0);
+        start.radius -
+        axle * side * (player.wheelTwist ?? 0) +
+        (player.wheelAir?.[corner] ?? 0) -
+        0.043 * (player.damage?.flats[corner] ?? 0);
       node.rotation.y = (axle > 0 ? (player.wheelAngle ?? steer * 0.43) : 0) + (side < 0 ? Math.PI : 0);
       const spin = axle < 0 ? (player.rearDistance ?? distance) : (player.frontDistance ?? distance);
       node.rotation.z = (-side * spin) / start.radius;
@@ -233,7 +264,7 @@ export function rig(scene, pilot, texture) {
       lastLevel = level;
       pilot.grass?.update({ x: observer.x, y: observer.z, z: -observer.y });
       pilot.store?.select(observer.x, observer.y);
-      pilot.fitted?.select(observer.x, observer.y);
+      pilot.fitted?.select(observer.x, observer.y, pilot.deferStatic);
       pilot.architecture?.select(observer.x, observer.y);
       near = pilot.riveraModels?.select(observer.x, observer.y) ?? 0;
       far = 0;
@@ -261,6 +292,16 @@ export function rig(scene, pilot, texture) {
   }
   return {
     place,
+    // Use the last LOD anchor but the final camera, including rotations
+    // without translation. Always repack from immutable survey transforms.
+    submitStatic(view) {
+      if (!Number.isFinite(lastX)) return;
+      for (const p of plants) if (p.clip) p.select(lastX, lastY, [100, 148, 204, 245, 148][lastLevel], view);
+      pilot.riveraModels?.submit(view);
+      pilot.fitted?.submit(view);
+    },
+    prepareTrails: trails.prepare,
+    prepareMist: mist?.prepare,
     parent,
     floor,
     focus,

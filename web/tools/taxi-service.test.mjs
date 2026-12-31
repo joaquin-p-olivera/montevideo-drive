@@ -133,3 +133,53 @@ test('discard an invalid or stale trip without losing progress or paying it agai
     assert.equal(next.service.account.balance, 0);
   }
 });
+
+test('a zero-time refresh during a ride cannot split one collision into two saved incidents', () => {
+  const storage = slot();
+  const s = session(storage);
+  s.command('start');
+  s.car.pos = job.pickup;
+  assert.equal(s.tick(3).phase, 'ride');
+  assert.equal(s.tick(0, true).incidents, 0);
+  assert.equal(s.tick(1 / 60, true).incidents, 1);
+
+  // Closing the map resumes with a zero-duration frame and no physics step.
+  const before = s.service.snapshot();
+  s.tick(0);
+  assert.deepEqual(s.service.snapshot(), before);
+  assert.equal(s.tick(1 / 60, true).incidents, 1);
+  s.checkpoint();
+  assert.equal(session(storage).tick(0).incidents, 1);
+
+  // A real gap between contacts still allows a second incident.
+  s.tick(1 / 60);
+  assert.equal(s.tick(1 / 60, true).incidents, 2);
+});
+
+test('120 Hz frames between physics ticks preserve taxi contact but a sampled gap ends it', async () => {
+  const { createDrive } = await import('../src/babylon/drive.js');
+  const { navigationState } = await import('../src/babylon/navigation-state.js');
+  const ground = { heightAt: () => 5, roadAt: () => 5, roofAt: () => 0 };
+  const drive = createDrive({ size: [3000, 3000] }, ground, { model: 'taxi', x: 0, y: 0, heading: 0 }, true);
+  const nav = navigationState({
+    drive,
+    explore: { state: () => ({ mode: 'drive' }), walker: () => null },
+    pilot: { actors: { vehicles: [] }, start: { shape: 'sedan' } },
+  });
+  const s = session(slot());
+  s.command('start');
+  s.car.pos = job.pickup;
+  assert.equal(s.tick(3).phase, 'ride');
+
+  // Supply the solver results only. Drive still decides when a physical tick occurs.
+  const hits = [true, true, false, true];
+  drive.car.update = () => hits.shift();
+  const incidents = [];
+  for (const impact of [false, true, false, true, false, false, false, true]) {
+    drive.step(1 / 120, new Set());
+    assert.equal(drive.state().collided, impact);
+    incidents.push(s.tick(1 / 120, nav.sample()).incidents);
+  }
+  assert.deepEqual(incidents, [0, 1, 1, 1, 1, 1, 1, 2]);
+  assert.ok(Math.abs(s.service.mission.elapsed - 8 / 120) < 1e-9);
+});

@@ -14,6 +14,7 @@
     <button id="start" disabled>Jugar</button>
     <button id="fresh" hidden>Empezar de nuevo</button>
     <div class="links"><a id="coverage" href="./cobertura/">Cobertura</a><a href="./centro/lote-1/">Centro 3D</a><a data-backend="webgpu" hidden>WebGPU compatible</a><a data-backend="webgl" href="./play.html?renderer=webgl">WebGL 2 compatible</a></div>
+    <details class="sources"><summary>Créditos</summary></details>
   </div>
 </section>
 <header id="top" class="hud">
@@ -22,13 +23,14 @@
   <button id="night">Noche · N</button>
   <time id="clock"></time>
   <div id="sound" hidden><button id="mute" aria-label="Silenciar"></button><input type="range" id="volume" min="0" max="100" aria-label="Volumen"></div>
+  <div id="speed" class="hud"><strong></strong><span hidden id="lamps" title="Q/E señaleros · B balizas · L luces"></span> <small></small></div>
 </header>
-<div id="speed" class="hud"><strong></strong><span hidden id="lamps" title="Q/E señaleros · B balizas · L luces"></span> <small></small></div>
 <div id="hint" class="hud"></div>
 <dialog id="options" aria-labelledby="heading">
   <div class="eyebrow">BUCEO &nbsp; / &nbsp; <span id="backend">WebGPU</span></div>
   <h2 id="heading">Partida en pausa</h2>
   <div class="actions"><button id="resume">Continuar</button><button id="reset">Volver a Rivera</button></div>
+  <details class="sources"><summary>Créditos</summary></details>
   <div class="fields">
     <label>Vehículo<select id="vehicle"></select></label>
     <label>Detalle del auto<select id="carDetail"><option value="0">Bajo</option><option value="1">Medio</option><option value="2">Alto · retrovisores</option></select></label>
@@ -51,6 +53,19 @@
   <div class="links"><a data-backend="webgpu" hidden>WebGPU compatible</a><a data-backend="webgl" href="./play.html?renderer=webgl">WebGL 2 compatible</a><a href="./babylon.html?renderer=integral">Laboratorio</a><a href="./cobertura/">Cobertura</a></div>
 </dialog>
 <div id="credits"><a href="./models/buceo/torino.md">Torino © FrankFkN · adaptado · CC BY 4.0</a> · <a href="./models/elysee-taxi.md">C-Elysée © Nieve5677 · adaptado · CC BY 4.0</a> · © Intendencia de Montevideo · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y colaboradores</a> · ODbL · <a href="https://www.mapillary.com/app/?pKey=1632134304603562">Vidriera adaptada © sirgabouy / Mapillary</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></div>
+<script>
+  // Keep the desktop attribution line as the single source for both disclosures.
+  for (const panel of document.querySelectorAll('details.sources')) {
+    const copy = document.getElementById('credits').cloneNode(true);
+    copy.removeAttribute('id');
+    copy.append(' · Texturas PBR de Poly Haven (CC0) en calles y veredas.');
+    for (const link of copy.querySelectorAll('a')) {
+      link.target = '_blank';
+      link.rel = 'noopener';
+    }
+    panel.append(copy);
+  }
+</script>
 <script>window.BUILD_ID = "dev";</script>
 <script type="module">
   import {boot, compatibleURL, solanoURL} from './launch.mjs?v=dev';
@@ -69,9 +84,9 @@
       window.failed = true;
       console.error('Babylon startup failed', error);
       document.getElementById('status').textContent =
-        'No se pudo mostrar la ciudad. Podés reintentar sin borrar tu partida.';
+        error?.name === 'TrafficLoadError' ? error.message : 'No se pudo mostrar la ciudad. Podés reintentar sin borrar tu partida.';
       const button = document.getElementById('start');
-      if (solano) {
+      if (solano && error?.name !== 'TrafficLoadError') {
         const status = document.getElementById('status');
         status.style.cssText = 'max-width:min(80vw,42rem);overflow-wrap:anywhere';
         status.textContent = 'Solano requiere WebGPU. Abrí la prueba en una pestaña de Chrome y cerrá las otras ventanas del juego. ';

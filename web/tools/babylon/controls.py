@@ -58,3 +58,62 @@ def controls(page, out):
     key('f', 'drive')
     key('r', 'drive')
     print('Verified observer, map, taxi and HTTP sectors', stats, flush=True)
+
+
+def resume_controls(page):
+    """Use Play's actual dialog and input handlers, with deterministic simulation steps."""
+    page.evaluate("""async () => {
+        const menu = document.querySelector('#options');
+        const world = document.querySelector('#world');
+        const key = (type, target = world, repeat = false) =>
+            target.dispatchEvent(new KeyboardEvent(type, {code: 'KeyW', bubbles: true, repeat}));
+        const visibility = hidden => {
+            if (hidden) Object.defineProperty(document, 'hidden', {value: true, configurable: true});
+            else delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        };
+        const moved = () => {
+            const {x, y} = study.observer();
+            study.tick(.1);
+            const end = study.observer();
+            return Math.hypot(end.x - x, end.y - y) > .001;
+        };
+        // The drone has no coasting distance, so a single stale tick is visible.
+        document.querySelector('#camera').click();
+        if (study.observer().mode !== 'drone') throw Error('Expected drone');
+        for (const scenario of ['before', 'after', 'keyup', 'stale', 'input', 'blur', 'hidden', 'escape']) {
+            if (scenario === 'stale') key('keydown');
+            document.querySelector('#menu').click();
+            if (!menu.open) throw Error('Expected pause');
+            key('keydown', document.querySelector('#hour'));
+            if (moved()) throw Error('Moved while paused');
+            const closed = new Promise(resolve => menu.addEventListener('close', resolve, {once: true}));
+            document.querySelector('#resume').click();
+            // close() returns synchronously. The close event arrives later.
+            if (scenario === 'input') key('keydown', document.querySelector('#hour'));
+            else if (scenario !== 'after') key('keydown', world, scenario === 'stale');
+            if (scenario === 'keyup') key('keyup');
+            if (scenario === 'blur') window.dispatchEvent(new Event('blur'));
+            if (scenario === 'hidden') {
+                visibility(true);
+                key('keydown');
+            }
+            if (scenario === 'escape')
+                world.dispatchEvent(new KeyboardEvent('keydown', {code: 'Escape', bubbles: true}));
+            await closed;
+            if (scenario === 'escape') {
+                if (!menu.open || moved()) throw Error('Reopened pause was lost');
+                const reopened = new Promise(resolve => menu.addEventListener('close', resolve, {once: true}));
+                document.querySelector('#resume').click();
+                await reopened;
+            }
+            if (scenario === 'hidden') visibility(false);
+            if (scenario === 'after') key('keydown');
+            const active = moved();
+            key('keyup');
+            if (active !== ['before', 'after'].includes(scenario) || moved())
+                throw Error('Unexpected movement after resume: ' + scenario);
+        }
+        document.querySelector('#camera').click();
+        if (study.observer().mode !== 'drive') throw Error('Expected drive');
+    }""")

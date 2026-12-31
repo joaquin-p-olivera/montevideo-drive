@@ -50,7 +50,13 @@ export function createDrive(city, ground, start, integral = false) {
     keys: new Set(),
     consumeLook() {},
     down: Input.prototype.down,
-    axis: Input.prototype.axis,
+    axis(negative, positive) {
+      // Opposing pedals mean normal braking. Recheck direction every
+      // physics tick so a stop mid-frame cannot engage the other gear.
+      if (negative.includes('KeyS') && this.down(...negative) && this.down(...positive))
+        return -Math.sign(car.v) || 0;
+      return Input.prototype.axis.call(this, negative, positive);
+    },
   };
 
   // Keep the contact list independent from the traffic population. The
@@ -63,7 +69,7 @@ export function createDrive(city, ground, start, integral = false) {
     else car.vehicles = bodies;
   }
 
-  let camera, elapsed, distance, rearDistance, collided, braking;
+  let camera, elapsed, distance, rearDistance, collided, physicsAdvanced, braking;
   function follow(dt) {
     camera = drivingCamera(
       {
@@ -83,6 +89,7 @@ export function createDrive(city, ground, start, integral = false) {
     lights.reset();
     elapsed = distance = rearDistance = 0;
     collided = false;
+    physicsAdvanced = false;
     braking = false;
     suspension.reset();
     camera = undefined;
@@ -97,14 +104,19 @@ export function createDrive(city, ground, start, integral = false) {
       car.vehicles.push(...traffic);
     }
     input.keys = keys;
+    const forward = input.down('KeyW', 'ArrowUp');
+    const back = input.down('KeyS', 'ArrowDown');
     braking =
       keys.has('Space') ||
       ((car.drive || car.profile.breakaway > 0) && keys.has('KeyX')) ||
-      (car.v > 0.2 && (keys.has('KeyS') || keys.has('ArrowDown'))) ||
-      (car.v < -0.2 && (keys.has('KeyW') || keys.has('ArrowUp')));
+      (forward && back) ||
+      (car.v > 0.2 && back) ||
+      (car.v < -0.2 && forward);
     collided = false;
+    physicsAdvanced = false;
     elapsed += Math.min(1, Math.max(0, dt));
     while (elapsed + 1e-9 >= tick) {
+      physicsAdvanced = true;
       const { x, y } = car.pos;
       const speed = car.v,
         heading = car.heading - car.slide;
@@ -112,7 +124,10 @@ export function createDrive(city, ground, start, integral = false) {
       collided = impact || collided;
       if (impact) car.load?.reset();
       else car.load?.update(tick, speed, car.v, car.heading - car.slide - heading, car.pitch);
-      car.corners?.step(tick, car);
+      if (car.corners) {
+        car.corners.step(tick, car);
+        car.load.applyContacts(car.corners.offsets, car.corners.contacts);
+      }
       suspension.update(tick, speed, car.v, car.heading - car.slide - heading, car);
       const travel = Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
       distance += travel;
@@ -148,9 +163,11 @@ export function createDrive(city, ground, start, integral = false) {
       pressure: car.pressure,
       wet: car.wet ?? 0,
       collided,
+      physicsAdvanced,
       braking,
       frontLoad: car.load?.front,
       lateralLoad: car.load?.side,
+      wheelLoad: car.load?.normal.slice(),
       wheelTwist: car.load?.twist,
       bodyPitch: suspension.pitch + (car.corners?.pitch ?? 0),
       bodyRoll: suspension.roll + (car.corners?.roll ?? 0),
@@ -158,6 +175,7 @@ export function createDrive(city, ground, start, integral = false) {
       wheelAir: car.corners?.offsets.slice(),
       contacts: car.corners?.contacts,
       bump: car.corners?.shock,
+      damage: car.impact?.damage,
       impact: car.impact?.energy,
       scrape: car.impact?.scrape,
       spin: car.impact?.spin,
@@ -167,14 +185,21 @@ export function createDrive(city, ground, start, integral = false) {
   }
   function pose() {
     const pulse = (car.impact?.jolt ?? 0) + (car.corners?.kick ?? 0);
+    // Suspension feedback follows spring velocity, not elapsed wall time.
+    const shake = car.corners
+      ? Math.max(
+          -0.045,
+          Math.min(0.045, 0.11 * suspension.pitchRate + 0.055 * suspension.rollRate + 0.32 * car.corners.lift)
+        )
+      : 0;
     return {
       eye: local(
         camera.eyeX + pulse * Math.cos(camera.yaw),
         camera.eyeY + pulse * Math.sin(camera.yaw),
-        camera.eyeZ + pulse * 0.45
+        camera.eyeZ + pulse * 0.45 + shake
       ),
       aim: local(camera.aimX, camera.aimY, camera.aimZ),
-      fov: Math.PI / 3 + (car.automatic ? camera.pace ** 2 * 0.095 : 0),
+      fov: Math.PI / 3 + (car.automatic ? camera.pace * (2 - camera.pace) * 0.095 : 0),
     };
   }
   function restore(p) {

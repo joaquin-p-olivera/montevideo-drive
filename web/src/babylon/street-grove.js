@@ -13,19 +13,23 @@ export function lowerCrown(data, near) {
     if (!r) continue;
     const angle = Math.atan2(z, x);
     const pocket = 0.5 + 0.3 * Math.cos(5 * angle + y) + 0.2 * Math.sin(8 * angle - 1.4 * y);
-    const shrink = 1 - 0.21 * pocket * Math.min(r, 1);
+    // Broad gaps between leaders, smaller warm clusters on their exposed tips.
+    // Use position, never vertex order, to keep both tiers in phase.
+    const leader = 0.5 + 0.5 * Math.sin(angle * 3 + 0.84 * y + Math.sin(5 * angle));
+    const shrink = 1 - (0.17 * pocket + 0.17 * leader * leader) * Math.min(r, 1);
     p[3 * i] *= shrink;
     p[3 * i + 2] *= shrink;
     p[3 * i + 1] = Math.max(-1, Math.min(1, y + 0.21 * r * (0.4 - pocket)));
     const shade = 0.74 + 0.22 * (1 + y) - 0.17 * pocket;
-    colors[4 * i] *= shade;
-    colors[4 * i + 1] *= shade + 0.04;
-    colors[4 * i + 2] *= shade + 0.1;
+    const sun = (0.5 + 0.5 * Math.cos(6 * x + 4 * z - 3 * y)) * (1 - 0.45 * leader);
+    colors[4 * i] *= shade * (0.88 + 0.82 * sun);
+    colors[4 * i + 1] *= (shade + 0.04) * (1.04 + 0.32 * sun);
+    colors[4 * i + 2] *= (shade + 0.1) * (1.17 - 0.32 * sun);
   }
   for (let arm = 0; arm < 9; arm++) {
     const az = 2.4 * arm;
     const tip = -0.22 - 0.34 * (0.5 + 0.5 * Math.sin(3.1 + arm * 5.7));
-    const reach = 0.78 + 0.12 * Math.sin(arm * 4.3);
+    const reach = 0.74 + 0.18 * Math.sin(arm * 4.3);
     const direction = Math.sign(Math.sin(az + 1.1));
     for (let fan = 0; fan < (near ? 3 : 1); fan++) {
       const first = p.length / 3;

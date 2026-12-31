@@ -8,7 +8,16 @@ import { Ground } from '../../src/data.js';
 // buildSurroundings, including its submerged overlap with the district.
 export function perimeterHeight(p, x, y) {
   const n = Math.sqrt(p.count);
-  const u = (x - p.getX(0)) / (p.getX(1) - p.getX(0));
+  // Only X is nonuniform. Locate the same cell used by the index
+  // buffer, including the shortened interval next to the coast.
+  let left = 0,
+    right = n - 1;
+  while (right - left > 1) {
+    const mid = (left + right) >> 1;
+    if (p.getX(mid) <= x) left = mid;
+    else right = mid;
+  }
+  const u = left + (x - p.getX(left)) / (p.getX(right) - p.getX(left));
   const v = (-y - p.getZ(0)) / (p.getZ(n) - p.getZ(0));
   if (!(u >= 0 && v >= 0 && u < n - 1 && v < n - 1)) return -Infinity;
   const i = Math.floor(u) + n * Math.floor(v);

@@ -123,8 +123,5 @@ export function buceoTraffic(network, models, signals, ground, stops = []) {
     traffic.fleets.set(name, fleet);
     mine.forEach((car, slot) => Object.assign(car, { fleet, slot }));
   }
-  traffic.leaders = new Int32Array(capacity);
-  traffic.positions = new Float64Array(capacity);
-  traffic.speeds = new Float64Array(capacity);
   return traffic;
 }

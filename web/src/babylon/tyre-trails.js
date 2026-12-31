@@ -28,7 +28,7 @@ export function tyreTrails(scene, ground, [half, track]) {
     rubber.zOffset = -1;
     mesh.material = rubber;
   }
-  return (car, time) => {
+  function paint(car, time) {
     if (time < last || time - last > 8) {
       if (mesh?.isEnabled()) {
         mesh.setEnabled(false);
@@ -45,6 +45,8 @@ export function tyreTrails(scene, ground, [half, track]) {
       if (mesh?.isEnabled()) mesh.material.alpha = Math.max(0, Math.min(1, (8 - time + last) / 3));
       return;
     }
+    // Between ticks, residual lateral speed still belongs to the discarded impact pose.
+    if (!previous && car.physicsAdvanced === false) return;
     const c = Math.cos(car.heading),
       s = Math.sin(car.heading);
     const x = car.x - half * c,
@@ -84,5 +86,15 @@ export function tyreTrails(scene, ground, [half, track]) {
     }
     previous = { x, y, points, alpha };
     last = time;
+  }
+  // The empty strip is degenerate. Submit it only behind the Play loading
+  // screen so the first skid can reuse the real transparent material.
+  paint.prepare = () => {
+    if (!mesh) {
+      init();
+      mesh.setEnabled(false);
+    }
+    return mesh;
   };
+  return paint;
 }

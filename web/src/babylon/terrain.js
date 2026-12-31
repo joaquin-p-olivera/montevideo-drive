@@ -1,3 +1,4 @@
+import { clip } from '../rivera-lab/walk-kit.js';
 import { channel, triangles } from './surface-data.js';
 import { duneCover, promenadeEdge } from '../coastal-cover.js';
 import { shorePixels, softenBeach } from '../coast-field.js';
@@ -31,6 +32,50 @@ export function groundGrid(width, length, nx, ny, height, offset = 0) {
   return { attributes: { position: channel(p, 3) }, index: channel(order, 1) };
 }
 
+// Remove the hidden DTM under the solid stair boxes. Preserve the original
+// grade, normals and coast weights right up to the cut under each side wall.
+// The fragments rejoin their original material and tile in the district batcher.
+function trimFlight(stairs, surface, coast, cell) {
+  const { position: p, normal: n } = surface.attributes;
+  const [cx, cy] = stairs.center;
+  const reach = stairs.radius + Math.SQRT2 * cell;
+  const parts = [[], []];
+  function vertex(k) {
+    return [
+      p.getX(k),
+      p.getY(k),
+      p.getZ(k),
+      n.getX(k),
+      n.getY(k),
+      n.getZ(k),
+      coast.getX(k),
+      coast.getY(k),
+      coast.getZ(k),
+    ];
+  }
+  return {
+    cut(a, b, c, kind) {
+      if (Math.abs(p.getX(a) - cx) > reach || Math.abs(p.getZ(a) + cy) > reach) return false;
+      let inside = [vertex(a), vertex(b), vertex(c)];
+      const outside = [];
+      for (const edge of stairs.edges) {
+        const polygon = clip(inside, edge, -1);
+        inside = clip(inside, edge);
+        if (inside.length < 3) return false;
+        for (let i = 2; i < polygon.length; i++) outside.push(polygon[0], polygon[i - 1], polygon[i]);
+      }
+      parts[kind].push(...outside);
+      return true;
+    },
+    fragments(kind) {
+      const points = parts[kind];
+      if (!points.length) return;
+      const values = (i) => points.flatMap((v) => v.slice(i, i + 3));
+      return triangles(values(0), null, kind ? values(6) : null, null, values(3));
+    },
+  };
+}
+
 // Reuse the 2 m DTM and the promenade / dune transitions traced for Buceo.
 // Keep the transparent gaps between the street and walkway backed by ground.
 export function coastalTerrain(plane, ground, add, edges) {
@@ -57,34 +102,38 @@ export function coastalTerrain(plane, ground, add, edges) {
   }
   const source = plane.index.array;
   const groups = [[], []];
+  const stairs = ground.beachStairs;
+  const flight = stairs && trimFlight(stairs, surface, coast, cell);
+  // Only visit grid rows touching the flight, including a cell on each side.
+  const row = stairs ? (h / 2 - stairs.center[1]) / cell - 0.5 : 0;
+  const margin = stairs ? stairs.radius / cell + 1 : 0;
+  const first = Math.floor(row - margin) * nx,
+    last = Math.ceil(row + margin + 1) * nx;
   for (let i = 0; i < source.length; i += 3) {
     const a = source[i],
       b = source[i + 1],
       c = source[i + 2];
     if (height[a] < -1 && height[b] < -1 && height[c] < -1) continue;
     const kind = cover[a] === cover[b] || cover[a] === cover[c] ? cover[a] : cover[b];
+    if (a >= first && a < last && flight?.cut(a, b, c, kind)) continue;
     groups[kind].push(a, b, c);
   }
-  add(
-    'ground',
-    { ...surface, index: channel(Uint32Array.from(groups[0]), 1) },
-    undefined,
-    undefined,
-    null,
-    0,
-    1.85
-  );
-  if (groups[1].length) {
-    surface.attributes.color = coast;
-    add(
-      'sand',
-      { ...surface, index: channel(Uint32Array.from(groups[1]), 1) },
-      undefined,
-      undefined,
-      './textures/coast_sand_01_diff_1k.jpg',
-      0,
-      3.4
-    );
+  for (const kind of [0, 1]) {
+    if (!groups[kind].length) continue;
+    if (kind) surface.attributes.color = coast;
+    const emit = (g) =>
+      add(
+        kind ? 'sand' : 'ground',
+        g,
+        undefined,
+        undefined,
+        kind ? './textures/coast_sand_01_diff_1k.jpg' : null,
+        0,
+        kind ? 3.4 : 1.85
+      );
+    emit({ ...surface, index: channel(Uint32Array.from(groups[kind]), 1) });
+    const fragments = flight?.fragments(kind);
+    if (fragments) emit(fragments);
   }
 
   // Follow the measured coastline. Extend open water beyond the municipal
@@ -137,6 +186,7 @@ export function coastBodies(parts) {
         width,
         radius: Math.hypot(half, width),
         driver: null,
+        ...(part.name === 'beach-access' ? { beachBarrier: true } : {}),
       });
     }
   }

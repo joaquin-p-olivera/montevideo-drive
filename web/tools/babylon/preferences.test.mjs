@@ -56,6 +56,13 @@ test('spatial AA is opt-in and can run independently of FXAA', () => {
   assert.equal(preferences(storage).msaa, true);
 });
 
+test('HiDPI experiment is opt-in, bounded and respects the quality box', () => {
+  assert.deepEqual(driveSize(1470, 758, 1080), [1470, 758]);
+  assert.deepEqual(driveSize(1470, 758, 1080, 2), [1838, 948]);
+  assert.deepEqual(driveSize(1920, 1080, 1080, 2), [1920, 1080]);
+  assert.deepEqual(driveSize(1200, 800, 1080, 0.9), [1200, 800]);
+});
+
 test('car detail persists independently of overall quality and falls back to medium', async () => {
   const { gameSession } = await import('../../src/babylon/session.js');
   const store = new Map();

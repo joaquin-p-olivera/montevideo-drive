@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { solanoLoader } from '../../src/babylon/kit-textures.js';
+import { solanoLoader, kitReport, installKits, prefetchKits } from '../../src/babylon/kit-textures.js';
 import { withBasis } from './solano-ktx2.mjs';
 
 const png = './models/buceo/solano/';
@@ -37,8 +37,10 @@ test('Setup, decode and timeout failures disable the alternative and release lat
       },
       10
     );
-    assert.equal(await load('a'), png + 'a');
-    assert.equal(await load('b'), png + 'b');
+    const scene = {};
+    assert.equal(await load('a', scene), png + 'a');
+    assert.equal(await load('b', scene), png + 'b');
+    assert.deepEqual(kitReport(scene), { basis: 0, png: 2, timeouts: mode === 'timeout' ? 1 : 0 });
     assert.equal(attempts, 1);
     if (mode === 'timeout') {
       finish({
@@ -85,5 +87,95 @@ test('All Showcase tiers preserve geometry and PNG fallback with optional Basis 
       }
     }
   }
-  assert.deepEqual([models.length, maps.size, chosen.size], [63, 23, 15]);
+  for (const lod of [0, 1, 2]) assert.ok(models.includes(`trees/tree-172-${lod}.glb`));
+  assert.deepEqual([models.length, maps.size, chosen.size], [66, 23, 15]);
+});
+
+test('parallel GLBs preserve the first material owner and limit pending containers', async () => {
+  const files = Array.from({ length: 14 }, (_, i) => i);
+  const mounted = [];
+  let pending = 0,
+    peak = 0;
+  const resolve = [];
+  const done = installKits(
+    {},
+    files,
+    (kit, i) => {
+      assert.equal(kit.id, i);
+      mounted.push(kit.id);
+      pending--;
+    },
+    (id) =>
+      new Promise((r) => {
+        peak = Math.max(peak, ++pending);
+        resolve.push(() => r({ id }));
+        if (resolve.length === 6 || id === 13) while (resolve.length) resolve.pop()();
+      })
+  );
+  await done;
+  assert.equal(peak, 6);
+  assert.deepEqual(mounted, files);
+});
+test('a failed kit releases unclaimed siblings and stops further batches', async () => {
+  const disposed = [];
+  await assert.rejects(
+    installKits(
+      {},
+      [0, 1, 2, 3, 4, 5, 6],
+      () => assert.fail(),
+      async (id) => {
+        if (id === 3) throw Error('failed GLB');
+        return { dispose: () => disposed.push(id) };
+      }
+    ),
+    /failed GLB/
+  );
+  assert.deepEqual(disposed, [0, 1, 2, 4, 5]);
+});
+
+test('early geometry preserves external texture paths and retries a miss without disabling Basis', async () => {
+  const calls = [];
+  const load = solanoLoader(
+    async (src, scene, options) => ({ src, options }),
+    () => {}
+  );
+  const a = 'bins/clean-1.glb',
+    b = 'trees/lime-1.glb';
+  const early = prefetchKits(
+    [a, b, a],
+    async (url) => {
+      calls.push(url);
+      if (url.endsWith(b)) throw Error('prefetch failed');
+      return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2]).buffer };
+    },
+    load
+  );
+  const scene = {};
+  const kit = await early.load(a, scene);
+  assert.deepEqual(kit.src, new Uint8Array([1, 2]));
+  assert.equal(kit.options.rootUrl, mixed + 'bins/');
+  assert.equal(kit.options.name, 'clean-1.glb');
+  assert.equal((await early.load(b, scene)).src, mixed + b);
+  assert.deepEqual(kitReport(scene), { basis: 2, png: 0, timeouts: 0 });
+  assert.deepEqual(calls, [mixed + a, mixed + b]);
+  assert.deepEqual(early.report, { hits: 1, bytes: 2 });
+});
+
+test('when demand catches up, do not fetch already requested GLBs again', async () => {
+  const requested = [],
+    resolve = [];
+  const early = prefetchKits(
+    ['a', 'b', 'c', 'd', 'e', 'f'],
+    (url) =>
+      new Promise((r) => {
+        requested.push(url);
+        resolve.push(r);
+      }),
+    async (file) => file
+  );
+  assert.equal(requested.length, 4);
+  assert.equal(await early.load('e', {}), 'e');
+  for (const finish of resolve) finish({ ok: false });
+  await new Promise((r) => globalThis.setTimeout(r, 0));
+  assert.equal(requested.length, 4);
 });

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { BoundingBox } from '@babylonjs/core/Culling/boundingBox.js';
 import { Observable } from '@babylonjs/core/Misc/observable.js';
-import { cascadeCulling } from '../../src/babylon/cascade-culling.js';
+import { cascadeCulling, shadowBatch } from '../../src/babylon/cascade-culling.js';
 
 function setup(matrices) {
   const map = { getRenderWidth: () => 1536, onAfterUnbindObservable: new Observable() };
@@ -80,4 +80,65 @@ test('Play culls only static tiles outside the current directional projection', 
   assert.deepEqual(map.getCustomRenderList(0, [actor, tile], 2), [actor, tile]);
   transform = Matrix.PerspectiveFovLH(1, 1, 0.1, 100);
   assert.equal(map.getCustomRenderList(0, [actor, tile], 2), null);
+});
+
+test('thin caster prefixes are layer-specific and never affect the following colour or reflection pass', () => {
+  const { map, shadow, filter } = setup([Matrix.Identity(), Matrix.Scaling(0.01, 0.01, 1)]);
+  shadow.getLight = () => ({ direction: Vector3.Down() });
+  const moving = { thinInstanceCount: 3, isEnabled: () => true, getTotalIndices: () => 30 };
+  const stream = new Float32Array(48);
+  for (const [i, x] of [0, 50, 140].entries()) Matrix.Translation(x, 0, 0).copyToArray(stream, i * 16);
+  shadowBatch(moving, stream, { a: 1, b: 1, c: 1 });
+  filter.receivers([]);
+  assert.deepEqual(map.getCustomRenderList(0, [moving], 1), [moving]);
+  assert.equal(moving.thinInstanceCount, 1);
+  assert.deepEqual(map.getCustomRenderList(1, [moving], 1), [moving]);
+  assert.equal(moving.thinInstanceCount, 2);
+  map.onAfterUnbindObservable.notifyObservers();
+  assert.equal(moving.thinInstanceCount, 3);
+  filter.receivers();
+  assert.deepEqual(map.getCustomRenderList(0, [moving], 1), [moving]);
+  assert.equal(moving.thinInstanceCount, 3);
+  filter.receivers([]);
+  stream[12] = 100;
+  assert.deepEqual(map.getCustomRenderList(0, [moving], 1), []);
+  assert.equal(moving.thinInstanceCount, 3);
+});
+
+test('a box outside the receiver volume still casts into it along the light ray', () => {
+  const { map, shadow, filter, tile } = setup([Matrix.Scaling(0.001, 0.001, 1), Matrix.Identity()]);
+  const distant = tile(100, 0, 0);
+  filter.receivers([{ normal: new Vector3(-1, 0, 0), d: 20 }]);
+  shadow.getLight = () => ({ direction: new Vector3(-1, -1, 0) });
+  assert.deepEqual(map.getCustomRenderList(0, [distant], 1), [distant]);
+  shadow.getLight = () => ({ direction: new Vector3(1, -1, 0) });
+  assert.deepEqual(map.getCustomRenderList(0, [distant], 1), []);
+});
+
+test('slice by receiver depth with overlap and keep off-camera casters for mirrors', () => {
+  const { map, shadow, filter, tile } = setup([
+    Matrix.Scaling(0.001, 0.001, 1),
+    Matrix.Scaling(0.001, 0.001, 1),
+  ]);
+  const light = { direction: Vector3.Down() };
+  shadow.getLight = () => light;
+  shadow._viewSpaceFrustumsZ = [32, 108];
+  shadow.cascadeBlendPercentage = 0.14;
+  const planes = [
+    { normal: new Vector3(0, 0, 1), d: 0 },
+    { normal: new Vector3(0, 0, -1), d: 120 },
+    ...[Vector3.Left(), Vector3.Right(), Vector3.Up(), Vector3.Down()].map((normal) => ({ normal, d: 5 })),
+  ];
+  const all = [tile(0, 0, 8), tile(0, 0, 27), tile(0, 0, 60), tile(0, 40, 60)];
+  const list = (i) => map.getCustomRenderList(i, all, all.length);
+  filter.receivers(planes);
+  assert.deepEqual(list(0), all.slice(0, 2));
+  assert.deepEqual(list(1), all.slice(1));
+  light.direction = new Vector3(0, -1, -1);
+  assert.deepEqual(list(0), [all[0], all[1], all[3]]);
+  filter.receivers(planes, [planes]);
+  assert.deepEqual(list(0), all);
+  shadow._viewSpaceFrustumsZ = undefined;
+  filter.receivers(planes);
+  assert.deepEqual(list(1), all);
 });

@@ -22,7 +22,7 @@ export function soundSettings(raw) {
 const shifts = [8, 15, 23];
 const ratios = [455, 266, 183, 133];
 const converterSlip = 390;
-export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0, wet = 0, box) {
+export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0, wet = 0, box, contacts) {
   const speed = Math.abs(v);
   let gear = previousGear;
   while (gear < shifts.length && speed > shifts[gear]) gear++;
@@ -30,7 +30,8 @@ export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0
   const braking = brake || v * throttle < 0;
   const load = !braking && !handbrake && throttle !== 0;
   const rpm = 810 + speed * ratios[gear] + (load ? converterSlip : 0);
-  const rolling = clip((speed - 0.3) / 11);
+  // The gearbox can retain wheelspin while the suspension is in free flight.
+  const rolling = contacts === 0 ? 0 : clip((speed - 0.3) / 11);
   return {
     speed,
     gear: box?.gear ?? gear,
@@ -40,8 +41,13 @@ export function drivetrain(v, throttle, brake, handbrake, slip, previousGear = 0
     rolling,
     brake: braking ? rolling : 0,
     skid:
-      Math.max(box?.spin ?? 0, rolling * Math.max(Number(handbrake ?? 0), clip((Math.abs(slip) - 0.8) / 3))) *
-      (1 - 0.55 * wet),
+      contacts === 0
+        ? 0
+        : Math.max(
+            box?.spin ?? 0,
+            rolling * Math.max(Number(handbrake ?? 0), clip((Math.abs(slip) - 0.8) / 3))
+          ) *
+          (1 - 0.55 * wet),
     spray: rolling * wet,
   };
 }
@@ -107,6 +113,7 @@ const surfaces = {
 export function synth(ctx) {
   const master = ctx.createGain();
   master.gain.value = 0;
+  let silent = true;
   master.connect(ctx.destination);
   let diesel, electric;
   function voice(source) {
@@ -139,6 +146,8 @@ export function synth(ctx) {
   // Short-lived layers share the street noise buffer and the master gain.
   // Schedule the entire transient on the audio clock, independent of FPS.
   function hit(hz, peak, length, delay = 0, friction = false) {
+    // Keep continuous voices in sync, but never queue muted hits that could outlast mute.
+    if (silent) return;
     const t = ctx.currentTime + delay;
     const src = friction ? ctx.createBufferSource() : ctx.createOscillator();
     let out = src;
@@ -214,6 +223,7 @@ export function synth(ctx) {
   const ramp = (param, value, seconds = 0.05) => param.setTargetAtTime(value, ctx.currentTime, seconds);
   return {
     volume(value) {
+      silent = value === 0;
       ramp(master.gain, value, 0.01);
     },
     relay(on, delay = 0) {
@@ -296,6 +306,8 @@ export function drivingAudio(car, input, traffic) {
     /* private browsing */
   }
   const steps = new StepClock();
+  const reverse = ['KeyS', 'ArrowDown'];
+  const forward = ['KeyW', 'ArrowUp'];
   let ctx,
     audio,
     last,
@@ -412,7 +424,7 @@ export function drivingAudio(car, input, traffic) {
           last && dt > 0
             ? ((y - last.y) * Math.cos(car.heading) - (x - last.x) * Math.sin(car.heading)) / dt
             : 0;
-        const throttle = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
+        const throttle = input.axis(reverse, forward);
         motor = drivetrain(
           car.v,
           throttle,
@@ -421,7 +433,8 @@ export function drivingAudio(car, input, traffic) {
           slip,
           gear,
           car.wet,
-          car.automatic
+          car.automatic,
+          car.corners?.contacts
         );
         motor.impact = car.impact?.energy;
         motor.scrape = car.impact?.scrape;
