@@ -30,12 +30,13 @@ function groom(doc, bin) {
   }
 }
 
-// M01 only. The pack follows Spine2 just like the medium outfit. Coordinates
+// The pack follows Spine2 just like the medium outfit. Coordinates
 // are in the GLB bind frame, with the pocket included in the rear contour.
 function farPack(doc, bin, body, count, actor) {
+  const lucia = actor.key === 'f08';
   const far = body.extras.lod[1];
   const spine = doc.skins[0].joints.findIndex((i) => doc.nodes[i].name === 'Bip01 Spine2');
-  if (spine < 0 || count !== 4261) throw Error('Review the M01 pack against the new rig');
+  if (spine < 0 || count !== (lucia ? 4656 : 4261)) throw Error('Review the pack against the new rig');
   const additions = new Map();
   const { POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0 } = body.attributes;
   const positions = [],
@@ -46,14 +47,28 @@ function farPack(doc, bin, body, count, actor) {
   for (const rear of [0, 1])
     for (const y of [-1, 1])
       for (const x of [-1, 1]) {
-        positions.push(
-          0.007 + x * (rear ? 0.147 : 0.163) - 0.005 * y,
-          1.26 + y * (rear ? 0.19 : 0.218),
-          rear ? -0.328 + y * 0.023 : -0.086
-        );
+        if (lucia) {
+          // F08 has a shorter torso and a tilted spine in the bind pose.
+          const depth = rear ? -0.328 + y * 0.023 : -0.089 - 0.024 * y;
+          const height = 1.179 + y * (rear ? 0.19 : 0.199);
+          const side = x * (rear ? 0.147 : 0.133);
+          positions.push(
+            0.07721 - 0.02444 * depth - 0.0556 * height + 1.01253 * side,
+            0.01221 + 0.09428 * depth + 1.00831 * height + 0.05765 * side,
+            0.11197 + 1.00966 * depth - 0.0955 * height + 0.01913 * side
+          );
+        } else
+          positions.push(
+            0.007 + x * (rear ? 0.147 : 0.163) - 0.005 * y,
+            1.26 + y * (rear ? 0.19 : 0.218),
+            rear ? -0.328 + y * 0.023 : -0.086
+          );
         normals.push(x * 0.48, y * 0.36, rear ? -0.8 : 0.8);
-        // Neutral cloth in M01’s own atlas tile. Vertex colors supply the blue tint.
-        uv.push(0.56984 + 0.00045 * x + 0.00017 * rear, 0.43674 + 0.00045 * y + 0.00009 * rear);
+        // Cloth in the actor’s own atlas tile. Vertex colors supply the blue tint.
+        uv.push(
+          (lucia ? 0.18373 : 0.56984) + 0.00045 * x + 0.00017 * rear,
+          (lucia ? 0.67869 : 0.43674) + 0.00045 * y + 0.00009 * rear
+        );
         joints.push(spine, 0, 0, 0);
         weights.push(1, 0, 0, 0);
       }
@@ -74,7 +89,7 @@ function farPack(doc, bin, body, count, actor) {
       view.byteLength !== (bytes.byteLength / elements) * a.count ||
       a.componentType !== type
     )
-      throw Error('Expected packed M01 streams');
+      throw Error('Expected packed backpack streams');
     additions.set(view, Buffer.from(bytes.buffer));
     a.count += elements;
   }
@@ -89,7 +104,10 @@ function farPack(doc, bin, body, count, actor) {
     faces.length,
     5123
   );
-  body.extras.bodyMinZ = doc.accessors[POSITION].min[2];
+  // Player and pedestrians share F08. Only the latter always wears the pack.
+  if (lucia) body.extras.packIndexCount = faces.length;
+  // F08's skinned bind minimum differs from the raw accessor by four float32 ULPs.
+  body.extras.bodyMinZ = lucia ? -0.1846221387386322 : doc.accessors[POSITION].min[2];
   doc.accessors[POSITION].min[2] = Math.fround(Math.min(...positions.filter((_, i) => i % 3 === 2)));
   // Insert into the original contiguous streams without duplicating the body.
   // Each addition is a multiple of four bytes, preserving GLB alignment.
@@ -121,7 +139,7 @@ function shade(source, ao, actor) {
   if (ao.length !== count) throw Error('Rebake the character occlusion for this topology');
   let bin = data.subarray(offset + 8);
   groom(doc, bin);
-  if (actor.key === 'm01') bin = farPack(doc, bin, body, count, actor);
+  if (actor.key === 'm01' || actor.key === 'f08') bin = farPack(doc, bin, body, count, actor);
   const vertices = doc.accessors[body.attributes.POSITION].count;
   const colors = Buffer.alloc(vertices * 4, 255);
   for (let i = count; i < vertices; i++) colors.set([100, 165, 255, 255], i * 4);
