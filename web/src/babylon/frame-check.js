@@ -87,6 +87,23 @@ export function frameCheck(canvas, recover) {
   };
 }
 
+// Navigation can leave the old document alive until the retry responds.
+// Cancel only its pending callback, never work already submitted to the GPU.
+export function presentationFrame(signal) {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const id = requestAnimationFrame(() => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    });
+    function cancel() {
+      cancelAnimationFrame(id);
+      reject(signal.reason);
+    }
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
+}
+
 // Babylon clears its ready observers on timeout without rejecting
 // whenReadyAsync(). Bound the entire first view, including the GPU read.
 export async function firstView(promise, timeout) {

@@ -123,6 +123,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const backend = webgl ? 'WebGL 2' : 'WebGPU';
   const compatible = params.get('stability') === '0' && params.get('temporal') === '0';
   el('backend').textContent = compatible ? backend + ' compatible' : backend;
+  const startup = new AbortController();
   let retrying = false,
     firstViewError;
   let deviceClock, gpuReads;
@@ -163,6 +164,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     const url = recoveryURL(location.href, webgl, lost);
     if (!url || retrying) return false;
     retrying = true;
+    startup.abort(reason);
     console.warn(reason, 'Reiniciando en modo compatible.');
     if (!playing) el('status').textContent = 'Reintentando en modo compatible…';
     location.replace(url);
@@ -729,9 +731,10 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   engine.setPose(explore.pose());
   el('status').textContent = 'Preparando la primera vista…';
   try {
-    await firstView(engine.present(monitor?.check), test ? 300000 : 90000);
+    await firstView(engine.present(monitor?.check, startup.signal), test ? 300000 : 90000);
   } catch (error) {
     if (recover(error, true) || retrying) return;
+    startup.abort(error);
     throw error;
   }
   if (firstViewError) throw firstViewError;

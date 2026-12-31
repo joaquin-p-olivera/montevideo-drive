@@ -35,6 +35,23 @@ test('preparation waits for both hidden motion passes and restores normal draws'
   assert.equal(engine.asynchronousPipelineCreation, false);
 });
 
+test('a cancelled frame restores pipeline creation before another hidden pass can draw', async () => {
+  const engine = { asynchronousPipelineCreation: false, areAllEffectsReady: () => true };
+  let draws = 0;
+  const lost = Error('device lost');
+  await assert.rejects(
+    prepareHidden(
+      engine,
+      () => draws++,
+      2,
+      () => Promise.reject(lost)
+    ),
+    (error) => error === lost
+  );
+  assert.equal(draws, 1);
+  assert.equal(engine.asynchronousPipelineCreation, false);
+});
+
 test('a synchronous adapter draws every hidden pass and keeps its settings', async () => {
   const engine = {};
   let draws = 0;

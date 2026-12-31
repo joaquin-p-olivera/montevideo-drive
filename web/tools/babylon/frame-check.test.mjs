@@ -1,12 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as settle } from 'node:timers/promises';
-import { emptyFrame, firstView, frameCheck } from '../../src/babylon/frame-check.js';
+import { emptyFrame, firstView, frameCheck, presentationFrame } from '../../src/babylon/frame-check.js';
 
 test('a stuck first view rejects, preserving real errors and successful starts', async () => {
   await assert.rejects(firstView(new Promise(() => {}), 5), /primera vista/);
   await assert.rejects(firstView(Promise.reject(Error('shader')), 100), /shader/);
   await firstView(Promise.resolve(), 100);
+});
+
+test('a retry cancels only the pending presentation frame, even if its callback arrives late', async (t) => {
+  const frames = [];
+  const cancelled = [];
+  globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+  globalThis.cancelAnimationFrame = (id) => cancelled.push(id);
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  const startup = new AbortController();
+  const next = () => presentationFrame(startup.signal);
+  const first = next();
+  frames[0]();
+  await first;
+  let reads = 0;
+  const pending = next().then(() => reads++);
+  await assert.rejects(firstView(pending, 5), (error) => {
+    startup.abort(error);
+    return /primera vista/.test(error.message);
+  });
+  frames[1]();
+  await assert.rejects(pending, (error) => error === startup.signal.reason);
+  await assert.rejects(next(), (error) => error === startup.signal.reason);
+  assert.deepEqual(cancelled, [2]);
+  assert.equal(frames.length, 2);
+  assert.equal(reads, 0);
 });
 
 test('only black RGB counts as missing, regardless of alpha', () => {

@@ -2,7 +2,7 @@ import { instanceView, reflectionViews } from './instance-view.js';
 import { createDisplay } from './presentation.js';
 import { initialSectors } from './streaming.js';
 import { carPanorama } from './car-panorama.js';
-import { firstView } from './frame-check.js';
+import { firstView, presentationFrame } from './frame-check.js';
 import { WebGPUCacheRenderPipeline } from '@babylonjs/core/Engines/WebGPU/webgpuCacheRenderPipeline.js';
 import {
   animatedUVs,
@@ -850,7 +850,8 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     wet(on) {
       wetSurface(pilot?.sky?.wetAmount?.() ?? on);
     },
-    async present(checkFrame) {
+    async present(checkFrame, signal) {
+      const nextFrame = () => presentationFrame(signal);
       // Babylon can clear its ready observers without settling whenReadyAsync.
       // Surface a terminal shader failure or an expired wait to the launcher.
       const warm = settings.preparePipelines && !preparation;
@@ -865,6 +866,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           });
         });
         await Promise.race([scene.whenReadyAsync(), failure]);
+        signal?.throwIfAborted();
         if (warm) {
           warming = true;
           const sceneReadyMs = performance.now() - start;
@@ -890,10 +892,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
           if (!prepareGame) {
             for (let i = 0; i < passes; i++) {
               prime();
-              await new Promise((r) => requestAnimationFrame(r));
+              await nextFrame();
             }
           }
-          const parallel = prepareGame && (await prepareHidden(engine, prime, passes));
+          const parallel = prepareGame && (await prepareHidden(engine, prime, passes, nextFrame));
           preparation = {
             ...times,
             sceneReadyMs,
@@ -912,11 +914,12 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         engine.onEffectErrorObservable.remove(failed);
       }
       for (let k = 0; k < 36; k++) {
+        signal?.throwIfAborted();
         draw();
         const ready = k >= 2 && scene.isReady() && (!reflection?.isEnabled || reflection.isReady());
         // Queue the copy during this frame, before the swap texture expires.
         const visible = ready && checkFrame ? checkFrame() : true;
-        await new Promise((r) => requestAnimationFrame(r));
+        await nextFrame();
         if (ready && (await visible)) {
           if (settings.preparePipelines) {
             // The automatic run presents the reset pose without a readback.
