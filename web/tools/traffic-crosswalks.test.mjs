@@ -138,3 +138,25 @@ test('Leopardi link clears the shared lock before the boulevard queue enters', (
   assert.notEqual(link.edge, edges[16]);
   assert.notEqual(waiting.edge, edges[115]);
 });
+
+test('a car resting on the Rivera stop line does not launch on late amber', (t) => {
+  const cars = replay(t, 1);
+  const car = cars[37];
+  const traffic = sim.traffic;
+  const edge = traffic.graph.edges[10];
+  const gate = traffic.gates.get(edge)[1];
+  const s = edge.length - (gate.line + car.body.half) + 1e-12;
+  const amber = 46 - gate.finish.offset + 20.9;
+  assert.equal(traffic.lights.stateAt(gate.end.x, gate.end.y, [gate.dx, gate.dy], amber), 'yellow');
+  Object.assign(car, { edge, forward: true, s, v: 0, heading: null, yellowStop: false });
+  traffic.cars = [car];
+  t.after(() => {
+    traffic.cars = cars;
+  });
+  traffic.update(1 / 30, amber);
+  assert.equal(car.v, 0);
+  traffic.update(1 / 30, amber + 1);
+  assert.equal(car.v, 0);
+  traffic.update(1 / 30, amber + 26);
+  assert.ok(car.v > 0);
+});

@@ -135,6 +135,9 @@ export function trafficKernel(graph) {
         const interior = distance >= -1e-6 && distance <= 32;
         const approach = interior ? crossing : gate;
         if (interior) gap = distance;
+        // The kernel treats gaps down to -1e-6 as on the line. A tiny
+        // negative remainder must not beat zero stopping distance on amber.
+        if (car.v === 0 && gap < 0 && gap >= -1e-6) gap = 0;
         const near = gate && gate.start !== approach.finish && gap >= -1e-6 && gap <= 32;
         const light =
           interior && approach === yieldTo
