@@ -241,6 +241,30 @@ export function planSelection(
   };
 }
 
+// Snapshot identity separately from visibility (building IDs can change in place).
+// Play recreates its budget object but uses a content-addressed filename.
+// Composite near/facade packets without a digest are stable catalog objects.
+function version(task, revision) {
+  const { tile, layer, asset } = task;
+  return {
+    revision: task.revision ?? revision,
+    sector: tile?.id ?? tile?.file,
+    layer,
+    content: asset.sha256 ?? tile?.file ?? asset,
+    bytes: asset.bytes,
+  };
+}
+
+function matches(a, b) {
+  return (
+    a.revision === b.revision &&
+    a.sector === b.sector &&
+    a.layer === b.layer &&
+    a.content === b.content &&
+    a.bytes === b.bytes
+  );
+}
+
 // Both the regional GLB planner and Play's irregular survey cells supply
 // ordered tasks. Keep cancellation, reservation and resource lifetime shared.
 export class ResourceWindow {
@@ -253,33 +277,37 @@ export class ResourceWindow {
     this.loaded = new Map();
     this.pending = new Map();
     this.errors = new Map();
+    this.generations = new Map();
     this.closed = false;
     this.metrics = { started: 0, completed: 0, disposed: 0, cancelled: 0 };
   }
   apply(selection) {
     if (this.closed) return;
-    const previous = this.selection.tasks;
     this.selection = selection;
-    const desired = this.selection.tasks;
-    // The same tile can now switch between measured-only and combined
-    // packets. Never retain or attach the old variant under the new budget.
-    const obsolete = (key) => {
-      const next = desired.get(key);
-      return !next || (next.layer === 'facades' && previous.get(key)?.asset !== next.asset);
-    };
-    for (const [key, entry] of this.pending) {
-      if (obsolete(key) && !entry.controller.signal.aborted) {
-        entry.controller.abort();
+    // A fresh object identifies each transition, including A -> B -> A.
+    // Keep cancelled work reserved until its adapter actually settles.
+    for (const [key, generation] of this.generations) {
+      const next = selection.tasks.get(key);
+      if (next && matches(generation, version(next, selection.revision))) {
+        const resident = this.loaded.get(key);
+        if (resident) this.adapter.visibility?.(resident.resource, next);
+        continue;
+      }
+      this.generations.delete(key);
+      this.errors.delete(key);
+      const pending = this.pending.get(key);
+      if (pending && !pending.controller.signal.aborted) {
+        pending.controller.abort();
         this.metrics.cancelled++;
       }
-    }
-    for (const [key, entry] of this.loaded) {
-      if (obsolete(key)) {
+      const resident = this.loaded.get(key);
+      if (resident) {
         this.loaded.delete(key);
-        this.release(entry.resource);
-      } else this.adapter.visibility?.(entry.resource, desired.get(key));
+        this.release(resident.resource);
+      }
     }
-    for (const key of this.errors.keys()) if (obsolete(key)) this.errors.delete(key);
+    for (const [key, task] of selection.tasks)
+      if (!this.generations.has(key)) this.generations.set(key, version(task, selection.revision));
     this.pump();
   }
   release(resource) {
@@ -325,16 +353,18 @@ export class ResourceWindow {
       const controller = new AbortController();
       this.pending.set(key, { task, controller });
       this.metrics.started++;
-      this.load(key, task, controller);
+      this.load(key, task, controller, this.generations.get(key));
     }
     this.notify();
   }
-  async load(key, task, controller) {
+  async load(key, task, controller, generation) {
+    const current = () =>
+      !this.closed && !controller.signal.aborted && this.generations.get(key) === generation;
     let resource;
     try {
       resource = await this.adapter.load(task, controller.signal);
       const desired = this.selection.tasks.get(key);
-      if (this.closed || controller.signal.aborted || !desired) {
+      if (!current() || !desired) {
         this.release(resource);
         resource = undefined;
         return;
@@ -346,8 +376,7 @@ export class ResourceWindow {
       this.metrics.completed++;
     } catch (error) {
       if (resource !== undefined) this.release(resource);
-      if (!this.closed && !controller.signal.aborted && this.selection.tasks.has(key))
-        this.errors.set(key, String(error?.message || error));
+      if (current()) this.errors.set(key, String(error?.message || error));
     } finally {
       this.pending.delete(key);
       this.pump();
@@ -363,6 +392,7 @@ export class ResourceWindow {
       }
     for (const entry of this.loaded.values()) this.release(entry.resource);
     this.loaded.clear();
+    this.generations.clear();
     this.errors.clear();
     this.selection = { active: [], skipped: [], tasks: new Map(), bytes: 0, missing: true, owner: null };
     this.notify();
@@ -373,9 +403,11 @@ export class StreamManager extends ResourceWindow {
   constructor(catalog, adapter, options = {}) {
     super(adapter, { radius: 80, maxTiles: 9, maxBytes: 32 * 1024 * 1024, maxConcurrent: 2, ...options });
     this.tiles = validateCatalog(catalog);
+    this.revision = catalog.revision;
   }
   update(east, north, velocity = [0, 0]) {
     if (this.closed) return;
-    this.apply(planSelection(this.tiles, east, north, { ...this.options, velocity }));
+    const selection = planSelection(this.tiles, east, north, { ...this.options, velocity });
+    this.apply({ ...selection, revision: this.revision });
   }
 }

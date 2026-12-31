@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { worldGrid, tileBounds, tileId } from '../src/world/grid.mjs';
 import { labExit } from '../src/world/regional-lab-exit.mjs';
-import { StreamManager, validateCatalog, planSelection } from '../src/world/streaming.mjs';
+import { ResourceWindow, StreamManager, validateCatalog, planSelection } from '../src/world/streaming.mjs';
 
 const sha = 'a'.repeat(64);
 function tile(x, y, buildingIds = []) {
@@ -340,4 +340,122 @@ test('changing facade allowance cancels pending upgrades and releases oversized 
   assert.deepEqual(disposed, [mixed, measured, mixed]);
   assert.equal(manager.snapshot().residentAndReservedBytes, 840);
   manager.close();
+});
+
+const slot = 'x1_y-8/props';
+const baseHash = 'd3dd5c6ff5ed81e621313f54e4fd535f9d868eee52bf58a9d60f759598dbd855';
+const replacementHash = '92aad9d9321cc0d1f2a5572cfa192390e8ff3f3ca879133e3c170a910889f006';
+function variant(hash, revision = sha) {
+  const tile = { id: 'x1_y-8' };
+  const asset = { sha256: hash, bytes: hash === baseHash ? 91420 : 91164 };
+  const task = { key: slot, tile, layer: 'props', asset };
+  return { revision, active: [tile.id], skipped: [], tasks: new Map([[slot, task]]), bytes: asset.bytes };
+}
+function probe(load) {
+  const attached = [],
+    disposed = [];
+  const queue = new ResourceWindow(
+    {
+      load,
+      attach(resource, task) {
+        attached.push([resource, task.asset.sha256]);
+      },
+      dispose(resource) {
+        disposed.push(resource);
+      },
+    },
+    { maxConcurrent: 2, maxBytes: 91420 }
+  );
+  return { queue, attached, disposed };
+}
+
+test('resident content is reused by digest, replaced by hash or revision, and restored after eviction', async () => {
+  const { queue, attached, disposed } = probe(async (t) => t.asset.sha256);
+  const next = 'b'.repeat(64);
+  for (const selection of [
+    variant(baseHash),
+    variant(baseHash),
+    variant(replacementHash),
+    variant(replacementHash, next),
+    { tasks: new Map(), active: [], skipped: [], bytes: 0 },
+    variant(baseHash),
+  ]) {
+    queue.apply(selection);
+    await settled(queue);
+    assert.equal(queue.snapshot().residentAndReservedBytes, selection.bytes);
+  }
+  assert.deepEqual(
+    attached.map(([hash]) => hash),
+    [baseHash, replacementHash, replacementHash, baseHash]
+  );
+  assert.deepEqual(disposed, [baseHash, replacementHash, replacementHash]);
+  queue.close();
+  assert.equal(queue.snapshot().residentAndReservedBytes, 0);
+});
+
+test('late props parse cannot attach under a new hash or a new generation of the original hash', async () => {
+  for (const revisit of [false, true]) {
+    const gate = Promise.withResolvers();
+    let first;
+    const { queue, attached, disposed } = probe(async (t, signal) => {
+      if (!first) {
+        first = signal;
+        await gate.promise;
+      }
+      return t.asset.sha256;
+    });
+    queue.apply(variant(baseHash));
+    queue.apply(variant(replacementHash));
+    if (revisit) queue.apply(variant(baseHash));
+    assert.equal(first.aborted, true);
+    assert.equal(queue.snapshot().residentAndReservedBytes, 91420);
+    assert.equal(queue.metrics.started, 1);
+    gate.resolve();
+    await settled(queue);
+    const expected = revisit ? baseHash : replacementHash;
+    assert.deepEqual(attached, [[expected, expected]]);
+    assert.deepEqual(disposed, [baseHash]);
+    assert.equal(queue.metrics.cancelled, 1);
+    assert.equal(queue.metrics.started, 2);
+    queue.close();
+  }
+});
+
+test('integrity failure blocks only that version and never attaches corrupt bytes', async () => {
+  const { queue, attached } = probe(async (t) => {
+    if (t.asset.sha256 === replacementHash) throw Error('Checksum incorrecto');
+    return t.asset.sha256;
+  });
+  queue.apply(variant(replacementHash));
+  await settled(queue);
+  queue.apply(variant(replacementHash));
+  assert.equal(queue.metrics.started, 1);
+  assert.equal(queue.errors.get(slot), 'Checksum incorrecto');
+  assert.equal(queue.snapshot().residentAndReservedBytes, 0);
+  queue.apply(variant(baseHash));
+  await settled(queue);
+  assert.equal(queue.errors.size, 0);
+  assert.deepEqual(attached, [[baseHash, baseHash]]);
+  queue.close();
+});
+
+test('equal byte counts cannot hide a hash, sector or layer change in the same slot', async () => {
+  const { queue, attached, disposed } = probe(async (t) => t.asset.sha256);
+  const other = 'c'.repeat(64);
+  for (const [hash, id, layer] of [
+    [replacementHash, 'x1_y-8', 'props'],
+    [other, 'x1_y-8', 'props'],
+    [other, 'x0_y-8', 'props'],
+    [other, 'x0_y-8', 'buildings'],
+  ]) {
+    const selection = variant(hash);
+    const task = selection.tasks.get(slot);
+    task.tile.id = id;
+    task.layer = layer;
+    queue.apply(selection);
+    await settled(queue);
+  }
+  assert.equal(attached.length, 4);
+  assert.deepEqual(disposed, [replacementHash, other, other]);
+  queue.close();
 });
