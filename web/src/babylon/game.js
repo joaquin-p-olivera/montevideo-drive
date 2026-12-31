@@ -330,12 +330,16 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   function sync() {
     watch?.reset();
-    if (paused()) resetReactions(sim.traffic);
-    keys.clear();
+    // dialog.close() clears open before the queued close event. Discard
+    // pre-pause input on entry, never a fresh keydown during that gap.
+    if (paused()) {
+      resetReactions(sim.traffic);
+      keys.clear();
+      cancelRecording();
+    }
     limiter.reset();
     last = mark = undefined;
     frames = 0;
-    if (paused()) cancelRecording();
     sound?.pause(paused());
     schedule();
   }
@@ -642,7 +646,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     world.focus();
   };
   addEventListener('keydown', (e) => {
-    if (!playing || menu.open || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!playing || stopped || document.hidden || menu.open || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code !== 'KeyJ' && e.code !== 'KeyV') inspection = 0;
     if (
       !paused() &&
@@ -666,7 +670,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       /^(Key[WASD]|Arrow(Up|Down|Left|Right)|Space)$/.test(e.code)
     ) {
       e.preventDefault();
-      keys.add(e.code);
+      if (!e.repeat) keys.add(e.code);
       return;
     }
     if (sim.control.current() && !['KeyN', 'KeyV', 'KeyP', 'Escape', 'KeyR'].includes(e.code)) return;

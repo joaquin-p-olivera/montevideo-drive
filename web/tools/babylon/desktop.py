@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 from visual import serve
-from controls import controls
+from controls import controls, resume_controls
 from migration import STREETSCAPE
 
 
@@ -93,6 +93,7 @@ def play(browser, root, out):
     page.locator('#mute').click()
     page.keyboard.press('h')
     assert page.locator('#top').is_visible()
+    resume_controls(page)
     controls(page, out)
     # A single startup frame misses effects reused across different sector
     # materials. Visit the coast, switch to shelters, then return inland.
