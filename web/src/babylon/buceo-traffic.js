@@ -20,9 +20,17 @@ export const peopleByLoad = profiles.map((p) => p.people);
 // space. These paired tests let any rejected driver keep its last safe pose.
 class BuceoTraffic extends Traffic {
   update(dt, time, eye) {
-    for (const car of this.cars) {
+    // The six-metre broad phase reads every pair. Keep the hot coordinate
+    // contiguous, without rounding, in the same order as the active fleet.
+    if (!this.reservedX || this.reservedX.length < this.cars.length)
+      this.reservedX = new Float64Array(this.cars.length);
+    for (let i = 0; i < this.cars.length; i++) {
+      const car = this.cars[i];
       const previous = (car.previous ??= {});
+      previous.index = i;
       previous.x = car.body.x;
+      // Buses commit outside BuceoFleet, so always inspect their live body.
+      this.reservedX[i] = car.bus ? NaN : previous.x;
       previous.y = car.body.y;
       previous.heading = car.body.heading;
       previous.edge = car.edge;
@@ -37,7 +45,10 @@ class BuceoTraffic extends Traffic {
 class BuceoFleet extends MovingFleet {
   setPose(id, x, y, z, heading, eye, pitch, roll, distance, steering) {
     const car = this.drivers[id];
-    for (const other of this.traffic.cars) {
+    const { cars, reservedX } = this.traffic;
+    for (let i = 0; i < cars.length; i++) {
+      if (Math.abs(reservedX[i] - x) > 6) continue;
+      const other = cars[i];
       if (other === car || Math.abs(other.body.x - x) > 6 || Math.abs(other.body.y - y) > 6) continue;
       if (!vehicleContact(x, y, heading, other.body, car.body)) continue;
       const prev = car.previous;
@@ -53,6 +64,8 @@ class BuceoFleet extends MovingFleet {
       steering = 0;
       break;
     }
+    // Publish only the final position, including a rejected move.
+    reservedX[car.previous.index] = x;
     super.setPose(id, x, y, z, heading, eye, pitch, roll, distance, steering);
     if (car.lampPose) this.pose.copyToArray(car.lampPose);
   }
