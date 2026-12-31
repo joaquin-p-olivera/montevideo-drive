@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drivetrain, EngineResponse, soundSettings, trafficLevel } from '../src/driving-audio.mjs';
+import {
+  drivingAudio,
+  drivetrain,
+  EngineResponse,
+  soundSettings,
+  trafficLevel,
+} from '../src/driving-audio.mjs';
 
 test('audio preferences survive reload, clamp volume and ignore malformed data', () => {
   const settings = { volume: 0.23, muted: true };
@@ -96,12 +102,16 @@ test('steady acceleration is not mistaken for cruise, even at low frame rates', 
   }
 });
 
-test('BYD rotor follows road speed, changes timbre on recovery and fades on exit', async () => {
-  const { electricVoice } = await import('../src/byd-audio.mjs');
+function recordingContext() {
+  const filters = [];
   const param = () => ({
-    setTargetAtTime(value) {
+    setValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    linearRampToValueAtTime() {},
+    setTargetAtTime(value, time, seconds) {
       assert.ok(Number.isFinite(value));
       this.value = value;
+      this.target = [value, time, seconds];
     },
   });
   const gains = [],
@@ -110,16 +120,26 @@ test('BYD rotor follows road speed, changes timbre on recovery and fades on exit
     frequency: param(),
     Q: param(),
     start() {},
+    stop() {},
+    setPeriodicWave() {},
     connect(n) {
+      this.output = n;
       return n;
     },
   });
   const ctx = {
     currentTime: 1,
+    state: 'running',
+    async resume() {},
+    createPeriodicWave() {},
     sampleRate: 8000,
     createBuffer: (_, size) => ({ getChannelData: () => new Float32Array(size) }),
     createBufferSource: node,
-    createBiquadFilter: node,
+    createBiquadFilter() {
+      const filter = node();
+      filters.push(filter);
+      return filter;
+    },
     createOscillator() {
       const o = node();
       oscillators.push(o);
@@ -131,7 +151,69 @@ test('BYD rotor follows road speed, changes timbre on recovery and fades on exit
       return { ...node(), gain: g };
     },
   };
-  const play = electricVoice(ctx, node());
+  return { ctx, gains, oscillators, filters };
+}
+
+test('Play restores wet road and brake ramps on the first tyre contact', async (t) => {
+  const { createDrive } = await import('../src/babylon/drive.js');
+  const ui = { addEventListener() {}, setAttribute() {} };
+  const browser = {
+    window: {},
+    document: { ...ui, getElementById: () => ({ ...ui }) },
+    addEventListener() {},
+    AudioContext: null,
+  };
+  for (const key of Object.keys(browser)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => (previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]));
+  }
+  Object.assign(globalThis, browser);
+  for (const model of ['gt', 'taxi', 'sedan']) {
+    const { ctx, filters, oscillators } = recordingContext();
+    globalThis.AudioContext = browser.window.AudioContext = function () {
+      return ctx;
+    };
+    // Lower the road, then restore only the front left patch before the rest.
+    let roadAt = () => 10;
+    const ground = { heightAt: () => 10, roofAt: () => 0, roadAt: (x, y) => roadAt(x, y) };
+    const { car, input, step } = createDrive(
+      { size: [1000, 1000] },
+      ground,
+      { x: 0, y: 0, heading: 0, model, axles: [1.3, 0.73] },
+      true
+    );
+    car.v = 18;
+    car.wet = 1;
+    // Residual spin survives the first airborne tick in the automatic gearbox.
+    if (car.automatic) car.automatic.spin = 0.5;
+    const sound = drivingAudio(car, input, { cars: [] });
+    sound.start();
+    const road = filters.find((f) => f.frequency.value === 890).output.gain;
+    const brake = oscillators.find((o) => o.frequency.value === 1650).output.gain;
+    const squeal = oscillators.find((o) => o.frequency.value === 900).output.gain;
+    const tick = (surface, contacts, rolling, braking) => {
+      roadAt = surface;
+      step(1 / 60, new Set(['Space']));
+      assert.equal(car.corners?.contacts, model === 'sedan' ? undefined : contacts);
+      ctx.currentTime += 1 / 60;
+      sound.update(car, 1 / 60);
+      assert.deepEqual(road.target, [rolling, ctx.currentTime, 0.05]);
+      assert.deepEqual(brake.target, [braking, ctx.currentTime, 0.05]);
+      if (car.automatic) assert.equal(squeal.target[0] > 0, contacts !== 0);
+    };
+    const wet = 0.16 + 0.18;
+    tick(() => 10, 4, wet, 0.013);
+    if (model === 'sedan') tick(() => 9.8, undefined, wet, 0.013);
+    else tick(() => 9.8, 0, 0, 0);
+    tick((x, y) => (x > 0 && y > 0 ? 10 : 9.8), 1, wet, 0.013);
+    tick(() => 10, 4, wet, 0.013);
+  }
+});
+
+test('BYD rotor follows road speed, changes timbre on recovery and fades on exit', async () => {
+  const { electricVoice } = await import('../src/byd-audio.mjs');
+  const { ctx, gains, oscillators } = recordingContext();
+  const play = electricVoice(ctx, ctx.createBufferSource());
   play({ speed: 0, rpm: 0 });
   assert.ok(gains.slice(0, 4).every((g) => g.value === 0));
   play({ speed: 5, rpm: 965, load: 1 });
