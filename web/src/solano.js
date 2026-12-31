@@ -637,7 +637,8 @@ export function solanoDetails(
         const wall = w > 0.6 && h > 0.55 && color !== shadow;
         finish = color === steel ? METAL : wall ? PLASTER : 0;
       }
-      if (!tilt) joinery.front(u, bottom, depth + d / 2, w, h, color, finish);
+      if (finish === FLAT_SHUTTER) finish = SHUTTER;
+      else if (!tilt) joinery.front(u, bottom, depth + d / 2, w, h, color, finish);
       const matrix = new Geo.Pose().makeRotationY(angle);
       if (tilt) matrix.multiply(new Geo.Pose().makeRotationZ(tilt));
       matrix.scale(new Geo.Point(w, h, d));
@@ -1335,6 +1336,9 @@ function condenser(box, u, z, d) {
   box(u + 0.26, z + 0.138, d + 0.408, 0.126, 0.062, 0.015, 0x858580, METAL);
 }
 
+// Use the roller relief alone on upper panes, without extra near-LOD laths.
+const FLAT_SHUTTER = Symbol('flat shutter');
+
 function verdiBands(box, bay, w) {
   // Verdi, Mapillary 1501799793668940. Looking from the crossing, the
   // recessed entrance is left of the pair of narrow basement windows.
@@ -1355,18 +1359,25 @@ function verdiBands(box, bay, w) {
     box(u, 0.71, 0.6, 2.44, 0.54, 0.036, steel, GRILLE);
     bay(u, 2.41, 2.72, 1.05, 0.46, 3);
   }
+  // Arrascaeta approach, Mapillary 1811779449156316. Estimated drops
+  // from the first three visible storeys. A lowered shutter covers the
+  // transom, so use its box rather than layering another face over it.
+  const bays = [
+    [0.68, 2.97, [0, 1.28, 2.04]],
+    [6.58, 2.95, [1.88, 0, 1.42]],
+    [10.87, 4.81, [1.21]],
+  ];
   for (let j = 0; j < 7; j++) {
     const z = 3.76 + j * 3.1;
     box((w - 0.97) / 2, z, 0.43, w + 0.97, 0.68, 0.91, 0x93989e);
-    for (const [u, width] of [
-      [0.68, 2.97],
-      [6.58, 2.95],
-      [10.87, 4.81],
-    ]) {
+    for (const [u, width, drops] of bays) {
       bay(u, z + 0.74, width, 2.22, 0.36, 3);
       if (j === 0 && u < 2) {
         box(u, z + 0.78, 0.54, width - 0.1, 2.09, 0.08, 0xc4beb1, SHUTTER);
         for (const offset of [-0.54, 0.53]) box(u + offset, z + 0.74, 0.59, 0.045, 2.22, 0.045, ivory);
+      } else if (drops[j]) {
+        const drop = drops[j];
+        box(u, z + 2.87 - drop, 0.49, width - 0.16, drop, 0.04, 0xc4beb1, FLAT_SHUTTER);
       } else box(u, z + 2.08, 0.48, width - 0.02, 0.055, 0.07, ivory);
     }
   }
