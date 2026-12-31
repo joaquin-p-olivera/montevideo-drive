@@ -190,3 +190,28 @@ test('a car resting on the Rivera stop line does not launch on late amber', (t) 
   traffic.update(1 / 30, amber + 26);
   assert.ok(car.v > 0);
 });
+
+for (const hz of [30, 60, 120]) {
+  test('both Asturias approaches clear the Mahoma queues at full load at ' + hz + ' Hz', (t) => {
+    const cars = replay(t, 3);
+    assert.equal(cars.length, 150);
+    const { edges } = sim.traffic.graph;
+    const pairs = [
+      [71, 121, 67, 63],
+      [131, 33, 49, 65],
+    ];
+    const cleared = new Set();
+    for (let i = 0; i < 15 * hz; i++) {
+      sim.update(1 / hz, state, 3, noon);
+      for (const [id, other, from, spur] of pairs) {
+        const car = cars[id],
+          waiting = cars[other];
+        if (!i) assert.ok(car.edge === edges[from] && waiting.edge === edges[spur]);
+        const b = car.body;
+        assert.ok(!vehicleContact(b.x, b.y, b.heading, waiting.body, b));
+        if (car.edge === edges[62]) cleared.add(id);
+      }
+    }
+    assert.equal(cleared.size, pairs.length);
+  });
+}

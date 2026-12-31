@@ -461,6 +461,7 @@ function midblock(edge, forward, lights) {
 function junctions(graph, lights) {
   const gates = new Map();
   const keys = junctionKeys(graph, lights);
+  const spurs = new Set();
   for (const { edge, forward } of graph.routes) {
     const end = forward ? edge.b : edge.a;
     const from = forward ? edge.a : edge.b;
@@ -480,6 +481,16 @@ function junctions(graph, lights) {
     // extend farther than the default setback, trapping a vehicle in
     // the lock against the very queue waiting for it to clear.
     if (!finish.heads && start !== finish && end.out.length === 1) {
+      // A snapped dead end can run through the shared junction before
+      // doubling back (Mahoma at Asturias). Queue before that crossing.
+      if (end !== finish && finish.out?.length === 2 && end.out[0].edge === edge && edge.pts.length > 2) {
+        const [x, y] = edge.pts.at(forward ? -2 : 1);
+        const spur = Math.hypot(x - q.x, y - q.y);
+        if (spur > setback - line && Math.hypot(x - finish.x, y - finish.y) < 1) {
+          line += spur;
+          spurs.add(finish);
+        }
+      }
       for (const exit of end.out) {
         const other = exit.forward ? exit.edge.b : exit.edge.a;
         if (keys.get(other) === finish && exit.edge.lane >= 7) line = Math.max(line, exit.edge.lane + 3);
@@ -529,6 +540,13 @@ function junctions(graph, lights) {
     if (!gates.has(edge)) gates.set(edge, []);
     const crossing = midblock(edge, forward, lights);
     gates.get(edge)[+forward] = { start, finish, end, from, dx, dy, line, crossing, turnaround };
+  }
+  // Also leave the returning vehicle room when it wins the lock first.
+  for (const pair of gates.values()) {
+    for (const gate of pair) {
+      if (gate && spurs.has(gate.end) && gate.start !== gate.finish)
+        gate.line = Math.max(gate.line, setback);
+    }
   }
   return gates;
 }
