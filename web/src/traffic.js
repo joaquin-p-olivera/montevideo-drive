@@ -452,6 +452,14 @@ function junctions(graph, lights) {
       alignment = dot;
       line = Math.max(3, (q.x - l.x) * dx + (q.y - l.y) * dy);
     }
+    if (
+      finish.heads &&
+      start !== finish &&
+      line >= 10 &&
+      edge.length > 24 &&
+      end.out.every((o) => o.edge.length > 24)
+    )
+      (edge.turnLead ??= [false, false])[+forward] = true;
     if (!gates.has(edge)) gates.set(edge, []);
     gates.get(edge)[+forward] = { start, finish, end, from, dx, dy, line };
   }
@@ -493,18 +501,23 @@ export function riveraService(graph, stops) {
 
 // ---------- moving cars ----------
 
-function lanePose(car, dt) {
-  const p = pointAt(car.edge, Math.min(car.s, car.edge.length), car.forward);
+// Exit selection stays at the node. On signalised approaches with room
+// beyond the line, leave part of the last lane segment for the turn.
+// Both collision and rendering consume this same path.
+const turnLength = 9;
+function lanePoint(car) {
+  let s = car.s;
+  if (!car.bus && car.edge.turnLead?.[+car.forward])
+    s -= 5 * Geo.scalar.smoothstep(s - car.edge.length, -11, 0);
+  const p = pointAt(car.edge, Math.min(s, car.edge.length), car.forward);
   const pullIn =
-    car.bus && car.boarding !== undefined
-      ? 1 - Geo.scalar.smoothstep(Math.abs(car.s - car.boarding), 1, 13)
-      : 0;
+    car.bus && car.boarding !== undefined ? 1 - Geo.scalar.smoothstep(Math.abs(s - car.boarding), 1, 13) : 0;
   const offset = car.bus ? 1.62 + 2.06 * pullIn : car.edge.lane;
   // A raw segment normal jumps at every polyline vertex. Use a centred
   // tangent for both lane offset and steering. Keep the bus stop path exact.
   if (!car.bus && car.edge.pts.length > 2) {
-    const back = pointAt(car.edge, Math.max(car.s - 2, 0), car.forward);
-    const front = pointAt(car.edge, Math.min(car.s + 2, car.edge.length), car.forward);
+    const back = pointAt(car.edge, Math.max(s - 2, 0), car.forward);
+    const front = pointAt(car.edge, Math.min(s + 2, car.edge.length), car.forward);
     const dx = front.x - back.x,
       dy = front.y - back.y;
     const len = Math.hypot(dx, dy);
@@ -513,8 +526,29 @@ function lanePose(car, dt) {
       p.dy = dy / len;
     }
   }
-  const ox = p.dy * offset,
-    oy = -p.dx * offset; // keep right
+  p.x += p.dy * offset; // keep right
+  p.y -= p.dx * offset;
+  return p;
+}
+
+function lanePose(car, dt) {
+  const p = lanePoint(car);
+  const curve = car.bend;
+  if (curve && car.s < turnLength) {
+    const { a, b } = curve;
+    const t = car.s / turnLength,
+      r = 1 - t;
+    // Cubic Hermite with lane tangents at both ends.
+    const h = t * t * (3 - 2 * t);
+    const u = turnLength * t * r * r,
+      v = -turnLength * r * t * t;
+    p.x = a.x + h * (b.x - a.x) + u * a.dx + v * b.dx;
+    p.y = a.y + h * (b.y - a.y) + u * a.dy + v * b.dy;
+    p.dx =
+      6 * t * r * (b.x - a.x) + turnLength * r * (1 - 3 * t) * a.dx + turnLength * t * (3 * t - 2) * b.dx;
+    p.dy =
+      6 * t * r * (b.y - a.y) + turnLength * r * (1 - 3 * t) * a.dy + turnLength * t * (3 * t - 2) * b.dy;
+  }
   // Steer along the tangent of the lateral pull-in, including the
   // opposite steering input on departure from the stop.
   let want = Math.atan2(p.dy, p.dx);
@@ -525,7 +559,7 @@ function lanePose(car, dt) {
   const previous = (car.heading ?? want) - (car.deflection?.yaw ?? 0);
   let d = want - previous;
   d = Math.atan2(Math.sin(d), Math.cos(d));
-  return { x: p.x + ox, y: p.y + oy, heading: previous + d * Math.min(1, dt * 6), d };
+  return { x: p.x, y: p.y, heading: previous + d * (curve ? 1 : Math.min(1, dt * 6)), d };
 }
 
 export class Traffic {
@@ -610,6 +644,7 @@ export class Traffic {
     player.vehicleShape = vehicleBody(0, 0, 0, player.vehicle ?? 'sedan');
     player.vehicles = [...parked];
     for (const car of this.cars) {
+      car.bend = null;
       const { x, y, heading } = lanePose(car, 0);
       car.body = vehicleBody(x, y, heading, car.bus ? 'bus' : car.model, car);
       player.vehicles.push(car.body);
@@ -649,9 +684,14 @@ export class Traffic {
     // the legal fallback for vehicles already past the line (including
     // median links), which must never wait in the junction.
     const pick = options.length ? this.kernel.turn(car, options, fits, this.rnd()) : end.out[0];
+    const remaining = car.s - car.edge.length;
+    const join = car.edge.turnLead?.[+car.forward] && car.heading != null;
+    car.bend = join
+      ? { a: lanePoint({ ...car, s: car.edge.length }), b: lanePoint({ ...pick, s: turnLength }) }
+      : null;
     car.edge = pick.edge;
     car.forward = pick.forward;
-    car.s = 0;
+    car.s = join ? remaining : 0;
   }
 
   update(dt, t, eye) {
@@ -676,6 +716,8 @@ export class Traffic {
         previousSpeed = car.v;
       this.kernel.apply(car, i);
       if (car.bus && car.doors) stepDoors(car, dt);
+      const oldBend = car.bend;
+      if (oldBend && car.s >= turnLength) car.bend = null;
       let route;
       if (car.s >= e.length) {
         if (player || coaches.length)
@@ -684,6 +726,11 @@ export class Traffic {
       }
       if (route && car.heading === null) car.deflection = null;
       const next = lanePose(car, dt);
+      let turn = next.d;
+      if (car.edge !== e && car.bend) {
+        const { a, b } = car.bend;
+        turn = Math.atan2(a.dx * b.dy - a.dy * b.dx, a.dx * b.dx + a.dy * b.dy);
+      }
       deflect(car, next, dt, this.ground);
       if (player || coaches.length) {
         const respawn = Boolean(route && car.heading === null);
@@ -744,7 +791,8 @@ export class Traffic {
       );
       // BuceoFleet may roll back a contact inside setPose.
       car.steering = car.v === 0 ? 0 : steering;
-      driverLights(car, previousSpeed, car.edge !== e ? d : 0, t, dt, spawn);
+      if (car.edge === e && car.s === previousS) car.bend = oldBend;
+      driverLights(car, previousSpeed, car.edge !== e ? turn : 0, t, dt, spawn);
     }
     for (const f of this.fleets.values()) f.commit();
   }
