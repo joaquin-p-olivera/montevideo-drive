@@ -544,8 +544,37 @@ function junctions(graph, lights) {
   // Also leave the returning vehicle room when it wins the lock first.
   for (const pair of gates.values()) {
     for (const gate of pair) {
-      if (gate && spurs.has(gate.end) && gate.start !== gate.finish)
-        gate.line = Math.max(gate.line, setback);
+      if (gate && spurs.has(gate.end) && gate.start !== gate.finish) gate.line = Math.max(gate.line, setback);
+    }
+  }
+  // The centreline endpoints of a divided boulevard coincide but the
+  // lane endpoints do not. Precompute only the two perpendicular joins
+  // to a wide turnaround, keeping the through route selectable as usual.
+  for (const { edge, forward } of graph.routes) {
+    const gate = gates.get(edge)[+forward];
+    if (edge.pts.length !== 2 || gate.turnaround || gate.finish.heads) continue;
+    for (const exit of gate.end.out) {
+      if (exit.edge === edge || exit.edge.pts.length !== 2) continue;
+      const incoming = gates.get(exit.edge)?.[+exit.forward]?.turnaround;
+      const outgoing = gates.get(edge)[+!forward]?.turnaround;
+      const terminal = incoming ?? outgoing;
+      if (!terminal || (incoming && edge.lane !== terminal.radius)) continue;
+      const alternatives = gate.end.out.filter((o) => o !== exit && o.edge !== edge);
+      if (alternatives.length > (incoming ? 1 : 0) || alternatives.some((o) => o.edge.length <= 24)) continue;
+      // The two paved corners are asymmetric. Distances and Hermite
+      // tangents in metres keep the four tyres inside the swept turns.
+      const lead = incoming ? 2 : 3;
+      const station = incoming ? 3.5 : 0;
+      const a = lanePoint({ edge, forward, s: edge.length - lead });
+      const b = lanePoint({ ...exit, s: station });
+      if (Math.abs(a.dx * b.dx + a.dy * b.dy) > 0.1) continue;
+      const speed = incoming ? 6.8 : 5.3;
+      const curve = medianJoin(a, b, station, incoming ? 16 : 8, incoming ? 17 : 16, speed);
+      // The through route also merges across the narrowing median.
+      const through = alternatives[0];
+      const merge = through && medianJoin(a, lanePoint({ ...through, s: 10.5 }), 10.5, 15.5, 16, speed);
+      gate.join = { exit, curve, merge };
+      (edge.turnLead ??= [0, 0])[+forward] = lead;
     }
   }
   return gates;
@@ -617,16 +646,16 @@ function lanePoint(car) {
   return p;
 }
 
-function curvePoint({ a, b }, t, p) {
+function curvePoint({ a, b, tangent, endTangent }, t, p) {
   const r = 1 - t;
   // Cubic Hermite with lane tangents at both ends.
   const h = t * t * (3 - 2 * t);
-  const u = turnLength * t * r * r,
-    v = -turnLength * r * t * t;
+  const u = tangent * t * r * r,
+    v = -endTangent * r * t * t;
   p.x = a.x + h * (b.x - a.x) + u * a.dx + v * b.dx;
   p.y = a.y + h * (b.y - a.y) + u * a.dy + v * b.dy;
-  p.dx = 6 * t * r * (b.x - a.x) + turnLength * r * (1 - 3 * t) * a.dx + turnLength * t * (3 * t - 2) * b.dx;
-  p.dy = 6 * t * r * (b.y - a.y) + turnLength * r * (1 - 3 * t) * a.dy + turnLength * t * (3 * t - 2) * b.dy;
+  p.dx = 6 * t * r * (b.x - a.x) + tangent * r * (1 - 3 * t) * a.dx + endTangent * t * (3 * t - 2) * b.dx;
+  p.dy = 6 * t * r * (b.y - a.y) + tangent * r * (1 - 3 * t) * a.dy + endTangent * t * (3 * t - 2) * b.dy;
 
   return p;
 }
@@ -634,9 +663,9 @@ function curvePoint({ a, b }, t, p) {
 // Invert arc length on the short Hermite join. The inverse slopes
 // (dt/ds) keep the speed continuous between table samples.
 const segments = 64;
-function turnCurve(a, b) {
+function turnCurve(a, b, tangent = turnLength, endTangent = tangent) {
   const table = new Float64Array(2 * (segments + 1));
-  const curve = { a, b, table };
+  const curve = { a, b, table, tangent, endTangent };
   let length = 0,
     x = a.x,
     y = a.y;
@@ -651,6 +680,16 @@ function turnCurve(a, b) {
   }
   curve.length = length;
   curve.offset = length - turnLength;
+  return curve;
+}
+
+// Use signed distance to the receiving lane. A long bend must not
+// release the crossing lock before the car has actually cleared it.
+function medianJoin(a, b, station, startTangent, endTangent, speed) {
+  const curve = turnCurve(a, b, startTangent, endTangent);
+  curve.before = curve.length - station;
+  curve.offset = 0;
+  curve.speed = speed;
   return curve;
 }
 
@@ -684,7 +723,7 @@ function lanePose(car, dt) {
   const p = curve?.radius
     ? turnaroundPoint(curve, car.s)
     : curve
-      ? curvePoint(curve, parameter(curve, car.s), {})
+      ? curvePoint(curve, parameter(curve, car.s + (curve.before ?? 0)), {})
       : lanePoint(car);
   // Steer along the tangent of the lateral pull-in, including the
   // opposite steering input on departure from the stop.
@@ -889,13 +928,15 @@ export class Traffic {
     const pick = options.length ? this.kernel.turn(car, options, fits, this.rnd()) : end.out[0];
     const lead = turnLead(car);
     const entry = car.edge.length - lead;
-    car.bend = lead
-      ? (gate?.turnaround ??
-        turnCurve(lanePoint({ ...car, s: entry }), lanePoint({ ...pick, s: turnLength })))
-      : null;
+    if (lead && gate?.join) car.bend = pick === gate.join.exit ? gate.join.curve : gate.join.merge;
+    else
+      car.bend = lead
+        ? (gate?.turnaround ??
+          turnCurve(lanePoint({ ...car, s: entry }), lanePoint({ ...pick, s: turnLength })))
+        : null;
     car.edge = pick.edge;
     car.forward = pick.forward;
-    car.s = lead ? car.s - entry : 0;
+    car.s = lead ? car.s - entry - (car.bend.before ?? 0) : 0;
   }
 
   update(dt, t, eye) {
@@ -924,7 +965,7 @@ export class Traffic {
       const oldBend = car.bend;
       // While turning, s measures metres along the curve. Return to
       // graph station at the join, carrying all remaining distance.
-      if (oldBend && car.s >= oldBend.length) {
+      if (oldBend && car.s >= oldBend.length - (oldBend.before ?? 0)) {
         car.s -= oldBend.offset;
         car.bend = null;
       }

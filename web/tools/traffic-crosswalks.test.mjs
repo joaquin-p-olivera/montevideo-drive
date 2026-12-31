@@ -20,26 +20,49 @@ for (const hz of [30, 60, 120]) {
     const cars = replay(t, 1);
     const car = cars[36];
     const { edges } = sim.traffic.graph;
-    // Preserve the seeded routing decision at tick 190. Vary the step
-    // only once the vehicle has taken the link.
-    for (let i = 0; i < 190; i++) sim.update(1 / 30, state, 1, noon);
-    assert.ok(car.edge === edges[16] && car.forward);
+    // The preceding car now takes time to clear the exit. Replay the
+    // original random draw for this one decision, leaving the actual
+    // route selection, lane availability and speed to WASM.
+    const { kernel, ground } = sim.traffic;
+    const turn = kernel.turn;
+    t.mock.method(kernel, 'turn', function (c, options, fits, draw) {
+      return turn.call(this, c, options, fits, c === car && c.edge === edges[17] ? 0.7387682213447988 : draw);
+    });
+    for (let i = 0; i < 170; i++) sim.update(1 / 30, state, 1, noon);
+    assert.ok(car.edge === edges[17]);
+    const joins = new Set();
     let turns = 0,
       arc = 0;
-    for (let i = 1; i <= 9 * hz; i++) {
+    for (let i = 1; i <= 17 * hz; i++) {
       const { x, y, heading } = car.body;
-      const { edge, forward } = car;
+      const { forward, edge } = car;
       sim.update(1 / hz, state, 1, noon);
-      if (car.edge !== edge) break;
-      if (forward !== car.forward) turns++;
+      if (edge === edges[16] && car.edge === edge && forward !== car.forward) turns++;
       const step = Math.hypot(car.body.x - x, car.body.y - y);
+      const yaw = Math.abs(car.heading - heading) * hz;
       assert.ok(Math.abs(step * hz - car.v) < 0.01, 'physical speed at tick ' + i);
-      if (!car.forward && (car.bend || forward)) {
+      assert.ok(yaw * car.v < 6.7, 'lateral acceleration at tick ' + i);
+      if (car.bend?.radius) {
         arc += step;
-        assert.ok(Math.abs(car.heading - heading) * hz < 1.1, 'yaw at tick ' + i);
-        assert.ok(sim.traffic.ground.roadAt(car.body.x, car.body.y) != null);
+        assert.ok(yaw < 1.1);
+        assert.ok(ground.roadAt(car.body.x, car.body.y) != null);
       }
+      if (car.bend?.before) {
+        joins.add(edges.indexOf(car.edge));
+        const [a, b] = car.fleet.axles,
+          dx = Math.cos(car.heading),
+          dy = Math.sin(car.heading);
+        for (const u of [a, -a])
+          for (const v of [b, -b]) {
+            assert.ok(
+              ground.roadAt(car.body.x + dx * u - dy * v, car.body.y + dy * u + dx * v) != null,
+              'tyre at tick ' + i
+            );
+          }
+      }
+      if (car.edge === edges[15] && !car.bend && car.s > 1) break;
     }
+    assert.deepEqual([...joins], [16, 15]);
     assert.equal(turns, 1);
     assert.ok(Math.abs(arc - Math.PI * edges[16].lane) < 0.3);
     assert.ok(car.edge === edges[15] && !car.forward);
@@ -159,11 +182,14 @@ test('Leopardi link clears the shared lock before the boulevard queue enters', (
     forward: true,
     heading: null,
   });
-  for (let i = 0; i <= 300; i++) {
+  // Still require release by 10 s. Allow the extra 10.3 m of physical
+  // exit travel before demanding the queued car finish its own approach.
+  for (let i = 0; i <= 360; i++) {
     traffic.update(i ? 1 / 30 : 0, sim.clock + i / 30);
     const b = link.body;
     assert.ok(!vehicleContact(b.x, b.y, b.heading, waiting.body, b));
-    if (link.edge === edges[16]) assert.equal(waiting.v, 0);
+    if (link.edge === edges[16] || (link.edge === edges[15] && link.s < 6)) assert.equal(waiting.v, 0);
+    if (i === 300) assert.ok(link.edge !== edges[16] && waiting.v > 0);
   }
   assert.notEqual(link.edge, edges[16]);
   assert.notEqual(waiting.edge, edges[115]);
