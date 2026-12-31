@@ -10,6 +10,9 @@ await cp('public', output, {
   recursive: true,
   filter: (path) => !excluded.has(relative('public', path)),
 });
+// Keep the relative license link in textures/CREDITS.md without shipping the legacy transcoder.
+await mkdir(join(output, 'basis'));
+await copyFile('public/basis/LICENSE', join(output, 'basis/LICENSE'));
 // Old bookmarks still open a Rivera comparison without downloading the retired engine.
 for (const name of ['escena.html', 'rivera-gpu.html']) {
   await copyFile('public/rivera-gpu.html', join(output, name));

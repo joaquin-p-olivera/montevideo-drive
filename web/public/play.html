@@ -59,6 +59,15 @@
     const copy = document.getElementById('credits').cloneNode(true);
     copy.removeAttribute('id');
     copy.append(' · Texturas PBR de Poly Haven (CC0) en calles y veredas.');
+    for (const [label, path] of [
+      ['Texturas y autores', './textures/CREDITS.md'],
+      ['Fotos adaptadas de Rivera y Verdi', './textures/rivera/CREDITS.md'],
+    ]) {
+      const credit = document.createElement('a');
+      credit.href = path;
+      credit.textContent = label;
+      copy.append(' · ', credit);
+    }
     for (const link of copy.querySelectorAll('a')) {
       link.target = '_blank';
       link.rel = 'noopener';
