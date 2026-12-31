@@ -785,7 +785,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         return [x, y, b.mesh.position.y, heading];
       },
       reactions: () =>
-        reactionFrame(sim.traffic).map(({ id, x, y, z, yaw, reason, actor, turn, startle }) => ({
+        reactionFrame(sim.traffic).map(({ id, x, y, z, yaw, reason, actor, turn, startle, ragdoll }) => ({
+          ragdoll,
           id,
           x,
           y,

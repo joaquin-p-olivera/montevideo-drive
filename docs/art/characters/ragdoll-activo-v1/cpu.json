@@ -1,0 +1,128 @@
+[
+  {
+    "before": {
+      "people": 100,
+      "cars": 60,
+      "samples": 4860,
+      "activeSteps": 0,
+      "fall": {
+        "samples": 1338,
+        "medianUs": 1312,
+        "p95Us": 2166
+      },
+      "medianUs": 1260,
+      "p95Us": 2167,
+      "nearestM": 0.563,
+      "events": [
+        "yield",
+        "brush",
+        "fall-forward",
+        "bump"
+      ]
+    },
+    "after": {
+      "people": 100,
+      "cars": 60,
+      "samples": 4860,
+      "activeSteps": 223,
+      "fall": {
+        "samples": 1338,
+        "medianUs": 1359,
+        "p95Us": 2554
+      },
+      "medianUs": 1242,
+      "p95Us": 2382,
+      "nearestM": 0.563,
+      "events": [
+        "yield",
+        "brush",
+        "fall-forward",
+        "bump"
+      ]
+    }
+  },
+  {
+    "before": {
+      "people": 100,
+      "cars": 60,
+      "samples": 4860,
+      "activeSteps": 0,
+      "fall": {
+        "samples": 1338,
+        "medianUs": 1230,
+        "p95Us": 1954
+      },
+      "medianUs": 1168,
+      "p95Us": 1910,
+      "nearestM": 0.563,
+      "events": [
+        "yield",
+        "brush",
+        "fall-forward",
+        "bump"
+      ]
+    },
+    "after": {
+      "people": 100,
+      "cars": 60,
+      "samples": 4860,
+      "activeSteps": 223,
+      "fall": {
+        "samples": 1338,
+        "medianUs": 1225,
+        "p95Us": 1878
+      },
+      "medianUs": 1141,
+      "p95Us": 1826,
+      "nearestM": 0.563,
+      "events": [
+        "yield",
+        "brush",
+        "fall-forward",
+        "bump"
+      ]
+    }
+  },
+  {
+    "before": {
+      "people": 100,
+      "cars": 60,
+      "samples": 4860,
+      "activeSteps": 0,
+      "fall": {
+        "samples": 1338,
+        "medianUs": 1369,
+        "p95Us": 2439
+      },
+      "medianUs": 1285,
+      "p95Us": 2374,
+      "nearestM": 0.563,
+      "events": [
+        "yield",
+        "brush",
+        "fall-forward",
+        "bump"
+      ]
+    },
+    "after": {
+      "people": 100,
+      "cars": 60,
+      "samples": 4860,
+      "activeSteps": 223,
+      "fall": {
+        "samples": 1338,
+        "medianUs": 1339,
+        "p95Us": 2371
+      },
+      "medianUs": 1245,
+      "p95Us": 2352,
+      "nearestM": 0.563,
+      "events": [
+        "yield",
+        "brush",
+        "fall-forward",
+        "bump"
+      ]
+    }
+  }
+]

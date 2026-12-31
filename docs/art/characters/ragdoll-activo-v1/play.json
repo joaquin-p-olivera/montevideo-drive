@@ -1,0 +1,134 @@
+{
+  "caida": {
+    "before": {
+      "frames": 61,
+      "calls": {
+        "median": 601,
+        "p95": 602
+      },
+      "activeIndices": {
+        "median": 3438552,
+        "p95": 3447912
+      },
+      "residentBytes": {
+        "median": 60509886,
+        "p95": 60509886
+      },
+      "nearestM": 0.582,
+      "responses": {
+        "brush": 0.5,
+        "fall-forward": 0.583,
+        "bump": 4.333,
+        "yield": 4.667
+      }
+    },
+    "after": {
+      "frames": 61,
+      "calls": {
+        "median": 601,
+        "p95": 602
+      },
+      "activeIndices": {
+        "median": 3438552,
+        "p95": 3447912
+      },
+      "residentBytes": {
+        "median": 58300850,
+        "p95": 60509886
+      },
+      "nearestM": 0.582,
+      "responses": {
+        "brush": 0.5,
+        "fall-forward": 0.583,
+        "bump": 4.333,
+        "yield": 4.667
+      },
+      "activeFrames": 45
+    }
+  },
+  "tropiezo": {
+    "before": {
+      "frames": 35,
+      "calls": {
+        "median": 601,
+        "p95": 602
+      },
+      "activeIndices": {
+        "median": 3445590,
+        "p95": 3447912
+      },
+      "residentBytes": {
+        "median": 56221072,
+        "p95": 60018902
+      },
+      "nearestM": 0.577,
+      "responses": {
+        "brush": 0.583,
+        "trip": 0.667,
+        "bump": 2.0,
+        "yield": 2.417
+      }
+    },
+    "after": {
+      "frames": 35,
+      "calls": {
+        "median": 601,
+        "p95": 602
+      },
+      "activeIndices": {
+        "median": 3445590,
+        "p95": 3447912
+      },
+      "residentBytes": {
+        "median": 56641696,
+        "p95": 60509886
+      },
+      "nearestM": 0.577,
+      "responses": {
+        "brush": 0.583,
+        "trip": 0.667,
+        "bump": 2.0,
+        "yield": 2.417
+      },
+      "activeFrames": 16
+    }
+  },
+  "group": {
+    "frames": 360,
+    "calls": {
+      "median": 507.0,
+      "p95": 534
+    },
+    "activeIndices": {
+      "median": 2666284.5,
+      "p95": 2895621
+    },
+    "residentBytes": {
+      "median": 60950244.0,
+      "p95": 60950244
+    },
+    "responses": {
+      "279": {
+        "yield": 0.0,
+        "brush": 1.0
+      },
+      "188": {
+        "brush": 2.333,
+        "fall-forward": 2.417,
+        "bump": 6.083,
+        "yield": 6.5
+      },
+      "281": {
+        "yield": 11.417
+      },
+      "0": {
+        "yield": 23.917
+      },
+      "14": {
+        "yield": 24.0
+      }
+    },
+    "nearestM": 0.595,
+    "activeFrames": 44
+  }
+}
