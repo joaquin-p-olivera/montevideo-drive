@@ -8,6 +8,7 @@ import { catalog, pairIndex } from '../../src/babylon/cast.js';
 import { loadCivilian } from '../../src/babylon/civilian.js';
 import { restingRicardo } from '../../src/babylon/rest.js';
 import { nearWalkers } from '../../src/babylon/people.js';
+import { urbanCast } from '../../src/babylon/urban-cast.js';
 import { socialRig } from '../../src/babylon/social.js';
 import { publishCast } from './diversity-assets.mjs';
 
@@ -88,15 +89,17 @@ test('published cast shares one atlas per group and keeps its animated rig throu
       ]) {
         assert.equal(p.detail(distance), lod);
         assert.equal(p.stats().triangles, entry.triangles[lod]);
-        if (entry.key === 'm01') {
+        if (entry.key === 'm01' || entry.key === 'f08') {
+          const lucia = entry.key === 'f08';
           assert.equal(p.assets.meshes.filter((m) => m.skeleton).length, 2);
           assert.equal(p.accessories.length, 1);
-          assert.equal(p.stats().triangles, [7440, 3125, 911][lod]);
+          assert.equal(p.stats().triangles, (lucia ? [8276, 3523, 1053] : [7440, 3125, 911])[lod]);
           // Original rig sphere at all LODs, pack box only in the far stream.
           const { boundingSphere, boundingBox } = body.getBoundingInfo();
-          assert.ok(Math.abs(boundingSphere.radius - 1.1431334) < 1e-5);
-          assert.ok(Math.abs(boundingSphere.center.z - 0.02608) < 1e-5);
-          assert.ok(Math.abs(boundingBox.minimum.z - (lod === 2 ? -0.351 : -0.14381258)) < 1e-5);
+          assert.ok(Math.abs(boundingSphere.radius - (lucia ? 1.07342715 : 1.1431334)) < 1e-5);
+          assert.ok(Math.abs(boundingSphere.center.z - (lucia ? -0.013322 : 0.02608)) < 1e-5);
+          const [near, far] = lucia ? [-0.18462214, -0.33968228] : [-0.14381258, -0.351];
+          assert.ok(Math.abs(boundingBox.minimum.z - (lod === 2 ? far : near)) < 1e-5);
           const ids = body.getIndices();
           const start = body.getTotalVertices() - 8;
           const pack = ids.filter((i) => i >= start);
@@ -130,6 +133,21 @@ test('published cast shares one atlas per group and keeps its animated rig throu
   assert.equal(ids.size, 32);
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
+  // The shared F08 file must also work for the unencumbered Play avatar.
+  const cast = await urbanCast(scene);
+  const player = await cast.loadPlayer();
+  const equipped = await cast.loadPlayer({ backpack: true });
+  for (const lod of [2, 0, 1, 2, 1]) {
+    for (const actor of [player, equipped]) {
+      actor.detail(42, lod);
+      const body = actor.assets.meshes.find((m) => m.material?.name === 'body');
+      const wearsPack = actor === equipped && lod === 2;
+      const indices = body.getIndices().filter((i) => i >= body.getTotalVertices() - 8);
+      assert.equal(indices.length, wearsPack ? 36 : 0);
+      assert.equal(body.getBoundingInfo().minimum.z < -0.3, wearsPack);
+      assert.equal(actor.stats().triangles, actor.entry.triangles[lod]);
+    }
+  }
   const rest = await restingRicardo(scene);
   assert.equal(rest.actor.entry.name, 'Ricardo');
   assert.equal(rest.pack.parent, rest.root);

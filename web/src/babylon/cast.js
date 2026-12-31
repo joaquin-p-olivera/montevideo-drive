@@ -30,7 +30,15 @@ export function pairIndex(value, key) {
   return Number(value) * 2 + Number(key === 'resident');
 }
 export function dress(scene, person, { entry, materials, pack, manual }) {
-  const update = applyAtlas(person.assets, materials, pack);
+  const omitIndices = entry.wear.includes('pack')
+    ? 0
+    : (pack.doc.meshes[0].primitives[0].extras.packIndexCount ?? 0);
+  if (omitIndices) {
+    const triangles = entry.triangles.slice();
+    triangles[2] -= omitIndices / 3;
+    entry = { ...entry, triangles };
+  }
+  const update = applyAtlas(person.assets, materials, pack, omitIndices);
   const accessories = outfit(scene, person, entry);
   const animate = person.animate;
   function detail(distance, forced) {
