@@ -63,20 +63,25 @@ export function createFootPhysics({ ground, RAPIER, obstacles = () => [], parked
   let verticalSpeed = 0,
     disposed = false;
   const nearby = [];
+  const stairs = ground.beachStairs;
   function consider(box, x, y, margin) {
     const reach = (box.radius ?? Math.hypot(box.half, box.width)) + margin;
-    if ((box.x - x) ** 2 + (box.y - y) ** 2 <= reach * reach) nearby.push(box);
+    if ((box.x - x) ** 2 + (box.y - y) ** 2 <= reach * reach && !(stairs && box.beachBarrier))
+      nearby.push(box);
   }
   function gather(x, y, travel = 0) {
     nearby.length = 0;
     const margin = RADIUS + travel + 0.02;
     if (parked) consider(parked, x, y, margin);
     for (const box of obstacles()) consider(box, x, y, margin);
+    if (stairs) for (const wall of stairs.walls) consider(wall, x, y, margin);
     // Append only the swept capsule's neighbourhood, including door and restore probes.
     streetIndex?.(nearby, x, y, margin);
   }
   function floorAt(x, y) {
-    return ground.sidewalkAt?.(x, y) ?? ground.roadAt?.(x, y) ?? ground.heightAt(x, y);
+    return (
+      stairs?.floorAt(x, y) ?? ground.sidewalkAt?.(x, y) ?? ground.roadAt?.(x, y) ?? ground.heightAt(x, y)
+    );
   }
   function solid(x, y) {
     return ground.inside?.(x, y) === false || ground.roofAt?.(x, y) > 0 || ground.heightAt(x, y) < -0.2;
