@@ -67,6 +67,21 @@ const slabs = `
   let stain: f32 = 1.-smoothstep(.02,.35+.11*grain,abs(verge));
   finish=mix(vec3f(.86,.84,.81),vec3f(1.10,1.12,1.15),lot);
   finish*=1.-.34*stain+.16*grain+.27*rim-.72*tileJoint;
+  // TaTa only, between the cracked slab and the broken paving. The atlas
+  // already shades the joints. Ease their second dark edge as they recede,
+  // leaving the close bevel, the wear mesh and its roughness map intact.
+  if(!second && sd.y>0. && sd.x> -14.5 && sd.x< -4.3){
+    let ends: f32 = min(sd.x+14.5,-4.3-sd.x);
+    let apron: f32 = smoothstep(0.,.68,ends)*(1.-smoothstep(2.45,3.1,verge));
+    let farJoint: f32 = smoothstep(.008,.038,pixel);
+    let jointLift: f32 = farJoint*(.52*tileJoint+.32*rim);
+    // A worn course beside the curb collects silt unevenly. The cleaner
+    // run in front of the shop retains the material of the original lots.
+    let wash: f32 = .5+.5*sin(1.61*sd.x+.74*lot);
+    let silt: f32 = 1.-smoothstep(.17,.42+.36*wash,verge);
+    let age: vec3f = mix(vec3f(.97,.94,.90),vec3f(1.04,1.03,1.01),lot);
+    finish=mix(finish,finish*age*(1.+jointLift)*(vec3f(1.)-silt*vec3f(.15,.21,.27)),apron);
+  }
   let cap: f32 = 1.-smoothstep(.134,.15+pixel,abs(verge)+.022*grain);
   ${course}
   let crown: vec3f = mix(vec3f(1.76,1.68,1.59),vec3f(1.51,1.52,1.49),tata);
