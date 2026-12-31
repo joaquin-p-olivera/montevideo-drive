@@ -89,8 +89,11 @@ export class Navigation {
 
   setDestination(to, from, mode) {
     const destination = { ...to };
-    const result = this.route(from, destination, mode);
-    this.state = empty(mode, destination);
+    const state = empty(mode, destination);
+    const result = this.route(from, destination, mode, (which) => {
+      if (mode === 'car' && !destination.taxi) state.missingProjection = which;
+    });
+    this.state = state;
     this.origin = point(from);
     this.age = this.away = this.index = this.progress = this.manoeuvre = 0;
     this.plan = result?.points?.length ? prepare(result) : null;

@@ -213,14 +213,18 @@ function search(start, goal) {
 
 export function createRouter(network, walkways, ground) {
   const cache = {};
-  return (from, to, mode) => {
+  return (from, to, mode, onMissingProjection) => {
     const walk = mode === 'walk';
     if (!walk && mode !== 'car') return null;
     if (![from?.x, from?.y, to?.x, to?.y].every(Number.isFinite)) return null;
     const spans = (cache[mode] ??= graph(network, walkways, ground, walk));
     const starts = projections(from, spans, walk ? 22 : 9, ground, walk);
     const ends = projections(to, spans, walk ? 22 : 32, ground, walk);
-    if (!starts.length || !ends.length) return null;
+    if (!starts.length || !ends.length) {
+      // A missing destination takes precedence, even if neither end projects.
+      onMissingProjection?.(ends.length ? 'origin' : 'destination');
+      return null;
+    }
     if (walk && dist(from, to) <= 6 && passage(ground, from, to, true)) {
       const points = [{ x: from.x, y: from.y }],
         streets = [],
