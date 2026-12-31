@@ -1,3 +1,4 @@
+import { initKitDevice } from './kit-device.js';
 import { gpuTimer } from './gpu-timing-status.js';
 import { instanceView, reflectionViews } from './instance-view.js';
 import { createDisplay } from './presentation.js';
@@ -74,7 +75,14 @@ import { rainfall } from './rain.js';
 import { daylight, grade } from './daylight.js';
 import { probe, sun, surface, casts } from './look.js';
 
-export async function prepareGPU(canvas, integral, webgl = false, opaque = false, directResolve = false) {
+export async function prepareGPU(
+  canvas,
+  integral,
+  webgl = false,
+  opaque = false,
+  directResolve = false,
+  kits = false
+) {
   if (webgl) {
     const engine = new Engine(canvas, true, { disableWebGL2Support: false }, false);
     if (engine.webGLVersion < 2) {
@@ -88,6 +96,7 @@ export async function prepareGPU(canvas, integral, webgl = false, opaque = false
     throw Error(
       'Este navegador no expone WebGPU. Usá un origen HTTPS o localhost y un navegador compatible.'
     );
+  const deviceDescriptor = integral ? { requiredFeatures: ['timestamp-query'] } : undefined;
   const engine = new WebGPUEngine(canvas, {
     // A full-screen triangle already covers each output pixel. Keep the
     // 4x sampling on the prepass geometry, avoid resolving it twice.
@@ -97,9 +106,10 @@ export async function prepareGPU(canvas, integral, webgl = false, opaque = false
     // must never expose the page background when the canvas is composed.
     premultipliedAlpha: !opaque,
     // Babylon filters requested features against the selected adapter.
-    ...(integral ? { deviceDescriptor: { requiredFeatures: ['timestamp-query'] } } : {}),
+    deviceDescriptor,
   });
-  await engine.initAsync();
+  if (kits && deviceDescriptor) await initKitDevice(engine, deviceDescriptor);
+  else await engine.initAsync();
   if (!engine.isWebGPU) throw Error('WebGPU no disponible');
   return engine;
 }
