@@ -323,7 +323,10 @@ class Building(Kit):
                     0.58 if tower else 0.29,
                 )
         box("wood" if tower else self.wall, -0.78, 0.78, y, y + 2.92, 0, 0.42)
-        self.panel("open", -0.48, 0.48, y + 0.42, y + 2.58, 0.435)
+        # PuntoColor 856. The pale inset between brick piers reads as a
+        # light strip in both oblique views (1493956002566764, 2261184518145316).
+        inset = "white" if self.frontage and self.style == "brick" else "open"
+        self.panel(inset, -0.48, 0.48, y + 0.42, y + 2.58, 0.435)
         if not self.lod:
             for x in (-0.54, 0.54):
                 box("cement", x - 0.035, x + 0.035, y, y + 2.92, 0.42, 0.49)
