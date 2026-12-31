@@ -266,3 +266,43 @@ test('preloaded damage reuses buffers and matches lazy deformation through repai
     if (!damage) assert.deepEqual(actual, rest);
   }
 });
+
+test('saturated dents skip uploads but a broken indicator, wider hit and repair still update', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const root = new Mesh('Root', scene);
+  const panel = new Mesh('Left indicator', scene);
+  panel.parent = root;
+  const shape = new VertexData();
+  shape.positions = [2, 0.5, -0.35, 2, 0.6, -0.35, 2, 0.6, -0.42];
+  shape.indices = [0, 1, 2];
+  shape.applyToMesh(panel);
+  const update = crumple(root, false, true);
+  const writes = t.mock.method(panel, 'updateVerticesData');
+  const positions = () => Array.from(panel.getVerticesData('position'));
+  const rest = positions();
+  const first = damageAt(undefined, 2, 0.44, 12);
+  const second = damageAt(first, 2, 0.44, 12);
+  assert.deepEqual(first.contacts, second.contacts);
+  assert.notEqual(first.lamps[0], second.lamps[0]);
+  update(first);
+  const dent = positions();
+  assert.notDeepEqual(dent, rest);
+  update(second);
+  assert.ok(positions().every((v) => v === 0));
+  assert.equal(writes.mock.callCount(), 2);
+  let damage = second;
+  for (let i = 0; i < 8; i++) {
+    damage = damageAt(damage, 2, 0.44, 12);
+    update(damage);
+  }
+  assert.equal(writes.mock.callCount(), 2);
+  update(undefined);
+  assert.deepEqual(positions(), rest);
+  update(first);
+  update(damageAt(undefined, 2, 0.44, 12, 12));
+  assert.notDeepEqual(positions(), dent);
+  update(undefined);
+  assert.deepEqual(positions(), rest);
+});
