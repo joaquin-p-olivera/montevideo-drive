@@ -37,7 +37,7 @@ test('Space stops sooner than X and rain extends the braking distance', () => {
   const damp = stop({ brake: true, wet: 0.5 });
   const wet = stop({ brake: true, wet: 1 });
   const rear = stop({ handbrake: true });
-  assert.ok(Math.abs(dry - 22.34) < 0.03);
+  assert.ok(Math.abs(dry - 20.32) < 0.03);
   assert.ok(dry < damp && damp < wet && wet < rear);
   assert.ok(Math.abs(stop({ brake: true, handbrake: true }) - dry) < 0.01);
 });

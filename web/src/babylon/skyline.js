@@ -187,12 +187,15 @@ export function atmosphere(
     const high = p.lights === 'alta';
     const power = high || p.lights === 'baja' ? 1 : p.lights === 'apagada' ? 0 : nightLevel;
     spill?.(p, power, nightLevel, coach ? bus.mesh.position : null);
-    if (!fixedLights) beam.setEnabled(power > 0.001);
-    else if (power <= 0.001) beam.intensity = 0;
-    if (power > 0.001) {
+    const lamps = p.damage?.lamps;
+    const live = lamps ? (lamps[0] + lamps[1]) * 0.5 : 1;
+    const beamPower = power * live;
+    if (!fixedLights) beam.setEnabled(beamPower > 0.001);
+    else if (beamPower <= 0.001) beam.intensity = 0;
+    if (beamPower > 0.001) {
       beam.range = high ? 65 : 33;
       beam.angle = high ? 0.62 : pilot.volume ? 0.94 : 1.05;
-      beam.intensity = power * (high ? 104 : pilot.volume ? 52 : 56);
+      beam.intensity = beamPower * (high ? 104 : pilot.volume ? 52 : 56);
       if (coach) {
         beam.range = high ? 76 : 36;
         beam.intensity = power * (high ? 188 : 89);
@@ -218,6 +221,11 @@ export function atmosphere(
         beam.direction.scaleToRef(2.22, front);
         beam.position.copyFrom(pilot.rig.center).addInPlace(front);
         beam.position.y += 0.86;
+        if (lamps) {
+          const shift = 0.62 * (lamps[1] - lamps[0]);
+          beam.position.x += shift * Math.sin(p.heading);
+          beam.position.z += shift * Math.cos(p.heading);
+        }
       }
     }
     if (!dark) {

@@ -212,6 +212,7 @@ export class DrivingState {
       brake: input.down('Space'),
       handbrake: input.down('KeyX'),
       wet: this.wet,
+      damage: this.impact?.damage,
       load: this.load,
       contacts: this.corners?.contacts,
       automatic: this.automatic,

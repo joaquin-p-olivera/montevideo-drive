@@ -109,6 +109,7 @@ export function resolveCarMove(ground, pos, heading, nx, ny, newHeading, speed, 
     : !length || along < 1e-9
       ? 0
       : speed * Math.min(1, along / length);
+  if (!hit.other) response?.wall?.(hit, x, y, angle, speed, after);
   if (slide.hit?.other) strike(slide.hit, after);
   return {
     x: x + tx * fraction,

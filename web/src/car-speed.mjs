@@ -5,7 +5,7 @@ import { steering } from './vehicle-controls.mjs';
 const gt = {
   limit: 150 / 3.6,
   pull: 5.55,
-  brake: 9.1,
+  brake: 10,
   grip: 9.6,
   steerRate: 6.3,
   yawTime: 0.085,
@@ -15,7 +15,7 @@ const gt = {
 const taxi = {
   limit: 130 / 3.6,
   pull: 3.85,
-  brake: 8.05,
+  brake: 8.85,
   grip: 8.2,
   steerRate: 5.1,
   yawTime: 0.13,
@@ -34,7 +34,7 @@ export function nextCarSpeed(speed, dt, throttle, brake, profile = standard, gra
   // The service brake overrides the accelerator. Opposite input stops before
   // engaging the other direction, even on a long frame.
   if (brake || speed * throttle < 0) {
-    const decel = profile.brake * traction * (brake ? 1 : 0.79) + direction * grade * 9.81;
+    const decel = profile.brake * traction * (brake ? 1 : 0.83) + direction * grade * 9.81;
     const remaining = v - dt * Math.max(1, decel);
     // Settle sub-centimetre motion under held brakes at the end of a stop.
     return dt > 0 && remaining < 0.025 ? 0 : direction * Math.max(0, remaining) || 0;
@@ -62,8 +62,8 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   // X progressively locks only the rear axle. Space keeps priority and
   // opposite throttle must still stop the vehicle before engaging reverse.
   const wet = profile.breakaway ? Math.max(0, Math.min(1, state.wet ?? 0)) : 0;
-  const { load } = state;
-  const traction = 1 - 0.34 * wet;
+  const { load, damage } = state;
+  const traction = (1 - 0.34 * wet) * (1 - 0.29 * (damage?.drag ?? 0));
   const support = (state.contacts ?? 4) / 4;
   const capacity = (load?.capacity ?? 1) * Math.max(0.05, support);
   if (!support) {
@@ -81,10 +81,21 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
       slide: state.slide ?? 0,
     };
   }
+  const frontUp = support < 1 && load?.front === 0;
+  const rearUp = support < 1 && load?.front === 1;
   const pulling = profile.breakaway > 0 && state.handbrake === true && !brake && state.v * throttle >= 0;
   const pressure = state.pressure ?? 0;
-  const lock = pressure + (Number(pulling) - pressure) * (1 - Math.exp(-dt * (pulling ? 12 : 8)));
-  const force = pulling ? 0 : throttle;
+  const nextPressure = pressure + (Number(pulling) - pressure) * (1 - Math.exp(-dt * (pulling ? 12 : 8)));
+  const lock = rearUp ? 0 : nextPressure;
+  // Reverse bypasses the automatic gearbox. Gate both directions when
+  // the driven axle lifts, but keep opposite input available for braking.
+  const lifted = profile.rearDrive ? rearUp : frontUp;
+  const force = pulling || (lifted && state.v * throttle >= 0) ? 0 : throttle;
+  const motor = state.automatic?.step(dt, state.v, force, brake, traction * capacity, load);
+  if (motor && damage) motor.thrust *= 1 - 0.71 * Math.max(0, (damage.engine - 0.55) / 0.45);
+  // With a wheel off the road, service braking must respect the same
+  // support limit as Space. Keep the four-wheel pedal calibration.
+  const braking = brake || (support < 1 && force * state.v < 0);
   let v = nextCarSpeed(
     state.v,
     dt,
@@ -92,23 +103,26 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
     brake,
     profile,
     grade,
-    traction * (brake ? capacity : 1 - 0.22 * (1 - capacity)),
-    state.automatic?.step(dt, state.v, force, brake, traction * capacity, load)
+    traction * (braking ? capacity : 1 - 0.22 * (1 - capacity)),
+    motor
   );
   const slide = state.slide ?? 0;
   const scrub = Math.abs(Math.sin(slide)) * 4.2;
-  const drag = scrub + (brake ? 0 : lock * 4.8 * traction);
+  const drag =
+    scrub +
+    (damage?.drag ?? 0) * 1.26 * Math.min(1, Math.abs(state.v) / 4) +
+    (brake ? 0 : lock * 4.8 * traction);
   v = Math.sign(v) * Math.max(0, Math.abs(v) - drag * dt) || 0;
   const reversing = state.automatic && state.steer * steerIn < 0;
   const steer = steering(state.steer, steerIn, v, dt, profile.steerRate * (reversing ? 0.81 : 1));
   const speed = Math.abs(v);
-  const wheelAngle = (steer * 0.51) / (1 + (speed / 12) ** 2);
+  const wheelAngle = (steer * 0.51 + (damage?.pull ?? 0)) / (1 + (speed / 12) ** 2);
   // Bicycle geometry at parking speed. Braking consumes some of the same
   // tyre grip as cornering, and yaw takes time to build and unwind.
   const decel = dt > 0 ? Math.max(0, (Math.abs(state.v) - speed) / dt) : 0;
   const roadGrip = profile.grip * traction * capacity * (1 - 0.12 * (state.automatic?.spin ?? 0));
   const grip = roadGrip * Math.sqrt(1 - Math.min(0.85, (decel / roadGrip) ** 2));
-  const curvature = Math.tan(wheelAngle) / (2 * half);
+  const curvature = frontUp ? 0 : Math.tan(wheelAngle) / (2 * half);
   const target = (v * curvature) / Math.hypot(1, (speed * speed * curvature) / grip);
   // Slip is the angle between the nose and the velocity, positive when
   // the rear steps out to the right. Saturated tyres break away sooner on
@@ -128,22 +142,30 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
     !profile.breakaway || profile.rearDrive
       ? 0
       : power * excess * (0.09 + wet * 0.15 + Math.max(0, -(load?.fore ?? 0)));
-  const restoring = Math.sign(slide) * steer < 0;
-  const spin = steer * rear * (1.12 + 0.32 * wet);
+  const restoring = !frontUp && Math.sign(slide) * steer < 0;
+  const spin = frontUp || rearUp ? 0 : steer * rear * (1.12 + 0.32 * wet);
   const previous = state.yawRate ?? 0;
   // Weight still on the inside of the new turn delays a direction change.
-  const reversal = Math.max(0, -steer * (load?.side ?? 0));
-  const inertia = profile.yawTime * (1 + 4 * reversal);
+  const reversal = frontUp ? 0 : Math.max(0, -steer * (load?.side ?? 0));
+  // A saturated outside front tyre widens the line. Reversing the
+  // steering first unloads the old outside wheel, especially on the taxi.
+  const balance = (load?.frontLoss ?? 0) - (load?.rearLoss ?? 0);
+  const push = Math.max(0, balance) * (profile.rearDrive ? 0.16 : 0.36);
+  const inertia =
+    profile.yawTime * (1 + (profile.rearDrive ? 4 : 6) * reversal + 0.23 * (load?.frontLoss ?? 0));
   const yawRate = speed
-    ? previous + (target * (1 - front) + spin - previous) * (1 - Math.exp(-dt / inertia))
+    ? previous + (target * (1 - front) * (1 - push) + spin - previous) * (1 - Math.exp(-dt / inertia))
     : 0;
   const yaw = Math.max(-0.23 * speed, Math.min(0.23 * speed, yawRate));
 
   // Only part of the rotation can be followed by the contact patches.
   // A countersteer shortens recovery without snapping the travel direction.
-  const recovery = (restoring ? 4.6 : 2.65) * traction * (1 - 0.85 * lock);
+  // The saloon takes longer to catch a large slide. Once the tyres
+  // point along the road again, grip should quickly cancel residual slip.
+  const align = load && !profile.rearDrive ? 1.34 - 0.5 * Math.min(1, Math.abs(slide) / 0.09) : 1;
+  const recovery = (restoring ? 4.6 : 2.65) * align * traction * (1 - 0.85 * lock);
   const release = slide * (1 - Math.exp(-recovery * dt));
-  const free = slide + (yaw - target * (1 - front)) * Math.min(1, rear) * dt - release;
+  const free = slide + (yaw - target * (1 - front) * (1 - push)) * Math.min(1, rear) * dt - release;
   const maxSlip = pace * 0.96;
   const nextSlide = Math.max(-maxSlip, Math.min(maxSlip, free));
   // Rear grip returning pulls the nose back toward the existing path.
@@ -163,5 +185,5 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const lateral = (half * yaw) / (1 + (speed / 9) ** 2);
   const x = state.x + dt * (v * Math.cos(mid) - lateral * Math.sin(mid));
   const y = state.y + dt * (v * Math.sin(mid) + lateral * Math.cos(mid));
-  return { x, y, heading, v, steer, wheelAngle, yawRate, slide: nextSlide, pressure: lock };
+  return { x, y, heading, v, steer, wheelAngle, yawRate, slide: nextSlide, pressure: nextPressure };
 }

@@ -112,7 +112,10 @@ export function createDrive(city, ground, start, integral = false) {
       collided = impact || collided;
       if (impact) car.load?.reset();
       else car.load?.update(tick, speed, car.v, car.heading - car.slide - heading, car.pitch);
-      car.corners?.step(tick, car);
+      if (car.corners) {
+        car.corners.step(tick, car);
+        car.load.applyContacts(car.corners.offsets, car.corners.contacts);
+      }
       suspension.update(tick, speed, car.v, car.heading - car.slide - heading, car);
       const travel = Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
       distance += travel;
@@ -151,6 +154,7 @@ export function createDrive(city, ground, start, integral = false) {
       braking,
       frontLoad: car.load?.front,
       lateralLoad: car.load?.side,
+      wheelLoad: car.load?.normal.slice(),
       wheelTwist: car.load?.twist,
       bodyPitch: suspension.pitch + (car.corners?.pitch ?? 0),
       bodyRoll: suspension.roll + (car.corners?.roll ?? 0),
@@ -158,6 +162,7 @@ export function createDrive(city, ground, start, integral = false) {
       wheelAir: car.corners?.offsets.slice(),
       contacts: car.corners?.contacts,
       bump: car.corners?.shock,
+      damage: car.impact?.damage,
       impact: car.impact?.energy,
       scrape: car.impact?.scrape,
       spin: car.impact?.spin,
@@ -167,14 +172,21 @@ export function createDrive(city, ground, start, integral = false) {
   }
   function pose() {
     const pulse = (car.impact?.jolt ?? 0) + (car.corners?.kick ?? 0);
+    // Suspension feedback follows spring velocity, not elapsed wall time.
+    const shake = car.corners
+      ? Math.max(
+          -0.045,
+          Math.min(0.045, 0.11 * suspension.pitchRate + 0.055 * suspension.rollRate + 0.32 * car.corners.lift)
+        )
+      : 0;
     return {
       eye: local(
         camera.eyeX + pulse * Math.cos(camera.yaw),
         camera.eyeY + pulse * Math.sin(camera.yaw),
-        camera.eyeZ + pulse * 0.45
+        camera.eyeZ + pulse * 0.45 + shake
       ),
       aim: local(camera.aimX, camera.aimY, camera.aimZ),
-      fov: Math.PI / 3 + (car.automatic ? camera.pace ** 2 * 0.095 : 0),
+      fov: Math.PI / 3 + (car.automatic ? camera.pace * (2 - camera.pace) * 0.095 : 0),
     };
   }
   function restore(p) {

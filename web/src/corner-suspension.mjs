@@ -20,7 +20,8 @@ export class CornerSuspension {
     let shock = 0,
       resistance = 0,
       count = 0;
-    const { rate: w, damping, hubs } = this;
+    const damage = car.impact?.damage;
+    const { rate, damping, hubs } = this;
     const travel = car.v * dt;
     for (let i = 0; i < 4; i++) {
       const wheel = hubs[i],
@@ -52,7 +53,9 @@ export class CornerSuspension {
         }
       }
       // Damped sprung mass per corner. A positive stroke extends the leg.
-      wheel.rate -= dt * (w * w * wheel.stroke + 2 * damping * w * wheel.rate);
+      const wear = damage?.wheels[i] ?? 0;
+      const w = rate * (1 - 0.22 * wear);
+      wheel.rate -= dt * (w * w * wheel.stroke + 2 * damping * (1 - 0.5 * wear) * w * wheel.rate);
       wheel.stroke = limit(wheel.stroke + dt * wheel.rate, 0.064);
       this.offsets[i] = wheel.air;
     }
@@ -60,10 +63,12 @@ export class CornerSuspension {
     this.shock = Math.max(shock, this.shock * Math.exp(-dt * 16));
     this.kick += dt * (shock * 3 - this.kick * 13);
     car.v = Math.sign(car.v) * Math.max(0, Math.abs(car.v) - resistance);
-    const a = hubs[0].air + hubs[0].stroke,
-      b = hubs[1].air + hubs[1].stroke,
-      c = hubs[2].air + hubs[2].stroke,
-      d = hubs[3].air + hubs[3].stroke;
+    const height = (i) =>
+      hubs[i].air + hubs[i].stroke - 0.021 * (damage?.wheels[i] ?? 0) - 0.043 * (damage?.flats[i] ?? 0);
+    const a = height(0),
+      b = height(1),
+      c = height(2),
+      d = height(3);
     this.lift = (a + b + c + d) / 4;
     this.pitch = (a + b - c - d) / (4 * this.half);
     this.roll = (a - b + c - d) / (4 * this.track);
