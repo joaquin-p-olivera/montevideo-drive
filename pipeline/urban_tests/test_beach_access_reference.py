@@ -6,6 +6,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import config
 import world_grid
@@ -46,12 +47,6 @@ class BeachAccessTests(unittest.TestCase):
         self.assertEqual(row["owner"], "x1_y-9")
         self.assertEqual(row["crs"], "EPSG:5382")
         self.assertEqual(row["worldXY"], [580445.4, 6137895.4])
-        self.assertEqual(row["direction"], [0.491, -0.871])
-        self.assertEqual(
-            [row[k] for k in ("widthM", "pathM", "runM", "nominalRiseM")],
-            [5.4, 8.6, 7.4, 0.17],
-        )
-        self.assertEqual(row["source"]["buceoXY"], [95.4, -54.6])
         local = row.pop("tileXY")
         self.assertEqual(row, self.record)
         self.assertEqual(local, [189.4, 199.4])
@@ -96,3 +91,77 @@ class BeachAccessTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 export_beach_access({**self.record, key: value}, self.tiles, self.out)
         self.assertFalse(self.out.exists())
+
+    def assert_rejected(self, record, reason=None):
+        before = self.out.read_bytes()
+        with self.assertRaisesRegex(ValueError, reason or "."):
+            export_beach_access(record, self.tiles, self.out)
+        self.assertEqual(self.out.read_bytes(), before)
+
+    def test_strict_fields_and_provenance_preserve_existing_file(self):
+        export_beach_access(self.record, self.tiles, self.out)
+        source = self.record["source"]
+        for key in self.record:
+            with self.subTest(missing=key):
+                self.assert_rejected({k: v for k, v in self.record.items() if k != key})
+        for key in source:
+            with self.subTest(missing_source=key):
+                partial = {k: v for k, v in source.items() if k != key}
+                self.assert_rejected({**self.record, "source": partial})
+        for change in (
+            {"heightM": 9},
+            {"source": []},
+            {"worldXY": [True, 1]},
+            {"widthM": True},
+            {"runM": "7.4"},
+            {"direction": [0, 1]},
+            {"tileXY": [0, 0]},
+        ):
+            with self.subTest(change=change):
+                self.assert_rejected({**self.record, **change})
+        for change in (
+            {"heightM": 9},
+            {"path": 1},
+            {"path": "../beach.js"},
+            {"path": ""},
+            {"revision": True},
+            {"revision": "z" * 40},
+            {"revision": "abc"},
+            {"basis": []},
+            {"basis": "  "},
+            {"buceoXY": [1, None]},
+        ):
+            with self.subTest(source=change):
+                self.assert_rejected({**self.record, "source": {**source, **change}})
+
+    def test_checkout_constants_and_signed_direction(self):
+        export_beach_access(self.record, self.tiles, self.out)
+        # Perturb one literal at a time. The reversed vector retains its length.
+        reverse = [-v for v in self.record["direction"]]
+        self.assert_rejected({**self.record, "direction": reverse}, "constant DIR")
+        source = self.record["source"]
+        shifted = [source["buceoXY"][0] + 0.001, source["buceoXY"][1]]
+        self.assert_rejected(
+            {**self.record, "source": {**source, "buceoXY": shifted}}, "constant START"
+        )
+        for name, key in (
+            ("WIDTH", "widthM"),
+            ("PATH", "pathM"),
+            ("RUN", "runM"),
+            ("RISE", "nominalRiseM"),
+        ):
+            with self.subTest(name=name):
+                self.assert_rejected(
+                    {**self.record, key: self.record[key] + 0.01}, f"constant {name}"
+                )
+
+    def test_write_failure_preserves_existing_file(self):
+        export_beach_access(self.record, self.tiles, self.out)
+        before = self.out.read_bytes()
+        with (
+            patch.object(Path, "replace", side_effect=OSError),
+            self.assertRaises(OSError),
+        ):
+            export_beach_access(self.record, [], self.out)
+        self.assertEqual(self.out.read_bytes(), before)
+        self.assertEqual(list(self.out.parent.iterdir()), [self.out])

@@ -2,9 +2,39 @@
 
 import json
 import math
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import config
 import world_grid
+
+DIMENSIONS = {"WIDTH": "widthM", "PATH": "pathM", "RUN": "runM", "RISE": "nominalRiseM"}
+FIELDS = {"id", "crs", "owner", "worldXY", "direction", "source", *DIMENSIONS.values()}
+SOURCE_FIELDS = {"path", "revision", "basis", "buceoXY"}
+BEACH = "web/src/beach.js"
+
+
+def _check_constants(record):
+    """Read only literal assignments in the module header, including grouped consts."""
+    header = (
+        (config.REPO_ROOT / BEACH)
+        .read_text(encoding="utf-8")
+        .split("export function", 1)[0]
+    )
+    header = re.sub(r"//[^\n]*|/\*.*?\*/", "", header, flags=re.DOTALL)
+    expected = {"START": record["source"]["buceoXY"], "DIR": record["direction"]}
+    expected.update({name: record[key] for name, key in DIMENSIONS.items()})
+    number = r"-?\d+(?:\.\d+)?"
+    for name, value in expected.items():
+        literal = (
+            rf"\[\s*{number}\s*,\s*{number}\s*\]" if isinstance(value, list) else number
+        )
+        matches = re.findall(
+            rf"(?:\bconst\s+|,\s*){name}\s*=\s*({literal})\s*(?=[,;])", header
+        )
+        if len(matches) != 1 or json.loads(matches[0]) != value:
+            raise ValueError(f"Reference differs from {BEACH} constant {name}")
 
 
 def _number(value):
@@ -14,26 +44,33 @@ def _number(value):
 def export_beach_access(record, tiles, destination):
     """Write one reference if its core tile occurs in a world_grid plan."""
     if (
-        record.get("id") != "buceo-solano-beach-access"
+        not isinstance(record, dict)
+        or record.keys() != FIELDS
+        or record.get("id") != "buceo-solano-beach-access"
         or record.get("crs") != world_grid.GRID["crs"]
     ):
         raise ValueError("Unexpected place or CRS")
     source = record.get("source")
     if (
         not isinstance(source, dict)
-        or not source.get("revision")
-        or not source.get("path")
+        or source.keys() != SOURCE_FIELDS
+        or source["path"] != BEACH
+        or not isinstance(source["revision"], str)
+        or not re.fullmatch(r"[0-9a-f]{40}", source["revision"])
+        or not isinstance(source["basis"], str)
+        or not source["basis"].strip()
     ):
-        raise ValueError("Missing provenance")
+        raise ValueError("Invalid provenance")
     for pair in (record.get("worldXY"), source.get("buceoXY"), record.get("direction")):
         if not isinstance(pair, list) or len(pair) != 2 or not all(map(_number, pair)):
             raise ValueError("Expected a finite XY pair")
     if not math.isclose(math.hypot(*record["direction"]), 1, abs_tol=0.001):
         raise ValueError("Expected a near-unit direction")
-    for key in ("widthM", "pathM", "runM", "nominalRiseM"):
+    for key in DIMENSIONS.values():
         if not _number(record.get(key)) or record[key] <= 0:
             raise ValueError(f"Invalid {key}")
 
+    _check_constants(record)
     x, y = record["worldXY"]
     west, south, east, north = config.BBOX
     local = [x - (west + east) / 2, y - (south + north) / 2]
@@ -50,4 +87,7 @@ def export_beach_access(record, tiles, destination):
         x0, y0, _, _ = world_grid.tile_bounds(*index)
         rows.append({**record, "tileXY": [round(x - x0, 6), round(y - y0, 6)]})
     payload = json.dumps(rows, sort_keys=True, allow_nan=False, ensure_ascii=False)
-    destination.write_bytes((payload + "\n").encode("utf-8"))
+    with TemporaryDirectory(dir=destination.parent) as tmp:
+        staged = Path(tmp) / "reference.json"
+        staged.write_bytes((payload + "\n").encode("utf-8"))
+        staged.replace(destination)
