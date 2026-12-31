@@ -12,6 +12,7 @@ import { flattenSetbacks } from '../src/ground-repair.js';
 import {
   gradeVerge,
   solanoDetails,
+  solanoStation,
   pruneSolanoHouses,
   riveraPalms,
   verdiWalls,
@@ -132,25 +133,29 @@ const shutters = kinds.flatMap((kind, i) => (kind === SHUTTER ? [i] : []));
 assert.equal(shutters.length, 593);
 const verdiShutters = shutters.filter((i) => partOwners[i] === 745);
 assert.equal(shutters.length - verdiShutters.length, 587);
-// Centre along the wall, bottom, width, drop and thickness in millimetres.
+// Centre along the wall, bottom, width, drop, thickness and normal offset in millimetres.
 // Sort by bottom so reordering the instance stream does not affect the check.
 const profiles = verdiShutters.map((i) => {
   const m = parts.instanceMatrix.array.subarray(i * 16, i * 16 + 16);
   const width = Math.hypot(m[0], m[1], m[2]);
   const bottom = m[13] - city.buildings[745][0] - m[5] / 2;
-  return [finish.getY(i) + width / 2, bottom, width, m[5], Math.hypot(m[8], m[9], m[10])].map((v) =>
+  // Signed offset from the Verdi chord (-5.1, 193) to (-5.2, 207.4).
+  // These centre depths are model estimates, not surveyed distances.
+  const [s, t] = solanoStation(m[12], -m[14]);
+  const depth = (14.4 * (s + 5.1) + 0.1 * (t - 193)) / Math.hypot(14.4, 0.1);
+  return [finish.getY(i) + width / 2, bottom, width, m[5], Math.hypot(m[8], m[9], m[10]), depth].map((v) =>
     Math.round(v * 1000)
   );
 });
 assert.deepEqual(
   profiles.sort((a, b) => a[1] - b[1]),
   [
-    [680, 4540, 2870, 2090, 80], // original corner
-    [6580, 4750, 2790, 1880, 40],
-    [10870, 5420, 4650, 1210, 40],
-    [680, 8450, 2810, 1280, 40],
-    [680, 10790, 2810, 2040, 40],
-    [6580, 11410, 2790, 1420, 40],
+    [680, 4540, 2870, 2090, 80, 540], // original corner
+    [6580, 4750, 2790, 1880, 40, 490],
+    [10870, 5420, 4650, 1210, 40, 490],
+    [680, 8450, 2810, 1280, 40, 490],
+    [680, 10790, 2810, 2040, 40, 490],
+    [6580, 11410, 2790, 1420, 40, 490],
   ]
 );
 const grilles = meshes.at(-3),
