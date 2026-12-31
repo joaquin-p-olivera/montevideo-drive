@@ -1,5 +1,6 @@
 import { VertexBuffer, VertexData } from '@babylonjs/core';
 
+const broken = (damage, zone) => damage.zones[zone] >= 0.58;
 const fade = (x) => Math.min(1, Math.max(0, x));
 const smooth = (x) => fade(x) ** 2 * (3 - 2 * fade(x));
 
@@ -57,7 +58,7 @@ export function deform(rest, out, damage, signal = false, taxi = false) {
     out[i] = x + Math.max(-0.32, Math.min(0.32, dx));
     out[i + 1] = y + Math.max(-0.12, Math.min(0.18, dy));
     out[i + 2] = z + Math.max(-0.21, Math.min(0.21, dz));
-    if (signal && damage.zones[(x > 0 ? 0 : 2) + Number(z > 0)] >= 0.58) out[i] = out[i + 1] = out[i + 2] = 0;
+    if (signal && broken(damage, (x > 0 ? 0 : 2) + Number(z > 0))) out[i] = out[i + 1] = out[i + 2] = 0;
     if (out[i] !== x || out[i + 1] !== y || out[i + 2] !== z) changed = true;
   }
   return changed;
@@ -129,6 +130,24 @@ function collect(shell) {
     .map(capture);
 }
 
+// A second hit can change mechanical damage without deepening an already
+// saturated dent. Compare only the ordered inputs to deform, including
+// indicator breakage, before rebuilding normals and uploading every panel.
+const contactFields = ['face', 'x', 'z', 'nx', 'nz', 'depth', 'radius'];
+function sameShape(a, b) {
+  if (!a || !b || a.contacts.length !== b.contacts.length) return false;
+  for (let i = 0; i < 4; i++) {
+    if (broken(a, i) !== broken(b, i)) return false;
+  }
+  for (let i = 0; i < a.contacts.length; i++) {
+    const p = a.contacts[i],
+      q = b.contacts[i];
+    if (p === q) continue;
+    for (const field of contactFields) if (p[field] !== q[field]) return false;
+  }
+  return true;
+}
+
 // During hero assembly convert the same buffers that a crash would otherwise
 // replace mid-frame. Keep the lazy path for the rest of the fleet.
 export function crumple(shell, taxi = false, preload = false) {
@@ -139,7 +158,9 @@ export function crumple(shell, taxi = false, preload = false) {
   }
   return (damage) => {
     if (previous === damage) return;
+    const unchanged = sameShape(previous, damage);
     previous = damage;
+    if (unchanged) return;
     panels ??= collect(shell);
     for (const panel of panels) {
       const { mesh, rest, out, signal } = panel;
