@@ -44,6 +44,68 @@ test('Rivera to Verdi on the real road triangles with the production car and cam
   assert.deepEqual(drive.pose(), initial);
 });
 
+test('wet taxi keeps all four tyres on the Rivera asphalt at 30, 60 and 120 Hz', () => {
+  // Unlike the 106/109/263 kerb run in stress.js, turn later and coast for
+  // eight ticks to clear the inside pavement and exit along Solano López.
+  const segments = [
+    [130, gas],
+    [138, new Set(['KeyD'])],
+    [287, new Set(['KeyD', 'KeyW'])],
+    [520, gas],
+  ];
+  const { heading } = start;
+  const c = Math.cos(heading),
+    s = Math.sin(heading);
+  for (const seed of [0, 7, 19, 31, 53]) {
+    // Exact Play spawn, then four repeatable offsets within 2 cm and 0.3 mrad.
+    let n = seed;
+    const jitter = () => (seed ? (n = (1664525 * n + 1013904223) >>> 0) / 2 ** 31 - 1 : 0);
+    const spawn = {
+      model: 'taxi',
+      x: -116 + 2 * c + 1.65 * s + 0.02 * jitter(),
+      y: 188 + 2 * s - 1.65 * c + 0.02 * jitter(),
+      heading: heading + 0.0003 * jitter(),
+    };
+    const run = (hz) => {
+      const drive = createDrive(city, ground, spawn, true);
+      drive.car.wet = 0.65;
+      const frame = 60 / hz;
+      const label = `seed ${seed}, ${hz} Hz`;
+      let tick = 0;
+      const asphalt = {
+        roadAt(x, y) {
+          const z = ground.roadAt(x, y);
+          assert.ok(Number.isFinite(z), `off asphalt at tick ${tick} (${label})`);
+          return z;
+        },
+      };
+      for (const [end, keys] of segments) {
+        while (tick < end) {
+          // Split the 30 Hz frame at tick 287 to preserve the input edge.
+          const ticks = Math.min(frame - (tick % frame), end - tick);
+          drive.step(ticks / 60, keys);
+          tick += ticks;
+          const p = drive.state();
+          assert.ok(!p.collided && !p.damage, label);
+          assert.ok(
+            p.contacts === 4 && p.wheelAir.every((h) => h === 0) && p.wheelLoad.every((w) => w > 0),
+            label
+          );
+          assert.ok(Number.isFinite(p.speed) && p.speed >= 0, label);
+          asphalt.roadAt(p.x, p.y);
+          wheelPose(asphalt, p.x, p.y, p.heading, drive.car.axles);
+        }
+      }
+      return drive.state();
+    };
+    const result = run(60);
+    // Play exits at 21.96 m/s after 104.45 m. Allow small calibration changes.
+    assert.ok(Math.abs(result.heading + 0.931) < 0.02);
+    assert.ok(Math.abs(result.speed - 22) < 1 && Math.abs(result.distance - 104.45) < 2);
+    for (const hz of [30, 120]) assert.deepEqual(run(hz), result);
+  }
+});
+
 test('input aliases and frame rates reproduce the same state and respect the district edge', () => {
   const first = createDrive(city, ground, start),
     second = createDrive(city, ground, start);
