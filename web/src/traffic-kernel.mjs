@@ -128,13 +128,17 @@ export function trafficKernel(graph) {
         let gap = gate
           ? car.edge.length - car.s - Math.min(gate.line + half, car.edge.length * 0.8)
           : Infinity;
-        const crossing = gate?.crossing;
+        const yieldTo = gate?.yieldTo;
+        const crossing = yieldTo && car.s < yieldTo.stop && yieldTo.occupied() ? yieldTo : gate?.crossing;
         const distance = crossing ? crossing.stop - car.s - half : Infinity;
         const interior = distance >= -1e-6 && distance <= 32;
         const approach = interior ? crossing : gate;
         if (interior) gap = distance;
         const near = gate && gate.start !== approach.finish && gap >= -1e-6 && gap <= 32;
-        const light = near && lights?.stateAt(approach.end.x, approach.end.y, [approach.dx, approach.dy], t);
+        const light =
+          interior && approach === yieldTo
+            ? 'red'
+            : near && lights?.stateAt(approach.end.x, approach.end.y, [approach.dx, approach.dy], t);
         let limit = Math.min(constraint(car, player, dt), constraint(car, walker, dt, true));
         for (const bus of coaches) limit = Math.min(limit, constraint(car, bus, dt));
         // Driver in simulation/traffic.rs. No object identity crosses the boundary.

@@ -536,10 +536,14 @@ export function riveraService(graph, stops) {
 // beyond the line, leave part of the last lane segment for the turn.
 // Both collision and rendering consume this same path.
 const turnLength = 9;
+const lead = 5,
+  approach = 11;
 function lanePoint(car) {
   let s = car.s;
-  if (!car.bus && car.edge.turnLead?.[+car.forward])
-    s -= 5 * Geo.scalar.smoothstep(s - car.edge.length, -11, 0);
+  if (!car.bus && car.edge.turnLead?.[+car.forward]) {
+    const u = Geo.scalar.clamp(1 + (s - car.edge.length) / approach, 0, 1);
+    s -= lead * u * u * (2 - u);
+  }
   const p = pointAt(car.edge, Math.min(s, car.edge.length), car.forward);
   const pullIn =
     car.bus && car.boarding !== undefined ? 1 - Geo.scalar.smoothstep(Math.abs(s - car.boarding), 1, 13) : 0;
@@ -670,6 +674,38 @@ export class Traffic {
     );
   }
 
+  // A car may enter on green and turn across a pedestrian's parallel
+  // green. Only register departure lanes which intersect a marked path.
+  watchCrossing(person, crowd) {
+    const { path } = person;
+    const group = this.lights?.groups?.get(path.group);
+    if (!group) return;
+    for (const { edge, forward } of this.graph.routes) {
+      const gate = this.gates.get(edge)[+forward];
+      if (gate.start !== group || gate.start === gate.finish) continue;
+      const { x, y, dx, dy } = pointAt(edge, 0, forward);
+      const along = (path.x - x) * dx + (path.y - y) * dy;
+      const across = (path.x - x) * dy - (path.y - y) * dx;
+      if (
+        along < 6 ||
+        along > 16 ||
+        Math.abs(across - edge.lane) > path.length / 2 ||
+        Math.abs(dx * path.dir[0] + dy * path.dir[1]) > 0.35
+      )
+        continue;
+      gate.yieldTo = {
+        finish: path,
+        dx,
+        dy,
+        stop: along - 3,
+        occupied: () =>
+          person.s > path.lengths[path.start] &&
+          person.s < path.lengths[path.end] &&
+          crowd.people.includes(person),
+      };
+    }
+  }
+
   attachPlayer(player, parked = []) {
     this.player = player;
     player.vehicleShape = vehicleBody(0, 0, 0, player.vehicle ?? 'sedan');
@@ -722,7 +758,11 @@ export class Traffic {
       : null;
     car.edge = pick.edge;
     car.forward = pick.forward;
-    car.s = join ? remaining : 0;
+    // Transfer the actual approach speed into the receiving lane. The
+    // derivative of the offset above at u=1 is lead / approach.
+    const ratio = join ? 1 - lead / approach : 1;
+    car.s = join ? remaining * ratio : 0;
+    car.v *= ratio;
   }
 
   update(dt, t, eye) {

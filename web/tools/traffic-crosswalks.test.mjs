@@ -21,13 +21,13 @@ test('Rivera to Solano keeps the seeded pickup on a continuous path through the 
   const { edges } = sim.traffic.graph;
   assert.equal(car.edge, edges[73]);
   let previous;
-  for (let i = 1; i <= 155; i++) {
+  for (let i = 1; i <= 470; i++) {
     sim.update(1 / 30, state, 1, noon);
     const { x, y, heading } = car.body;
     if (i >= 95) {
       const delta = heading - previous.heading;
       assert.ok(Math.hypot(x - previous.x, y - previous.y) < 0.5, 'position at tick ' + i);
-      assert.ok(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < 0.14, 'yaw at tick ' + i);
+      assert.ok(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < 0.1, 'yaw at tick ' + i);
     }
     if (i === 125) assert.equal(car.edge, edges[75]);
     previous = { x, y, heading };
@@ -65,4 +65,32 @@ test('Rambla inside edge 29 stops in red and starts again at both daytime loads'
     }
     assert.ok(passed, 'Rambla release at load ' + level);
   }
+});
+
+test('a turn yields to an occupied Solano crossing and resumes after it clears', (t) => {
+  const car = replay(t, 1)[7];
+  const person = sim.people.people[10];
+  const { path } = person;
+  assert.equal(path.group, 34);
+  // Bring the green crossing forward to overlap the first seeded turn.
+  // This keeps the conflict independent of later random exit choices.
+  person.s = 7.5;
+  let stopped = false;
+  for (let i = 1; i <= 430; i++) {
+    sim.update(1 / 30, state, 1, noon);
+    if (person.s <= path.lengths[path.start] || person.s >= path.lengths[path.end]) continue;
+    const d = person.s - path.lengths[path.start] - path.length / 2;
+    const body = car.body;
+    const x = path.x + d * path.dir[0] - body.x;
+    const y = path.y + d * path.dir[1] - body.y;
+    const c = Math.cos(body.heading),
+      s = Math.sin(body.heading);
+    assert.ok(
+      Math.abs(x * c + y * s) > body.half + 0.45 || Math.abs(y * c - x * s) > body.width + 0.45,
+      'clearance at tick ' + i
+    );
+    if (car.edge === sim.traffic.graph.edges[75] && car.v === 0) stopped = true;
+  }
+  assert.ok(stopped && person.s > path.lengths[path.end]);
+  assert.ok(car.s > 12 && car.v > 1);
 });
