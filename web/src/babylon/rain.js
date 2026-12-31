@@ -12,9 +12,21 @@ function legacyMask(texture) {
   return mask;
 }
 
+const facades = new WeakSet();
+export function registerFacade(mesh) {
+  facades.add(mesh);
+}
+
+// Keep a metre for numeric and projection jitter. Test the entire batch in
+// this mirror's view, independently of the main camera and shadow passes.
+function outsideFacade(mesh, planes) {
+  const corners = mesh.getBoundingInfo().boundingBox.vectorsWorld;
+  return planes.some((plane) => corners.every((p) => plane.signedDistanceTo(p) < -1));
+}
+
 // RenderTargetTexture normally dispatches the entire explicit list.
 // MirrorTexture installs its own reflected view before this callback.
-// Only frozen sector bounds are reliable here: keep every moving batch.
+// Only frozen sectors and registered rigid facade bounds are reliable.
 export function clipRoadMirror(scene, mirror, accepts = null) {
   const visible = [];
   const planes = Frustum.GetPlanes(scene.getTransformMatrix());
@@ -25,6 +37,7 @@ export function clipRoadMirror(scene, mirror, accepts = null) {
     visible.length = 0;
     for (let i = 0; i < length; i++) {
       const m = list[i];
+      if (facades.has(m) && outsideFacade(m, planes)) continue;
       if (!m.isWorldMatrixFrozen || (m.isInFrustum(planes) && (!accepts || accepts(m)))) visible.push(m);
     }
     stats.candidates = length;

@@ -1,3 +1,4 @@
+import { registerFacade } from './rain.js';
 import { shadowBatch } from './cascade-culling.js';
 import { localBox } from './instance-view.js';
 import { crashEffects } from './crash-effects.js';
@@ -75,6 +76,9 @@ export function templates(scene, instances, texture, study = false, trackStatic 
       mat.needDepthPrePass = true;
     }
     mesh.receiveShadows = true;
+    // These rigid batches refresh their full instance bounds on every selection change.
+    if (['More Buceo decks', 'More Buceo frames', 'More Buceo panels'].includes(source.name))
+      registerFacade(mesh);
     const bounds = trackStatic && source.name.startsWith('More Buceo ') ? localBox(mesh) : null;
     const selected = bounds && new Uint32Array(source.count);
     let previous = -1;
