@@ -286,12 +286,54 @@ for (const hz of [30, 60, 120]) {
     for (let i = 0; i < 2 * hz && body.balance; i++) tick(walker);
     assert.equal(body.balance, null);
     assert.ok(body.returning && !body.wait);
-    tick(null);
+    // Play refreshes the scene synchronously on F, before the next timed step.
+    function toggle(player) {
+      const before = [body.x, body.y];
+      space.begin(player, 0);
+      const current = space.place(npc, x, 0, 0, 0, 0);
+      space.end();
+      assert.equal(current, body);
+      assert.ok(current.returning);
+      assert.deepEqual([current.x, current.y], before);
+    }
+    toggle(null);
+    for (let i = 0; i < hz / 4; i++) tick(null);
+    toggle(walker);
     for (let i = 0; i < 1.6 * hz; i++) tick(walker);
     assert.ok(!body.returning && !body.wait);
     assert.ok(Math.hypot(body.ox, body.oy) < 0.04);
     assert.ok(x > 2);
   });
+}
+
+for (const hz of [30, 60, 120]) {
+  test(
+    'a pedestrian turning at the route end sheds the residual fall offset while driving at ' + hz + ' Hz',
+    (t) => {
+      const { space, npc, body } = strike(t, 5);
+      const dt = 1 / hz;
+      let x = 0.56;
+      function tick(yaw, pivot = false) {
+        const before = [body.x, body.y];
+        space.begin(null, dt);
+        const current = space.place(npc, x, 0, 0, yaw, dt);
+        space.end();
+        const step = Math.hypot((current?.x ?? x) - before[0], (current?.y ?? 0) - before[1]);
+        assert.ok(step < 3 * dt && (!pivot || step <= 0.05), 'unexpected step of ' + step + ' m');
+        return current;
+      }
+      for (let i = 0; i < 4 * hz && body.balance; i++) tick(0);
+      assert.ok(body.returning);
+      for (let i = 0; i < hz; i++) {
+        x += 1.2 * dt;
+        tick(0);
+      }
+      assert.ok(body.ox > 0.2);
+      for (let i = 0; i < 0.8 * hz; i++) if (!tick((i * Math.PI) / (0.8 * hz), true)) break;
+      assert.ok(Math.hypot(body.ox, body.oy) < 0.04);
+      assert.equal(space.get(npc), undefined);
+    }
+  );
 }
 
 test('teleporting on foot or explicitly resetting in the car discards a pending fall', (t) => {

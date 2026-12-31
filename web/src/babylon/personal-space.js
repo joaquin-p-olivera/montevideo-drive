@@ -210,10 +210,14 @@ export function personalSpace() {
       const along = b.ox * c + b.oy * s;
       const correction = Math.max(-0.92 * dt, Math.min(0.92 * dt, b.oy * c - b.ox * s));
       const advance = Math.max(0, (x - b.routeX) * c + (y - b.routeY) * s);
-      const consume = Math.min(advance * 0.55, Math.max(0, along));
-      u = x + b.ox - consume * c + correction * s;
-      v = y + b.oy - consume * s - correction * c;
-      if (along < -0.01 || (along < 0.02 && Math.hypot(b.ox, b.oy) < 0.04) || !advance) b.returning = false;
+      // On a stop or pivot keep the bounded blend above until the offset
+      // is small. F also refreshes the scene with dt=0 and no advance.
+      if (advance > 0 && along >= -0.01) {
+        const consume = Math.min(advance * 0.55, Math.max(0, along));
+        u = x + b.ox - consume * c + correction * s;
+        v = y + b.oy - consume * s - correction * c;
+      }
+      if (dt > 0 && Math.hypot(b.ox, b.oy) < 0.02) b.returning = false;
     }
     b.routeX = x;
     b.routeY = y;
