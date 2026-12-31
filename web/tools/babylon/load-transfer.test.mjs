@@ -85,3 +85,36 @@ test('a roof leak beside a road cannot lift a tyre by a metre', () => {
   const z = sim.car.ground.walkAt(0, 0.1);
   assert.ok(z > 10 && z < 10.2);
 });
+
+test('corner loads conserve weight under braking and mirror when steering reverses', () => {
+  for (const sport of [true, false]) {
+    const left = new AxleLoad(axles, sport),
+      right = new AxleLoad(axles, sport);
+    for (let i = 0; i < 60; i++) {
+      left.update(dt, 16, 15.85, dt * 0.73, 0);
+      right.update(dt, 16, 15.85, -dt * 0.73, 0);
+      const [fl, fr, rl, rr] = left.normal;
+      assert.ok(fl >= 0 && rl >= 0 && fr > fl && rr > rl);
+      assert.ok(Math.abs(fl + fr + rl + rr - 1) < 1e-12);
+      assert.deepEqual([fr, fl, rr, rl], right.normal);
+    }
+    left.reset();
+    assert.equal(left.frontLoss + left.rearLoss, 0);
+  }
+});
+
+test('taxi takes a wider line and settles later than the GT in the same S turn', () => {
+  function turn(model, hz) {
+    const sim = drive(model);
+    sim.car.v = 15;
+    for (let i = 0; i < hz; i++) sim.step(1 / hz, new Set(['KeyA']));
+    const peak = sim.state();
+    for (let i = 0; i < hz / 5; i++) sim.step(1 / hz, new Set(['KeyD']));
+    return { peak, roll: sim.state().bodyRoll, pose: sim.pose() };
+  }
+  const gt = turn('gt', 60),
+    taxi = turn('taxi', 60);
+  assert.ok(taxi.peak.heading < gt.peak.heading && taxi.peak.bodyRoll > gt.peak.bodyRoll);
+  assert.ok(taxi.roll > gt.roll);
+  assert.deepEqual(turn('taxi', 30), turn('taxi', 120));
+});

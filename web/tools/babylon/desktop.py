@@ -125,13 +125,18 @@ def play(browser, root, out):
 
 def resume(browser, root, out):
     """Exercise the production launcher, clock, audio tick and storage without test hooks."""
-    page = browser.new_page(viewport={'width': 1280, 'height': 720})
+    # SwiftShader can miss the production first-view deadline while warming
+    # WebGPU twice. Keep both launches small, then exercise the normal resize
+    # path before the desktop screenshots and live performance recording.
+    page = browser.new_page(viewport={'width': 640, 'height': 360})
     page.set_default_timeout(360000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: print(m.text[:500], flush=True) if m.type == 'warning' else None)
     page.goto(root, wait_until='commit')
     page.wait_for_url('**/play.html')
     page.wait_for_selector('#start:enabled')
+    assert page.locator('#backend').text_content() == 'WebGPU', page.url
     assert page.evaluate('typeof window.study') == 'undefined'
     assert page.locator('#start').inner_text() == 'Jugar'
     page.locator('#start').click()
@@ -146,6 +151,12 @@ def resume(browser, root, out):
     assert page.evaluate('localStorage.getItem("montevideo-drive:game:v1")') is None
     page.reload(wait_until='commit')
     page.wait_for_selector('#start:enabled')
+    assert page.locator('#backend').text_content() == 'WebGPU', page.url
+    page.set_viewport_size({'width': 1280, 'height': 720})
+    page.wait_for_function("""() => {
+        const canvas = document.querySelector('#world');
+        return canvas.width === 1280 && canvas.height === 720;
+    }""")
     assert page.evaluate(snapshot) == saved
     assert page.locator('#start').inner_text() == 'Continuar'
     assert page.input_value('#cap') == '60'
@@ -165,6 +176,7 @@ def resume(browser, root, out):
         page.locator('#download').click()
     report = json.loads(event.value.path().read_text())
     assert report['initial']['webgpu'] and report['elapsedMs'] >= 10000, report
+    assert (report['initial']['width'], report['initial']['height']) == (1280, 720), report
     assert report['frameMs']['count'] > 0 and report['drawCalls']['max'] > 0, report
     assert report['simulationAndSubmitMs']['count'] == report['frameMs']['count'] + 1, report
     assert 'session' not in report['initial']['graphics']

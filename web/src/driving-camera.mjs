@@ -29,6 +29,10 @@ export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground, loa
     yaw: heading,
     pace: speed,
     turn: 0,
+    sway: 0,
+    drift: 0,
+    boom: 0,
+    surge: 0,
     distance: 8.5 + 2.5 * speed,
     reverseTime: 0,
     reverse: false,
@@ -47,12 +51,24 @@ export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground, loa
   if (v > 0.5) state.reverse = false;
   state.orbit = Math.max(0, Math.min(1, state.orbit + (state.reverse ? dt : -dt)));
   const angle = Math.PI * state.orbit ** 2 * (3 - 2 * state.orbit);
-  const yaw = state.yaw + angle,
+  // A second-order camera mount trails a change of direction and
+  // settles after a stop. Apply offsets before the collision sweep.
+  if (load && dt > 0) {
+    const steps = Math.ceil(dt * 60),
+      h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      state.drift += h * (54 * (load.side * 0.36 - state.sway) - 10 * state.drift);
+      state.sway += h * state.drift;
+      state.surge += h * (68 * (-3.7 * load.fore - state.boom) - 11 * state.surge);
+      state.boom += h * state.surge;
+    }
+  }
+  const yaw = state.yaw + angle - state.sway,
     c = Math.cos(yaw),
     s = Math.sin(yaw);
   const dive = load?.fore ?? 0;
   const height = 3.2 + state.pace * 0.6 + 0.86 * dive;
-  const desired = 8.5 + 2.5 * state.pace - 2.8 * dive;
+  const desired = 8.5 + 2.5 * state.pace - 1.6 * dive + state.boom;
   const reach = state.distance + (desired - state.distance) * (1 - Math.exp(-5 * dt));
   state.eyeZ += (z + height - state.eyeZ) * follow;
   state.eyeZ = Math.max(z + 2.5, state.eyeZ);
@@ -62,7 +78,7 @@ export function drivingCamera({ pos: { x, y }, z, heading, v, steer, ground, loa
   state.eyeZ = Math.max(state.eyeZ, Math.max(0, ground.heightAt(state.eyeX, state.eyeY)) + 1.2);
 
   // Aim into the bend. As the boom retracts, keep the car in frame.
-  const aim = heading + angle + 0.24 * state.turn + 0.12 * (load?.side ?? 0);
+  const aim = heading + angle + 0.24 * state.turn - state.sway * 0.45 + 0.12 * (load?.side ?? 0);
   const lead = Math.min(3 + 2 * state.pace, state.distance * 0.5);
   state.aimX = x + Math.cos(aim) * lead;
   state.aimY = y + Math.sin(aim) * lead;

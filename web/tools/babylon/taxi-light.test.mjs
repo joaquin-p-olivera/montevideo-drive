@@ -29,6 +29,8 @@ test('taxi emitters follow body pose and keep brake, tail and indicator outputs 
   update({ flashing: 2, filament: 1 }, 1, 1);
   assert.ok(amber().every((a) => a > 0 && a === state.points[0].amber));
   assert.ok(state.red > 0 && state.red < red);
+  update({ flashing: 2, filament: 1, damage: { lamps: [0, 1, 1, 0] } }, 1, 0);
+  assert.deepEqual(amber(), [0, 0.45, 0.45, 0]);
   update({ flashing: 0 }, 0, 1);
   assert.deepEqual(amber(), [0, 0, 0, 0]);
   assert.equal(state.red, 0);
