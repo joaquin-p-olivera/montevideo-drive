@@ -149,10 +149,12 @@ export function trafficKernel(graph) {
         if (interior && approach === yieldTo)
           limit = Math.min(limit, distance <= 2 * dt * dt + 1e-6 ? 0 : Math.sqrt(8 * distance) - 4 * dt);
         const lead = !car.bus && car.edge.turnLead?.[+car.forward];
+        if (car.bend?.radius) limit = Math.min(limit, car.bend.speed);
         if (lead) {
-          // Approach at 5 m/s with a 3.6 m/s² braking envelope.
+          // Use the same braking envelope for the tight join and wider turnaround.
+          const speed = gate?.turnaround?.speed ?? 5;
           const left = Math.max(0, car.edge.length - lead - car.s);
-          limit = Math.min(limit, Math.sqrt(25 + 7.2 * left));
+          limit = Math.min(limit, Math.sqrt(speed * speed + 7.2 * left));
         }
         for (const bus of coaches) limit = Math.min(limit, constraint(car, bus, dt));
         // Driver in simulation/traffic.rs. No object identity crosses the boundary.

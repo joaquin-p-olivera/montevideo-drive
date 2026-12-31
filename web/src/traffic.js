@@ -501,9 +501,34 @@ function junctions(graph, lights) {
       (edge.turnLead ??= [0, 0])[+forward] = 5;
       for (const exit of end.out) (exit.edge.turnExit ??= [false, false])[+exit.forward] = true;
     }
+    // At a wide unsignalled median dead end (Leopardi), the only
+    // departure is the opposite lane. Start 4.4 m early so
+    // the semicircle straddles the end of the paved link.
+    let turnaround;
+    if (
+      start === finish &&
+      !finish.heads &&
+      edge.pts.length === 2 &&
+      edge.lane >= 7 &&
+      edge.length > edge.lane &&
+      end.out.length === 1 &&
+      end.out[0].edge === edge
+    ) {
+      const radius = edge.lane,
+        lead = 4.4;
+      (edge.turnLead ??= [0, 0])[+forward] = lead;
+      const length = Math.PI * radius;
+      turnaround = {
+        ...pointAt(edge, edge.length - lead, forward),
+        radius,
+        speed: 7,
+        length,
+        offset: length - lead,
+      };
+    }
     if (!gates.has(edge)) gates.set(edge, []);
     const crossing = midblock(edge, forward, lights);
-    gates.get(edge)[+forward] = { start, finish, end, from, dx, dy, line, crossing };
+    gates.get(edge)[+forward] = { start, finish, end, from, dx, dy, line, crossing, turnaround };
   }
   return gates;
 }
@@ -627,9 +652,22 @@ function parameter({ table }, s) {
   );
 }
 
+function turnaroundPoint({ x, y, dx, dy, radius }, s) {
+  const angle = s / radius;
+  const c = Math.cos(angle),
+    r = Math.sin(angle);
+  const tx = c * dx - r * dy,
+    ty = r * dx + c * dy;
+  return { x: x + radius * ty, y: y - radius * tx, dx: tx, dy: ty };
+}
+
 function lanePose(car, dt) {
   const curve = car.bend;
-  const p = curve ? curvePoint(curve, parameter(curve, car.s), {}) : lanePoint(car);
+  const p = curve?.radius
+    ? turnaroundPoint(curve, car.s)
+    : curve
+      ? curvePoint(curve, parameter(curve, car.s), {})
+      : lanePoint(car);
   // Steer along the tangent of the lateral pull-in, including the
   // opposite steering input on departure from the stop.
   let want = Math.atan2(p.dy, p.dx);
@@ -834,7 +872,8 @@ export class Traffic {
     const lead = turnLead(car);
     const entry = car.edge.length - lead;
     car.bend = lead
-      ? turnCurve(lanePoint({ ...car, s: entry }), lanePoint({ ...pick, s: turnLength }))
+      ? (gate?.turnaround ??
+        turnCurve(lanePoint({ ...car, s: entry }), lanePoint({ ...pick, s: turnLength })))
       : null;
     car.edge = pick.edge;
     car.forward = pick.forward;
@@ -859,7 +898,8 @@ export class Traffic {
     for (let i = 0; i < cars.length; i++) {
       const car = cars[i],
         e = car.edge;
-      const previousS = car.s,
+      const previousForward = car.forward,
+        previousS = car.s,
         previousSpeed = car.v;
       this.kernel.apply(car, i);
       if (car.bus && car.doors) stepDoors(car, dt);
@@ -867,12 +907,12 @@ export class Traffic {
       // While turning, s measures metres along the curve. Return to
       // graph station at the join, carrying all remaining distance.
       if (oldBend && car.s >= oldBend.length) {
-        car.s += turnLength - oldBend.length;
+        car.s -= oldBend.offset;
         car.bend = null;
       }
       let route;
       const lead = turnLead(car);
-      if (car.s >= e.length - lead) {
+      if (!car.bend && car.s >= e.length - lead) {
         if (player || coaches.length)
           route = { edge: e, forward: car.forward, boarding: car.boarding, served: car.served };
         this.nextEdge(car, eye, fits);
@@ -945,7 +985,9 @@ export class Traffic {
       // BuceoFleet may roll back a contact inside setPose.
       car.steering = car.v === 0 ? 0 : steering;
       if (car.edge === e && car.s === previousS) car.bend = oldBend;
-      driverLights(car, previousSpeed, car.edge !== e ? turn : 0, t, dt, spawn);
+      const signal =
+        car.edge !== e ? turn : car.forward !== previousForward && car.bend?.radius ? Math.PI : 0;
+      driverLights(car, previousSpeed, signal, t, dt, spawn);
     }
     for (const f of this.fleets.values()) f.commit();
   }
