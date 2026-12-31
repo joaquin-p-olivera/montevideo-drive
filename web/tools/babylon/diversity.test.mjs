@@ -92,16 +92,24 @@ test('published cast shares one atlas per group and keeps its animated rig throu
           assert.equal(p.assets.meshes.filter((m) => m.skeleton).length, 2);
           assert.equal(p.accessories.length, 1);
           assert.equal(p.stats().triangles, [7440, 3125, 911][lod]);
+          // Original rig sphere at all LODs, pack box only in the far stream.
+          const { boundingSphere, boundingBox } = body.getBoundingInfo();
+          assert.ok(Math.abs(boundingSphere.radius - 1.1431334) < 1e-5);
+          assert.ok(Math.abs(boundingSphere.center.z - 0.02608) < 1e-5);
+          assert.ok(Math.abs(boundingBox.minimum.z - (lod === 2 ? -0.351 : -0.14381258)) < 1e-5);
           const ids = body.getIndices();
           const start = body.getTotalVertices() - 8;
           const pack = ids.filter((i) => i >= start);
           assert.equal(pack.length, lod === 2 ? 36 : 0);
           if (lod === 2) {
+            const positions = body.getPositionData(true);
             const joints = body.getVerticesData('matricesIndices');
             const weights = body.getVerticesData('matricesWeights');
             assert.equal(new Set(pack).size, 8);
             for (const id of new Set(pack)) {
               assert.ok(id < body.getTotalVertices());
+              const point = Vector3.FromArray(positions, id * 3);
+              assert.ok(Vector3.Distance(point, boundingSphere.center) < boundingSphere.radius);
               assert.equal(p.rig.bones.find((b) => b.getIndex() === joints[id * 4]).name, 'Bip01 Spine2');
               assert.equal(weights[id * 4], 1);
             }
