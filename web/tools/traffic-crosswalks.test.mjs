@@ -34,3 +34,35 @@ test('Rivera to Solano keeps the seeded pickup on a continuous path through the 
   }
   assert.ok(car.s > 10 && car.edge === edges[75]);
 });
+
+test('Rambla inside edge 29 stops in red and starts again at both daytime loads', (t) => {
+  for (const level of [1, 2]) {
+    const cars = replay(t, level);
+    const edge = sim.traffic.graph.edges[29];
+    const p = sim.people.people[8].path;
+    assert.equal(p.group, 1000);
+    const car = cars[57];
+    let stopped = false,
+      passed = false;
+    const { lights } = sim.traffic;
+    let previous;
+    for (let i = 1; i <= 1100; i++) {
+      sim.update(1 / 30, state, level, noon);
+      if (car.edge !== edge) continue;
+      const { x, y, heading, half } = car.body;
+      const dx = Math.cos(heading),
+        dy = Math.sin(heading);
+      const distance = (x + dx * half - p.x) * p.dir[1] - (y + dy * half - p.y) * p.dir[0];
+      const phase = lights.stateAt(p.x, p.y, [dx, dy], sim.clock);
+      if (phase === 'red' && car.v === 0 && Math.abs(distance - 3) < 0.1) stopped = true;
+      if (previous > 0 && distance <= 0) {
+        assert.equal(phase, 'green');
+        assert.ok(stopped);
+        passed = true;
+        break;
+      }
+      previous = distance;
+    }
+    assert.ok(passed, 'Rambla release at load ' + level);
+  }
+});

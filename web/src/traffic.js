@@ -425,6 +425,36 @@ function junctionKeys(graph, lights) {
   return keys;
 }
 
+// Some marked crossings lie inside an uninterrupted graph edge. Use
+// the opposing signal pair's midpoint and the same 3 m setback as the
+// painted crossing. Leave junctions and their queue locks at the nodes.
+function midblock(edge, forward, lights) {
+  for (const [id, group] of lights?.groups ?? []) {
+    if (id < 1000) continue;
+    let best = 10,
+      station;
+    for (let i = 1; i < edge.pts.length; i++) {
+      const [x, y] = edge.pts[i - 1];
+      const length = edge.lengths[i] - edge.lengths[i - 1];
+      if (!length) continue;
+      const dx = (edge.pts[i][0] - x) / length,
+        dy = (edge.pts[i][1] - y) / length;
+      const along = Geo.scalar.clamp((group.x - x) * dx + (group.y - y) * dy, 0, length);
+      const distance = Math.hypot(group.x - x - along * dx, group.y - y - along * dy);
+      if (distance >= best) continue;
+      best = distance;
+      station = edge.lengths[i - 1] + along;
+    }
+    // Node matching already handles the Rivera crossing. Require room
+    // for a full approach on either side of an interior stop.
+    if (!(station > 35 && station < edge.length - 35)) continue;
+    const s = forward ? station : edge.length - station;
+    const { dx, dy } = pointAt(edge, s, forward);
+    if (!group.heads.some((l) => -dx * Math.cos(l.heading) - dy * Math.sin(l.heading) > 0.9)) continue;
+    return { finish: group, end: group, dx, dy, stop: s - 3 };
+  }
+}
+
 // Precompute approach vectors from the last 12 m, not the last snapped
 // vertex (e.g. the Solano approach to Rivera jogs west at the very end).
 // A split boulevard crossing has two graph nodes but just one signal group.
@@ -461,7 +491,8 @@ function junctions(graph, lights) {
     )
       (edge.turnLead ??= [false, false])[+forward] = true;
     if (!gates.has(edge)) gates.set(edge, []);
-    gates.get(edge)[+forward] = { start, finish, end, from, dx, dy, line };
+    const crossing = midblock(edge, forward, lights);
+    gates.get(edge)[+forward] = { start, finish, end, from, dx, dy, line, crossing };
   }
   return gates;
 }

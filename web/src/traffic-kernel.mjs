@@ -125,11 +125,16 @@ export function trafficKernel(graph) {
         const car = cars[i],
           gate = gates.get(car.edge)?.[+car.forward];
         const half = halfLength(car);
-        const gap = gate
+        let gap = gate
           ? car.edge.length - car.s - Math.min(gate.line + half, car.edge.length * 0.8)
           : Infinity;
-        const near = gate && gate.start !== gate.finish && gap >= -1e-6 && gap <= 32;
-        const light = near && lights?.stateAt(gate.end.x, gate.end.y, [gate.dx, gate.dy], t);
+        const crossing = gate?.crossing;
+        const distance = crossing ? crossing.stop - car.s - half : Infinity;
+        const interior = distance >= -1e-6 && distance <= 32;
+        const approach = interior ? crossing : gate;
+        if (interior) gap = distance;
+        const near = gate && gate.start !== approach.finish && gap >= -1e-6 && gap <= 32;
+        const light = near && lights?.stateAt(approach.end.x, approach.end.y, [approach.dx, approach.dy], t);
         let limit = Math.min(constraint(car, player, dt), constraint(car, walker, dt, true));
         for (const bus of coaches) limit = Math.min(limit, constraint(car, bus, dt));
         // Driver in simulation/traffic.rs. No object identity crosses the boundary.
@@ -139,14 +144,14 @@ export function trafficKernel(graph) {
         rows[j + 2] = car.body?.half ?? (car.bus ? 6 : 2.4);
         rows[j + 3] = half;
         rows[j + 4] = gate ? key(gate.start) : 0;
-        rows[j + 5] = gate ? key(gate.finish) : 0;
+        rows[j + 5] = gate ? key(approach.finish) : 0;
         rows[j + 6] = gap;
-        rows[j + 7] = gate?.dx ?? 0;
-        rows[j + 8] = gate?.dy ?? 0;
+        rows[j + 7] = approach?.dx ?? 0;
+        rows[j + 8] = approach?.dy ?? 0;
         rows[j + 9] = Number(!!car.edge.major);
         rows[j + 10] = ranks.get(gate?.from) ?? 0;
         rows[j + 11] = light === 'red' ? 2 : light === 'yellow' ? 1 : 0;
-        rows[j + 12] = Number(!near || canClear(car, gate.end, fits));
+        rows[j + 12] = Number(!near || interior || canClear(car, gate.end, fits));
         rows[j + 13] = Number(!!car.yellowStop);
         rows[j + 14] = car.waitingAt ?? Infinity;
         rows[j + 15] = car.bus ? (car.boarding ?? Infinity) : Infinity;
