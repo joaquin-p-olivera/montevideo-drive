@@ -1,4 +1,5 @@
 import * as Geo from '../src/geometry/index.js';
+import { SHUTTER } from '../src/exterior.js';
 import { raceFronts } from '../src/velazco.js';
 import { riveraEast } from '../src/rivera-east.js';
 import { blocks, blockFronts, blockName } from '../src/buceo-blocks.js';
@@ -48,7 +49,8 @@ const ground = new Ground(city);
 const night = { value: 0 };
 const municipalVertices = city.arrays.sidewalk_pos.length / 3;
 const municipalIndices = city.arrays.sidewalk_idx.length;
-const meshes = solanoDetails(city, ground, night);
+const owners = new WeakMap();
+const meshes = solanoDetails(city, ground, night, owners);
 const canopy = meshes.find((m) => m.name === 'Diamantis canopy');
 assert.ok(canopy.material.transparent && !canopy.material.depthWrite);
 canopy.updateMatrixWorld();
@@ -122,7 +124,35 @@ assert.equal(kinds.filter((v) => v === 2).length, 96);
 assert.equal(kinds.filter((v) => v === 3).length, 215);
 assert.equal(kinds.filter((v) => v === 5).length, 202);
 assert.equal(kinds.filter((v) => v === 7).length, 1);
-assert.equal(kinds.filter((v) => v === 6).length, 588);
+// Mapillary 1501799793668940 shows the original corner shutter. The
+// Arrascaeta approach (1811779449156316) informs five estimated drops
+// replacing painted transoms on 745. Keep all 587 other shutters.
+const partOwners = owners.get(parts);
+const shutters = kinds.flatMap((kind, i) => (kind === SHUTTER ? [i] : []));
+assert.equal(shutters.length, 593);
+const verdiShutters = shutters.filter((i) => partOwners[i] === 745);
+assert.equal(shutters.length - verdiShutters.length, 587);
+// Centre along the wall, bottom, width, drop and thickness in millimetres.
+// Sort by bottom so reordering the instance stream does not affect the check.
+const profiles = verdiShutters.map((i) => {
+  const m = parts.instanceMatrix.array.subarray(i * 16, i * 16 + 16);
+  const width = Math.hypot(m[0], m[1], m[2]);
+  const bottom = m[13] - city.buildings[745][0] - m[5] / 2;
+  return [finish.getY(i) + width / 2, bottom, width, m[5], Math.hypot(m[8], m[9], m[10])].map((v) =>
+    Math.round(v * 1000)
+  );
+});
+assert.deepEqual(
+  profiles.sort((a, b) => a[1] - b[1]),
+  [
+    [680, 4540, 2870, 2090, 80], // original corner
+    [6580, 4750, 2790, 1880, 40],
+    [10870, 5420, 4650, 1210, 40],
+    [680, 8450, 2810, 1280, 40],
+    [680, 10790, 2810, 2040, 40],
+    [6580, 11410, 2790, 1420, 40],
+  ]
+);
 const grilles = meshes.at(-3),
   rails = meshes.at(-4);
 assert.equal(rails.count, 142);
