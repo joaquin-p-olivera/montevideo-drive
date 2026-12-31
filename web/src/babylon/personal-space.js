@@ -213,7 +213,9 @@ export function personalSpace() {
       const consume = Math.min(advance * 0.55, Math.max(0, along));
       u = x + b.ox - consume * c + correction * s;
       v = y + b.oy - consume * s - correction * c;
-      if (along < -0.01 || (along < 0.02 && Math.hypot(b.ox, b.oy) < 0.04) || !advance) b.returning = false;
+      // F refreshes the scene at dt=0. A refresh is not a stopped route.
+      if (along < -0.01 || (along < 0.02 && Math.hypot(b.ox, b.oy) < 0.04) || (dt > 0 && !advance))
+        b.returning = false;
     }
     b.routeX = x;
     b.routeY = y;

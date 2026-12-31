@@ -286,7 +286,17 @@ for (const hz of [30, 60, 120]) {
     for (let i = 0; i < 2 * hz && body.balance; i++) tick(walker);
     assert.equal(body.balance, null);
     assert.ok(body.returning && !body.wait);
-    tick(null);
+    // Play refreshes the scene synchronously on F, before the next timed step.
+    function toggle(player) {
+      space.begin(player, 0);
+      const current = space.place(npc, x, 0, 0, 0, 0);
+      space.end();
+      assert.equal(current, body);
+      assert.ok(current.returning);
+    }
+    toggle(null);
+    for (let i = 0; i < hz / 4; i++) tick(null);
+    toggle(walker);
     for (let i = 0; i < 1.6 * hz; i++) tick(walker);
     assert.ok(!body.returning && !body.wait);
     assert.ok(Math.hypot(body.ox, body.oy) < 0.04);
