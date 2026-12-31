@@ -5,7 +5,7 @@ import { attachStreetField, wallKinds, wallField, WallBounce } from './wall-boun
 import { RawTexture, Texture } from '@babylonjs/core';
 import { irradianceField } from '../irradiance-field.mjs';
 import { lampHeads } from '../prop-instances.js';
-import { lampProfile, lampLevel } from '../light-profile.mjs';
+import { lampProfile, lampLevel, smoothstep } from '../light-profile.mjs';
 import { shopSpill } from '../shop-spill.js';
 import { blendStreet } from './play-light.js';
 import { solar } from './solar.js';
@@ -33,6 +33,28 @@ export function groundCoords(group, ground) {
   }
 }
 
+// Beyond Solano the luminaires sit on one side of Rivera, 10–12 m from
+// the axis. Recover part of their diffuse skirt towards the opposite stop.
+// Work in survey metres once at bake time, before combining with shop spill.
+function riveraSkirt(scattered, nx, ny, w, h, cell) {
+  const c = Math.cos(0.559),
+    s = Math.sin(0.559);
+  const first = Math.max(0, Math.floor((w / 2 - 102) / cell)),
+    last = Math.min(nx, Math.ceil((w / 2 + 20) / cell));
+  for (let j = Math.max(0, Math.floor((h / 2 - 280) / cell)); j < ny; j++) {
+    const y = h / 2 - (j + 0.5) * cell - 192.99;
+    if (y < 0) break;
+    for (let i = first; i < last; i++) {
+      const x = (i + 0.5) * cell - w / 2 + 111.71;
+      const along = x * c + y * s;
+      const across = x * s - y * c;
+      const reach = smoothstep(along, 20, 38) * (1 - smoothstep(along, 120, 145));
+      const lane = 1 - smoothstep(Math.abs(across + 1), 4, 9);
+      scattered[j * nx + i] *= 1 + 1.1 * reach * lane;
+    }
+  }
+}
+
 export function streetPools(heads, { nx, ny, w, h, cell }, openings = [], focused = false) {
   const direct = new Float32Array(nx * ny),
     scattered = new Float32Array(nx * ny);
@@ -49,6 +71,7 @@ export function streetPools(heads, { nx, ny, w, h, cell }, openings = [], focuse
       }
     }
   }
+  if (focused) riveraSkirt(scattered, nx, ny, w, h, cell);
   const out = new Uint8Array(nx * ny * 4);
   // Reuse the WebGL aperture projection. Its warm and cool channels
   // are temporary, so no extra map or draw is needed at night.

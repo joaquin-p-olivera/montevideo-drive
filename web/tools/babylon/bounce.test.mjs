@@ -75,3 +75,27 @@ test('Play connects both sides of a long lamp interval without filling an unlit 
   assert.ok(red(0, 0) >= 15 && red(0, 0) < 28);
   assert.equal(red(0, 43), 0);
 });
+
+test('Rivera recovers only existing scattered light on the far side of Solano', () => {
+  const grid = { nx: 301, ny: 601, cell: 1, w: 301, h: 601 };
+  // Round the surveyed heads to texel centres. Translate the same street
+  // south for a control with the original Play attenuation.
+  const heads = [
+    [-107, 188],
+    [-75, 204],
+    [-55, 216],
+    [-34, 230],
+  ];
+  function field(offset) {
+    const lamps = heads.map(([x, y]) => [x, y + offset]);
+    const bytes = streetPools(lamps, grid, [], true);
+    return (x, y) => bytes[4 * ((300 - y - offset) * 301 + x + 150)];
+  }
+  const block = field(0);
+  const control = field(-200);
+  assert.ok(block(-64, 230) > control(-64, 230));
+  assert.ok(block(-64, 230) < block(-61, 225));
+  assert.ok(block(-61, 225) < block(-55, 216));
+  for (const [x, y] of [...heads, [-75, 237], [-95, 204]]) assert.equal(block(x, y), control(x, y));
+  assert.equal(block(-68, 247), 0);
+});
