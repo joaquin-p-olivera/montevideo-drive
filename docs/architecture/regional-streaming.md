@@ -125,3 +125,76 @@ with `regionalLab.move(580256, 6138151.6, [0, 10])` requests a wider plan,
 so the lab drops the upgrade and keeps the fixed base. **Cruce de Rivera**
 returns to the starting position. This package covers only the southern pair.
 The inspection does not change Play, vehicle physics or seam calibration.
+
+### Play staging probe (no mounting)
+
+With the same local southern fixture, from `web/` after `npm run build:runtime`
+and with Playwright Chromium installed, run:
+
+```sh
+node tools/babylon/rivera-audit.mjs "$RIVERA40"
+python tools/babylon/rivera-stage.py "$RIVERA40" /tmp/rivera-stage.json
+```
+
+The Python harness injects a temporary bundle only in its own local
+`play.html?test=1&renderer=webgl&riveraStage=1` session. The flag alone does
+nothing in the shipped game. The probe runs a separate Babylon NullEngine
+on the browser thread and never attaches the decoded GLBs to Play. The
+catalog and group manifests are verified before the timed samples.
+Control, valid group and damaged supplement share a stationary test view.
+The existing road calibration and the historical three-second test are unchanged.
+
+Each frame pair records milliseconds through submission and through the next
+animation callback. Four draws per case are a functional smoke test. Thread
+CPU time covers the whole case including Play. Heap deltas can include GC.
+Geometry bytes count distinct typed-array backing stores per GLB. The 179,016
+byte reservation covers encoded GLBs, excluding the harness, decoder, heap
+and GPU. Local intercepted responses cannot characterize network throughput.
+
+**Mount decision.** No anchor among the 486 props lies on the calibrated
+segment (X −94, Y 188.5–212). The closest is 5.245 m away. Both supplemental
+building bounds end south of Y 157. The following candidates fall within
+40 m horizontally of the segment and within its Y range. The position
+comparison uses the fitted Play inventory and same-type obstacle centers.
+
+| Regional ID prefix | Existing Play constraint |
+| --- | --- |
+| `624ee831` | The bin already has the authored marked kit and an on-foot obstacle. |
+| `cbce7613` | The ash is tree-297 with a tailored crown and collision trunk. |
+| `80c19c3e` | The lamp is 6 mm from a surveyed pole. Its head, pole and baked night lighting are coupled. |
+| `901df4aa` | The nearest tree trunk is 0.354 m away. |
+| `66f690f6` | The nearest tree trunk is 12.371 m away. |
+
+Before a visual trial, require an approved one-to-one mapping pinned to
+the world revision, GLB hash and Play core. Include the target survey ID,
+an independently measured Play contact height, orientation, footprint and
+clearance. GE must check the actual obstacle, door and road masks at the
+target. Reject authored kits, ambiguous matches and missing anchors.
+Never extend the seam correction to these sites.
+
+A future adapter would stage only approved nodes, keep the current root
+visible, then recheck the generation at the start of a render frame. A
+site-level callback must suppress the original in every LOD, shadow and
+reflection pass and return an undo handle before revealing the replacement.
+Abort, eviction or attach failure must release staged nodes and restore
+the original through that handle. QA should count visible instances in
+every transition frame and compare contact, entry access, lighting and
+driving traces under identical inputs. The current probe has no such handle.
+
+One local Chromium 160 WebGL 2 SwiftShader run at 800×450 took 17 warm-up
+draws to reach drained queues and three stable samples. The paused GT at
+3.5 s retained 1,113 meshes, 178 textures, 2,435,334 triangles and four
+contacts throughout. All cases ended with zero probe reservations, meshes
+and geometries. The following short samples include normal Play work.
+
+| Case | GLB decode ms | Stage including release ms | Thread CPU ms | Submit median ms | Next callback max ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control | 0 | 0.5 | 95.9 | 18.25 | 44.3 |
+| Valid | 85.0 + 61.3 + 3.0 | 397.9 | 680.4 | 19.85 | 14260.9 |
+| Corrupt third member | 50.7 + 24.2 | 159.6 | 216.2 | 24.85 | 3158.9 |
+
+A callback stall of 14.26 s extended far beyond the 398 ms staging interval.
+The software run does not isolate GPU queueing, GC or browser scheduling.
+No inference about hardware FPS or the cause of the stall is warranted.
+Even the first 85 ms decode merits a split-packet or off-thread feasibility
+check before any live render trial.
