@@ -874,13 +874,16 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             : [];
           if (prepareGame && ['gt', 'taxi'].includes(pilot.vehicle)) variants.push(pilot.rig.prepareTrails());
           if (prepareGame && pilot.rig.prepareMist) variants.push(pilot.rig.prepareMist());
-          const prime = () =>
+          const prime = () => {
+            // A frame may resolve just before recovery aborts the next pass.
+            signal?.throwIfAborted();
             prepareInstances(
               scene,
               paneStats ? () => paneStats.prime(draw, samples) : draw,
               prepareGame,
               variants
             );
+          };
           // Motion vectors require a second pass with previous matrices.
           const passes = motionAA ? 2 : 1;
           if (!prepareGame) {
