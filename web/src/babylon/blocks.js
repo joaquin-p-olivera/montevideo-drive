@@ -1,3 +1,4 @@
+import { crashEffects } from './crash-effects.js';
 import { wheelMist } from './wheel-mist.js';
 import { weatherCar, roadFilm } from './road-film.js';
 import { tyreTrails } from './tyre-trails.js';
@@ -150,6 +151,7 @@ export function rig(scene, pilot, texture) {
   chassis.rotationQuaternion = Quaternion.Identity();
   const wheels = [];
   const trails = tyreTrails(scene, pilot.ground, start.axles);
+  const debris = pilot.integral ? crashEffects(chassis) : null;
   const mist = pilot.integral ? wheelMist(scene, chassis, start.axles, pilot.ground) : null;
   for (const axle of [-1, 1])
     for (const side of [-1, 1]) {
@@ -182,6 +184,9 @@ export function rig(scene, pilot, texture) {
     chassis.position.set(x + 116, z - 15, 188 - y);
     weatherCar(scene, clock, player.wet);
     const film = roadFilm(scene);
+    film.damage = player.damage;
+    film.centerX = x + 116;
+    film.centerZ = 188 - y;
     film.heading = heading;
     film.speed = Math.abs(player.speed ?? 0);
     film.front = player.frontLoad ?? 0.5;
@@ -190,6 +195,7 @@ export function rig(scene, pilot, texture) {
     pilot.hero?.suspend?.(player);
     trails(player, clock);
     mist?.(player, clock);
+    debris?.(player, clock);
     // The dome follows continuously, independently of the 3 m tile updates.
     if (pilot.integral) {
       sky ??= scene.getMeshByName('sky');
@@ -199,7 +205,10 @@ export function rig(scene, pilot, texture) {
     for (const { node, side, axle } of wheels) {
       const corner = (axle > 0 ? 0 : 2) + (side < 0 ? 0 : 1);
       node.position.y =
-        start.radius - axle * side * (player.wheelTwist ?? 0) + (player.wheelAir?.[corner] ?? 0);
+        start.radius -
+        axle * side * (player.wheelTwist ?? 0) +
+        (player.wheelAir?.[corner] ?? 0) -
+        0.043 * (player.damage?.flats[corner] ?? 0);
       node.rotation.y = (axle > 0 ? (player.wheelAngle ?? steer * 0.43) : 0) + (side < 0 ? Math.PI : 0);
       const spin = axle < 0 ? (player.rearDistance ?? distance) : (player.frontDistance ?? distance);
       node.rotation.z = (-side * spin) / start.radius;

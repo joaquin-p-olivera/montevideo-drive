@@ -62,8 +62,8 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   // X progressively locks only the rear axle. Space keeps priority and
   // opposite throttle must still stop the vehicle before engaging reverse.
   const wet = profile.breakaway ? Math.max(0, Math.min(1, state.wet ?? 0)) : 0;
-  const { load } = state;
-  const traction = 1 - 0.34 * wet;
+  const { load, damage } = state;
+  const traction = (1 - 0.34 * wet) * (1 - 0.29 * (damage?.drag ?? 0));
   const support = (state.contacts ?? 4) / 4;
   const capacity = (load?.capacity ?? 1) * Math.max(0.05, support);
   if (!support) {
@@ -85,6 +85,8 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const pressure = state.pressure ?? 0;
   const lock = pressure + (Number(pulling) - pressure) * (1 - Math.exp(-dt * (pulling ? 12 : 8)));
   const force = pulling ? 0 : throttle;
+  const motor = state.automatic?.step(dt, state.v, force, brake, traction * capacity, load);
+  if (motor && damage) motor.thrust *= 1 - 0.71 * Math.max(0, (damage.engine - 0.55) / 0.45);
   let v = nextCarSpeed(
     state.v,
     dt,
@@ -93,16 +95,19 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
     profile,
     grade,
     traction * (brake ? capacity : 1 - 0.22 * (1 - capacity)),
-    state.automatic?.step(dt, state.v, force, brake, traction * capacity, load)
+    motor
   );
   const slide = state.slide ?? 0;
   const scrub = Math.abs(Math.sin(slide)) * 4.2;
-  const drag = scrub + (brake ? 0 : lock * 4.8 * traction);
+  const drag =
+    scrub +
+    (damage?.drag ?? 0) * 1.26 * Math.min(1, Math.abs(state.v) / 4) +
+    (brake ? 0 : lock * 4.8 * traction);
   v = Math.sign(v) * Math.max(0, Math.abs(v) - drag * dt) || 0;
   const reversing = state.automatic && state.steer * steerIn < 0;
   const steer = steering(state.steer, steerIn, v, dt, profile.steerRate * (reversing ? 0.81 : 1));
   const speed = Math.abs(v);
-  const wheelAngle = (steer * 0.51) / (1 + (speed / 12) ** 2);
+  const wheelAngle = (steer * 0.51 + (damage?.pull ?? 0)) / (1 + (speed / 12) ** 2);
   // Bicycle geometry at parking speed. Braking consumes some of the same
   // tyre grip as cornering, and yaw takes time to build and unwind.
   const decel = dt > 0 ? Math.max(0, (Math.abs(state.v) - speed) / dt) : 0;

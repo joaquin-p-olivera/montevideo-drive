@@ -159,6 +159,7 @@ export function createDrive(city, ground, start, integral = false) {
       wheelAir: car.corners?.offsets.slice(),
       contacts: car.corners?.contacts,
       bump: car.corners?.shock,
+      damage: car.impact?.damage,
       impact: car.impact?.energy,
       scrape: car.impact?.scrape,
       spin: car.impact?.spin,

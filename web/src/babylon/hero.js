@@ -1,3 +1,4 @@
+import { crumple } from './crumple.js';
 import { inletVanes } from './coach-detail.js';
 import { tyreShade } from './tyre-shade.js';
 import { brakes } from './brakes.js';
@@ -62,7 +63,7 @@ function glazing(mat) {
   mat.backFaceCulling = true;
 }
 
-function mount(pilot, root, triangles, front, rear) {
+function mount(pilot, root, triangles, front, rear, doors) {
   // Only the sprung body pivots at hub height. Wheel transforms and the
   // underbody contact remain in the unsprung, road-aligned local frame.
   const shell = new TransformNode('Suspension', root.getScene());
@@ -76,13 +77,17 @@ function mount(pilot, root, triangles, front, rear) {
       ? brakes(root, pilot.vehicle === 'taxi')
       : null;
   const patches = calipers ? tyreShade(root, pilot.start.axles) : null;
+  const blink = indicators(shell, front, rear, pilot.vehicle === 'taxi');
+  // Include both the indicator strips and articulated door panels in the rest pose.
+  if (doors) for (const door of doors) door.parent = shell;
+  const crash = crumple(shell, pilot.vehicle === 'taxi', pilot.vehicle === 'gt' || pilot.vehicle === 'taxi');
   function suspend(player) {
+    crash(player.damage);
     patches?.(player);
     shell.position.y = player.bodyLift ?? 0;
     shell.rotation.set(player.bodyRoll ?? 0, 0, player.bodyPitch ?? 0);
     lighting(player);
   }
-  const blink = indicators(shell, front, rear, pilot.vehicle === 'taxi');
   let mode = 'auto',
     automatic = false,
     stopping = false;
@@ -148,9 +153,8 @@ export async function installHero(scene, pilot, shadow) {
       await assetBytes('./models/elysee-taxi.glb'),
       !!pilot.urban
     );
-    const hero = mount(pilot, root, triangles, front, rear);
+    const hero = mount(pilot, root, triangles, front, rear, doors);
     if (doors) {
-      for (const door of doors) door.parent = hero.shell;
       hero.doors = doors;
       hero.steering = steering;
     }
