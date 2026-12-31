@@ -29,10 +29,11 @@ export function pairIndex(value, key) {
   if (!/^(?:[0-9]|1[0-5])$/.test(value)) return null;
   return Number(value) * 2 + Number(key === 'resident');
 }
-export function dress(scene, person, { entry, materials, pack, manual }) {
-  const omitIndices = entry.wear.includes('pack')
-    ? 0
-    : (pack.doc.meshes[0].primitives[0].extras.packIndexCount ?? 0);
+export function dress(scene, person, { entry, materials, pack, manual, detachedPack = false }) {
+  const omitIndices =
+    !detachedPack && (entry.wear.includes('pack') || entry.wear.includes('roll'))
+      ? 0
+      : (pack.doc.meshes[0].primitives[0].extras.packIndexCount ?? 0);
   if (omitIndices) {
     const triangles = entry.triangles.slice();
     triangles[2] -= omitIndices / 3;

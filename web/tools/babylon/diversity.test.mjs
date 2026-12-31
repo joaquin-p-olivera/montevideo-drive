@@ -89,26 +89,33 @@ test('published cast shares one atlas per group and keeps its animated rig throu
       ]) {
         assert.equal(p.detail(distance), lod);
         assert.equal(p.stats().triangles, entry.triangles[lod]);
-        if (entry.key === 'm01' || entry.key === 'f08') {
-          const lucia = entry.key === 'f08';
+        const packs = {
+          m01: [[7440, 3125, 911], 1.1431334, 0.02608, -0.14381258, -0.351],
+          f08: [[8276, 3523, 1053], 1.07342715, -0.013322, -0.18462214, -0.33968228],
+          m05: [[7836, 3263, 934], 1.1379093, 0.01984465, -0.16410519, -0.36],
+        };
+        if (packs[entry.key]) {
+          const [triangles, radius, z, near, far] = packs[entry.key];
+          const roll = entry.key === 'm05';
+          const vertices = roll ? 20 : 8;
           assert.equal(p.assets.meshes.filter((m) => m.skeleton).length, 2);
-          assert.equal(p.accessories.length, 1);
-          assert.equal(p.stats().triangles, (lucia ? [8276, 3523, 1053] : [7440, 3125, 911])[lod]);
+          assert.equal(p.accessories.length, roll ? 2 : 1);
+          assert.equal(p.stats().triangles, triangles[lod]);
           // Original rig sphere at all LODs, pack box only in the far stream.
           const { boundingSphere, boundingBox } = body.getBoundingInfo();
-          assert.ok(Math.abs(boundingSphere.radius - (lucia ? 1.07342715 : 1.1431334)) < 1e-5);
-          assert.ok(Math.abs(boundingSphere.center.z - (lucia ? -0.013322 : 0.02608)) < 1e-5);
-          const [near, far] = lucia ? [-0.18462214, -0.33968228] : [-0.14381258, -0.351];
+          assert.ok(Math.abs(boundingSphere.radius - radius) < 1e-5);
+          assert.ok(Math.abs(boundingSphere.center.z - z) < 1e-5);
           assert.ok(Math.abs(boundingBox.minimum.z - (lod === 2 ? far : near)) < 1e-5);
           const ids = body.getIndices();
-          const start = body.getTotalVertices() - 8;
+          const start = body.getTotalVertices() - vertices;
           const pack = ids.filter((i) => i >= start);
-          assert.equal(pack.length, lod === 2 ? 36 : 0);
+          assert.equal(pack.length, lod === 2 ? (roll ? 96 : 36) : 0);
           if (lod === 2) {
+            assert.equal(pack.filter((i) => i >= start + 8).length, roll ? 60 : 0);
             const positions = body.getPositionData(true);
             const joints = body.getVerticesData('matricesIndices');
             const weights = body.getVerticesData('matricesWeights');
-            assert.equal(new Set(pack).size, 8);
+            assert.equal(new Set(pack).size, vertices);
             for (const id of new Set(pack)) {
               assert.ok(id < body.getTotalVertices());
               const point = Vector3.FromArray(positions, id * 3);
@@ -150,7 +157,16 @@ test('published cast shares one atlas per group and keeps its animated rig throu
   }
   const rest = await restingRicardo(scene);
   assert.equal(rest.actor.entry.name, 'Ricardo');
-  assert.equal(rest.pack.parent, rest.root);
+  // Resting Ricardo shares the rig, but leaves the bag beside his mattress.
+  for (const lod of [0, 1, 2, 1, 0]) {
+    rest.actor.detail(40, lod);
+    const body = rest.actor.assets.meshes.find((m) => m.material?.name === 'body');
+    assert.equal(rest.actor.stats().triangles, [7836, 3263, 902][lod]);
+    assert.ok(body.getIndices().every((i) => i < body.getTotalVertices() - 20));
+    assert.ok(Math.abs(body.getBoundingInfo().minimum.z + 0.16410519) < 1e-5);
+    assert.equal(rest.pack.parent, rest.root);
+    assert.equal(rest.pack.isEnabled(false), lod < 2);
+  }
   const get = await catalog(scene);
   const commuter = await loadCivilian(scene, 'commuter', null, await get(31));
   const select = nearWalkers(scene, { commuter, resident: { ...rest.actor, rest } });

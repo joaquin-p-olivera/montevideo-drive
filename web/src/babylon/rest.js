@@ -15,7 +15,7 @@ export async function restingRicardo(scene) {
   const get = await catalog(scene);
   const look = await get(27);
   if (look.entry.key !== 'm05') throw Error('Missing Ricardo in the cast');
-  const actor = await loadCivilian(scene, 'resident', null, look);
+  const actor = await loadCivilian(scene, 'resident', null, { ...look, detachedPack: true });
   const root = new Mesh('Descanso', scene);
   const cloth = new StandardMaterial('Lona', scene);
   cloth.specularColor.set(0.035, 0.035, 0.035);
