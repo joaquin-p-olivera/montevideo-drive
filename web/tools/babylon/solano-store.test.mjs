@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from '@babylonjs/core';
+import { cornerDisplays } from '../../src/rivera-lab/corner-returns.js';
 import { bayAnchor, cutBay } from '../../src/rivera-lab/solano-bay.js';
 import { shopTier, shopPoint, fitFoot, footElevation } from '../../src/babylon/solano-store.js';
 import { dominant, storePanel } from '../../src/babylon/shop-mirror.js';
@@ -81,4 +82,26 @@ test('the staged kits keep the agreed bounds, panel depths and primitive budget'
         ['Shell', 'Pane']
       );
     }
+});
+
+test('Solano 879 groups the same stock without repeating a three-pack sequence across shelves', () => {
+  const width = Math.hypot(91.7 - 80.2, 15.2 - 13.9);
+  const rows = new Map();
+  const counts = new Map();
+  function record(u, y, depth, w, h, d, color) {
+    if (d !== 0.058) return;
+    const pane = Math.floor(((u - 0.12) * 6) / (width - 0.24));
+    const key = pane + '/' + y;
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key).push(color);
+    counts.set(color, (counts.get(color) ?? 0) + 1);
+  }
+  cornerDisplays((...args) => cutBay(record, ...args), width, true);
+  assert.equal(rows.size, 8);
+  assert.deepEqual([...counts.values()].sort(), [6, 7, 8, 8, 8, 9]);
+  const sequences = new Set();
+  for (const colors of rows.values()) {
+    for (let i = 2; i < colors.length; i++) sequences.add(colors.slice(i - 2, i + 1).join('/'));
+  }
+  assert.equal(sequences.size, 30);
 });

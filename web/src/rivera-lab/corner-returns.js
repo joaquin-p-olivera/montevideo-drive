@@ -147,6 +147,28 @@ export function residentialBay(box, w) {
   box(w / 2, 1.24, 1.437, w, 0.55, 0.18, 0x4d4940, STONE);
 }
 
+// Solano 879, lower then upper shelf, ordered along the wall. Pair
+// neighbouring packs by finish without changing their dimensions. The
+// coffee bay clips panes 1 and 2 and the first four packs of pane 3.
+const solanoStock = {
+  0: [
+    [0, 0, 1, 4, 2, 2],
+    [4, 3, 3, 5, 1, 5],
+  ],
+  3: [
+    [3, 4, 5, 0, 1, 1, 0],
+    [2, 3, 4, 5, 2, 2, 3],
+  ],
+  4: [
+    [0, 0, 5, 3, 3, 1, 1],
+    [4, 4, 2, 0, 5, 5, 2],
+  ],
+  5: [
+    [3, 3, 4, 4, 1, 0, 0],
+    [2, 2, 5, 5, 3, 1, 2],
+  ],
+};
+
 // The Laika glazing sits behind a red vinyl band and a deep soffit in
 // frame 1394730875792148. Stock, shelving and shutter drops are estimates.
 // Keep the central cut entrance and its door sweep clear.
@@ -165,7 +187,8 @@ export function cornerDisplays(box, w, side) {
         const u = center + ((0.5 + k - n * 0.5) * (pitch - 0.22)) / n;
         const tone = (k * 7 + i * 3 + row * 5) % stock.length;
         const size = (pitch - 0.29) / n;
-        box(u, y, offset - 0.016, size, 0.24 + 0.025 * tone, 0.058, stock[tone], PLASTER);
+        const finish = side ? (solanoStock[i]?.[row][k] ?? tone) : tone;
+        box(u, y, offset - 0.016, size, 0.24 + 0.025 * tone, 0.058, stock[finish], PLASTER);
         box(u, y + 0.075, offset + 0.019, size * 0.8, 0.065, 0.016, 0xa1967c, PLASTER);
       }
       box(center, y - 0.055, offset, pitch - 0.12, 0.056, 0.084, bronze, METAL);
