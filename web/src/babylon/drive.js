@@ -50,7 +50,13 @@ export function createDrive(city, ground, start, integral = false) {
     keys: new Set(),
     consumeLook() {},
     down: Input.prototype.down,
-    axis: Input.prototype.axis,
+    axis(negative, positive) {
+      // Opposing pedals mean normal braking. Recheck direction every
+      // physics tick so a stop mid-frame cannot engage the other gear.
+      if (negative.includes('KeyS') && this.down(...negative) && this.down(...positive))
+        return -Math.sign(car.v) || 0;
+      return Input.prototype.axis.call(this, negative, positive);
+    },
   };
 
   // Keep the contact list independent from the traffic population. The
@@ -98,11 +104,14 @@ export function createDrive(city, ground, start, integral = false) {
       car.vehicles.push(...traffic);
     }
     input.keys = keys;
+    const forward = input.down('KeyW', 'ArrowUp');
+    const back = input.down('KeyS', 'ArrowDown');
     braking =
       keys.has('Space') ||
       ((car.drive || car.profile.breakaway > 0) && keys.has('KeyX')) ||
-      (car.v > 0.2 && (keys.has('KeyS') || keys.has('ArrowDown'))) ||
-      (car.v < -0.2 && (keys.has('KeyW') || keys.has('ArrowUp')));
+      (forward && back) ||
+      (car.v > 0.2 && back) ||
+      (car.v < -0.2 && forward);
     collided = false;
     physicsAdvanced = false;
     elapsed += Math.min(1, Math.max(0, dt));
