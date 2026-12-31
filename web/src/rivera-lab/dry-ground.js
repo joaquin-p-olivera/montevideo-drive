@@ -190,13 +190,39 @@ export class DryGround extends CityMaterial {
           surfaceAlbedo*=mix(vec3f(1.),finish,weight${this.damage ? '*(1.-walkMortar)' : ''});
         }
       }`,
+      ...(finish === slabs && {
+        // A thin film follows the tile faces. Recessed joints break the
+        // highlight, including at grazing angles. Antialias in tile space.
+        // No tile pattern is projected onto the Donizetti repair.
+        CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+        #ifdef ALBEDO
+        {
+          let pavingUV: vec2f = fragmentInputs.vAlbedoUV*18.;
+          let filterUV: vec2f = max(vec2f(.001),fwidth(pavingUV));
+          let distanceUV: vec2f = abs(fract(pavingUV+.5)-.5);
+          let seamUV: vec2f = (1.-smoothstep(vec2f(.005),.036+filterUV,distanceUV))*.052/(.052+filterUV);
+          let infillMask: f32 = ${this.damage ? 'walkMortar' : '0.'};
+          let groutUV: f32 = max(seamUV.x,seamUV.y)*(1.-infillMask);
+          let filmWeight: f32 = 1.-uniforms.dryFinish;
+          let glossGain: f32 = mix(1.,.57-.49*groutUV-.35*infillMask,filmWeight);
+          finalDiffuse *= 1.-.4*groutUV*filmWeight;
+          #ifdef REFLECTION
+            finalIrradiance *= 1.-.4*groutUV*filmWeight;
+            finalRadianceScaled *= glossGain;
+          #endif
+          #ifdef SPECULARTERM
+            finalSpecularScaled *= glossGain;
+          #endif
+        }
+        #endif`,
+      }),
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `{
         ${footprint}
         metallicRoughness.g=mix(metallicRoughness.g,clamp(metallicRoughness.g,${lo},${hi}),weight);
         ${
           this.damage
             ? `
-        metallicRoughness.g=mix(metallicRoughness.g,mix(.39,.81,uniforms.dryFinish),walkMortar);
+        metallicRoughness.g=mix(metallicRoughness.g,mix(.66,.81,uniforms.dryFinish),walkMortar);
         #if defined(REFLECTIVITY) && defined(AOSTOREINMETALMAPRED)
         outParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor,vec3f(.94),walkMortar);
         #endif

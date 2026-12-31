@@ -272,8 +272,8 @@ export function dampPaving(materials, wet, play = false) {
     // The sidewalk uses the existing tile roughness map. Broaden the sky
     // reflection across worn faces while keeping grout and kerbs matte.
     const tile = play && kind === 'sidewalk';
-    mat.roughness = mix(0.94, tile ? 0.43 : path ? 0.56 : 0.73);
-    if (tile) mat.environmentIntensity = mix(1, 1.56);
+    mat.roughness = mix(0.94, tile ? 0.645 : path ? 0.56 : 0.73);
+    if (tile) mat.environmentIntensity = mix(1, 1.06);
     mat.metallic = 0;
   }
 }

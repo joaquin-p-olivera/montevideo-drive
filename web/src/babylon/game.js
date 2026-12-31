@@ -1,6 +1,7 @@
 import { prepareTraffic } from '../traffic-kernel.mjs';
 import { freePlayWatch, observedView } from './solano-watch.js';
 import { preparePlay, prepareSolano } from './solano-review.js';
+import { weatherReview } from './weather-transition.js';
 import { frameCheck, firstView } from './frame-check.js';
 import { recoveryURL } from '../../public/launch.mjs';
 import { honk, reactionFrame, resetReactions } from './pedestrian-reactions.mjs';
@@ -171,6 +172,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const keys = new Set(),
     limiter = cadence();
   const sound = (session.sound = drivingAudio(drive.car, drive.input, sim.traffic));
+  const reviewWeather = test && params.get('route') === 'weather' ? weatherReview() : null;
   let playing = false,
     queued = false,
     last,
@@ -309,7 +311,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     monitor?.afterDraw();
   }
   function schedule() {
-    if (!paused() && !queued && (!test || manual)) {
+    if (!paused() && !queued && (!test || manual || (reviewWeather && !reviewWeather.done))) {
       queued = true;
       requestAnimationFrame(watch ? monitoredDraw : draw);
     }
@@ -426,6 +428,15 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     if (settings.adaptive && scale.update((now - last) / 1000, session.cap)) resize();
     last = now;
     if (watch) stage = 'Simulación';
+    reviewWeather?.advance(
+      dt,
+      keys,
+      (value) => {
+        el('weather').value = value;
+        changeWeather(value);
+      },
+      explore.state()
+    );
     advance(dt);
     const simulationMs = run || watch ? performance.now() - start : 0;
     if (watch) stage = 'Dibujo';
@@ -558,14 +569,15 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
       engine.carDetail(settings.carDetail);
     });
   }
-  select('weather', [], settings.storm ? 'rain' : session.weather, (v) => {
+  function changeWeather(v) {
     Object.assign(settings, weatherFlags(v));
     // The launch screen has no simulation clock. Select its initial sky
     // immediately, then use the same weight for the road and the mirror.
     engine.style(settings, playing);
     engine.wet(settings.wet);
     updateTime(settings.hour);
-  });
+  }
+  select('weather', [], settings.storm ? 'rain' : session.weather, changeWeather);
   if (!webgl && settings.stablePlay && !settings.solano) {
     const toggleAA = document.createElement('button');
     toggleAA.textContent = 'TAA · reinicia la vista';
@@ -731,6 +743,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   el('status').textContent = continuing
     ? 'Tu partida en Buceo'
     : 'WASD o flechas para conducir · Esc para configurar';
+  if (reviewWeather) el('status').textContent = 'Prueba automática de lluvia · Recargá para repetir';
   if (glassWalk) el('status').textContent = 'Solano López · Caminá con W hacia ACTITUD y mirá la vidriera.';
   if (compatible) el('status').textContent += ' · ' + el('backend').textContent;
   el('fresh').hidden = !continuing;
@@ -759,6 +772,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
     // importing its measurement or reporting UI into the game.
     let follow;
     window.study = {
+      reviewWeather,
       // Step real input without a chase render when the review uses sim.view.
       tick(dt) {
         if (!paused()) advance(dt);
