@@ -1,0 +1,17 @@
+{
+  "id": "buceo-solano-beach-access",
+  "crs": "EPSG:5382",
+  "worldXY": [580445.4, 6137895.4],
+  "owner": "x1_y-9",
+  "direction": [0.491, -0.871],
+  "widthM": 5.4,
+  "pathM": 8.6,
+  "runM": 7.4,
+  "nominalRiseM": 0.17,
+  "source": {
+    "path": "web/src/beach.js",
+    "revision": "7ecc894e8c44723c229c84070e9dbd29fbba3689",
+    "buceoXY": [95.4, -54.6],
+    "basis": "Manual fit to IM 2024 orthophoto at Solano López. Elevations depend on sidewalk and terrain."
+  }
+}

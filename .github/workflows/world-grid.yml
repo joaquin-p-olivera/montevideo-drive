@@ -6,6 +6,11 @@ on:
       - 'pipeline/world_grid.py'
       - 'pipeline/test_world_grid.py'
       - 'pipeline/config.py'
+      - 'pipeline/place_reference.py'
+      - 'pipeline/reference/places/buceo-solano-beach-access.json'
+      - 'pipeline/urban_tests/test_beach_access_reference.py'
+      - 'web/src/beach.js'
+      - 'web/public/assets/props.json'
       - 'web/src/world/**'
       - 'web/tools/check-world-grid.mjs'
       - '.github/workflows/world-grid.yml'
@@ -30,3 +35,6 @@ jobs:
           python -m unittest discover -s pipeline -p test_world_grid.py
           python pipeline/world_grid.py --bbox 579800 6137450 580900 6138450 --out /tmp/buceo-tile-plan.json
           node web/tools/check-world-grid.mjs /tmp/buceo-tile-plan.json
+      - name: Check Solano beach access reference
+        working-directory: pipeline
+        run: python -m unittest -v urban_tests.test_beach_access_reference
