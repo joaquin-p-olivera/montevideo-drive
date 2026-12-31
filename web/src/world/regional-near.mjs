@@ -59,10 +59,11 @@ export async function loadNearIndex(url, catalog, expected) {
 
 export async function loadGroups(task, signal, load) {
   const groups = [];
+  const grouped = task.layer === 'near' || task.layer === 'rivera40';
   try {
-    for (const asset of task.layer === 'near' ? task.asset.members : [task.asset]) {
+    for (const asset of grouped ? task.asset.members : [task.asset]) {
       signal.throwIfAborted();
-      const name = task.layer === 'near' ? task.key + '/' + asset.name : task.key;
+      const name = grouped ? task.key + '/' + asset.name : task.key;
       groups.push(await load(asset, name));
       signal.throwIfAborted();
     }

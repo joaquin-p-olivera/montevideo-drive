@@ -10,6 +10,15 @@ import {
   LoadAssetContainerAsync,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF/index.js';
+import {
+  checkedBytes,
+  crossing,
+  groupKey,
+  readRiveraCatalog,
+  readRiveraGroup,
+  RiveraInspection,
+  syncRiveraProps,
+} from './rivera-inspection.mjs';
 import { labExit } from './regional-lab-exit.mjs';
 import { StreamManager } from './streaming.mjs';
 import { loadNearIndex, loadGroups } from './regional-near.mjs';
@@ -19,9 +28,11 @@ const status = document.querySelector('#status');
 const output = document.querySelector('#position');
 const buttons = document.querySelector('#tiles');
 const params = new URLSearchParams(location.search);
-const radius = params.has('radius') ? Number(params.get('radius')) : 80;
+const inspect = params.has('test') && params.get('rivera40') === '1';
+const radius = inspect ? 40 : params.has('radius') ? Number(params.get('radius')) : 80;
 const url = new URL('./world.json', location.href);
 let manager, renderer, scene, camera, origin, east, north, revision;
+let inspectionError;
 let altitude = 75;
 let heading = 0; // north-facing
 const keys = new Set();
@@ -62,6 +73,9 @@ function show(s) {
   const ready =
     s.loaded.length === s.desired.length && s.pending.length === 0 && !Object.keys(s.errors).length;
   status.textContent = [
+    inspectionError,
+    inspect && !manager.inside ? 'Fuera del recorte Rivera · base fija' : '',
+    inspect && s.loaded.includes(groupKey) ? 'Rivera · variante PE activa' : '',
     s.missing ? 'Sin sector disponible en esta posición' : 'Sector: ' + s.owner,
     'Sectores activos: ' +
       s.active.length +
@@ -86,9 +100,18 @@ function show(s) {
 async function start() {
   const res = await fetch(url, { cache: 'no-cache' });
   if (!res.ok) throw new Error('No se pudo leer el catálogo: HTTP ' + res.status);
-  const catalog = await res.json();
+  const catalog = inspect ? await readRiveraCatalog(res) : await res.json();
+  const assetRoot = inspect ? new URL('./selection/', url) : url;
+  let upgrade;
+  if (inspect) {
+    try {
+      upgrade = await readRiveraGroup(await fetch(new URL('selection.json', assetRoot)), catalog);
+    } catch (error) {
+      inspectionError = 'Rivera · solo base: ' + error.message;
+    }
+  }
   revision = catalog.revision;
-  const near = params.has('near') ? await loadNearIndex(url, catalog, params.get('near')) : null;
+  const near = !inspect && params.has('near') ? await loadNearIndex(url, catalog, params.get('near')) : null;
   if (!catalog.tiles?.length) throw new Error('No hay sectores disponibles');
   const canvas = document.createElement('canvas');
   canvasContainer.append(canvas);
@@ -106,19 +129,13 @@ async function start() {
   sky.intensity = 1.25;
   const sun = new DirectionalLight('sun', new Vector3(100, -150, -80).normalize(), scene);
   sun.intensity = 1.8;
-  manager = new StreamManager(
+  const Manager = inspect ? RiveraInspection : StreamManager;
+  manager = new Manager(
     catalog,
     {
       async load(task, signal) {
         return loadGroups(task, signal, async (asset, name) => {
-          const r = await fetch(new URL(asset.path, url), { signal });
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          const bytes = await r.arrayBuffer();
-          if (bytes.byteLength !== asset.bytes) throw new Error('Tamaño inesperado');
-          const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) =>
-            x.toString(16).padStart(2, '0')
-          ).join('');
-          if (sha !== asset.sha256) throw new Error('Checksum incorrecto');
+          const bytes = await checkedBytes(await fetch(new URL(asset.path, assetRoot), { signal }), asset);
           signal.throwIfAborted();
           const container = await LoadAssetContainerAsync(new Uint8Array(bytes), scene, {
             pluginExtension: '.glb',
@@ -130,7 +147,7 @@ async function start() {
           }
           group.container = container;
           group.name = name;
-          group.metadata = { origin: task.tile.origin };
+          group.metadata = { origin: task.layer === groupKey ? asset.origin : task.tile.origin };
           if (task.layer === 'terrain')
             for (const material of container.materials)
               material.albedoColor?.copyFrom(Color3.FromHexString('#8f967e'));
@@ -143,6 +160,7 @@ async function start() {
           group.container.addAllToScene();
           groups.add(group);
         }
+        if (inspect) syncRiveraProps(groups);
         refreshShell(resource.owner);
       },
       visibility(resource, task) {
@@ -153,21 +171,35 @@ async function start() {
       },
       dispose(resource) {
         for (const group of resource.groups) disposeTree(group);
+        if (inspect) syncRiveraProps(groups);
         refreshShell(resource.owner);
       },
       change: show,
     },
-    { radius, near }
+    inspect ? upgrade : { radius, near }
   );
-  const first = catalog.tiles[0];
+  const first = inspect ? manager.tiles.get('x1_y-8') : catalog.tiles[0];
+  if (inspect) {
+    const toggle = document.createElement('button');
+    toggle.textContent = 'Variante PE de Rivera';
+    toggle.disabled = !upgrade;
+    toggle.setAttribute('aria-pressed', String(!!upgrade));
+    toggle.onclick = () => {
+      manager.selectGroup(!manager.enabled);
+      toggle.setAttribute('aria-pressed', String(manager.enabled));
+    };
+    buttons.append(toggle);
+  }
   origin = [...first.origin];
-  for (const tile of catalog.tiles) {
+  for (const tile of inspect ? [first] : catalog.tiles) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.id = tile.id;
-    b.textContent = tile.id;
+    b.textContent = inspect ? 'Cruce de Rivera' : tile.id;
     b.addEventListener('click', () =>
-      move((tile.bounds[0] + tile.bounds[2]) / 2, (tile.bounds[1] + tile.bounds[3]) / 2)
+      inspect
+        ? move(...crossing)
+        : move((tile.bounds[0] + tile.bounds[2]) / 2, (tile.bounds[1] + tile.bounds[3]) / 2)
     );
     buttons.append(b);
   }
@@ -191,7 +223,8 @@ async function start() {
     if (e.persisted) location.reload();
   });
   resize();
-  move((first.bounds[0] + first.bounds[2]) / 2, (first.bounds[1] + first.bounds[3]) / 2);
+  if (inspect) move(...crossing);
+  else move((first.bounds[0] + first.bounds[2]) / 2, (first.bounds[1] + first.bounds[3]) / 2);
   document.querySelector('#revision').textContent = revision.slice(0, 12);
   let prev = performance.now(),
     wasMoving = false;
@@ -236,12 +269,21 @@ async function start() {
             },
           ])
         ),
-        hiddenShells: [...groups].filter((g) => !g.isEnabled()).map((g) => g.name),
+        ...(inspect
+          ? {
+              hiddenProps: [...groups]
+                .filter((g) => g.name.endsWith('/props') && !g.isEnabled())
+                .map((g) => g.name),
+            }
+          : {}),
+        hiddenShells: [...groups]
+          .filter((g) => !g.isEnabled() && g.name.endsWith('/buildings'))
+          .map((g) => g.name),
         geometries: scene.getGeometries().length,
         triangles: scene.getActiveIndices() / 3,
         drawCalls: renderer._drawCalls.current,
         visibleBuildingIds: [...groups]
-          .filter((g) => g.name.endsWith('/buildings'))
+          .filter((g) => g.name.endsWith('/buildings') || (inspect && g.name.endsWith('/fallbackBuildings')))
           .flatMap((g) =>
             g
               .getChildren()

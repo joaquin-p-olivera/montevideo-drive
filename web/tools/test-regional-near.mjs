@@ -3,6 +3,14 @@ import { test } from 'node:test';
 import { worldGrid, tileBounds } from '../src/world/grid.mjs';
 import { StreamManager, planSelection, validateCatalog } from '../src/world/streaming.mjs';
 import { nearIndex, loadGroups, loadNearIndex } from '../src/world/regional-near.mjs';
+import {
+  checkedBytes,
+  crossing,
+  groupKey,
+  readRiveraGroup,
+  RiveraInspection,
+  syncRiveraProps,
+} from '../src/world/rivera-inspection.mjs';
 
 const sha = 'c'.repeat(64);
 const id = 'x0_y0';
@@ -125,4 +133,149 @@ test('evict and restore detail while leaving an adjacent base resident', async (
   assert.equal(manager.snapshot().residentAndReservedBytes, 700);
   manager.close();
   assert.equal(manager.snapshot().residentAndReservedBytes, 0);
+});
+
+// The independent southern inspection keeps its original roots resident.
+const south = {
+  ...catalog,
+  tiles: [0, 1].map((x) => {
+    const bounds = tileBounds(x, -8);
+    return {
+      ...catalog.tiles[0],
+      id: 'x' + x + '_y-8',
+      index: [x, -8],
+      origin: [bounds[0], bounds[1], 0],
+      bounds,
+    };
+  }),
+};
+const group = {
+  revision: sha,
+  bytes: 300,
+  members: ['x0_y-8/props', 'x1_y-8/props', 'x1_y-8/fallbackBuildings'].map((name) => ({ name, bytes: 100 })),
+};
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+function inspection(maxBytes, prepare = () => {}, mount = () => {}) {
+  const live = new Set(),
+    released = [];
+  const manager = new RiveraInspection(
+    south,
+    {
+      load(task, signal) {
+        return loadGroups(task, signal, async (asset, name) => {
+          if (task.layer === groupKey) await prepare(asset.name);
+          return {
+            name,
+            enabled: true,
+            setEnabled(value) {
+              this.enabled = value;
+            },
+            container: {
+              dispose() {
+                released.push(name);
+              },
+            },
+          };
+        });
+      },
+      attach(resource) {
+        for (const root of resource.groups) {
+          mount(root.name);
+          live.add(root);
+        }
+        syncRiveraProps(live);
+      },
+      dispose(resource) {
+        for (const root of resource.groups) {
+          live.delete(root);
+          root.container.dispose();
+        }
+        syncRiveraProps(live);
+      },
+    },
+    group,
+    maxBytes
+  );
+  manager.update(...crossing);
+  return { manager, live, released };
+}
+
+test('Rivera reserves all members on top of the base and leaves the original roots intact', async () => {
+  assert.throws(() => new RiveraInspection(south, {}, { ...group, revision: 'bad' }), /revision/);
+  const short = inspection(1099);
+  await flush();
+  assert.equal(short.manager.snapshot().residentAndReservedBytes, 800);
+  assert.equal(short.live.size, 8);
+  short.manager.close();
+  const gate = Promise.withResolvers();
+  const { manager, live, released } = inspection(1100, (name) =>
+    name.endsWith('fallbackBuildings') ? gate.promise : null
+  );
+  await flush();
+  const original = [...live];
+  assert.equal(original.length, 8);
+  assert.ok(original.every((g) => g.enabled));
+  assert.equal(manager.snapshot().residentAndReservedBytes, 1100);
+  gate.resolve();
+  await flush();
+  assert.equal(live.size, 11);
+  assert.equal(original.filter((g) => !g.enabled).length, 2);
+  assert.equal(manager.snapshot().residentAndReservedBytes, 1100);
+  manager.update(...crossing);
+  manager.selectGroup(false);
+  assert.deepEqual([...live], original);
+  assert.ok(original.every((g) => g.enabled));
+  assert.equal(manager.snapshot().residentAndReservedBytes, 800);
+  assert.equal(released.length, 3);
+  manager.close();
+  assert.equal(released.length, 11);
+});
+
+test('late third member cannot mount after leaving and revisiting the inspection', async () => {
+  const gate = Promise.withResolvers();
+  const { manager, live, released } = inspection(1100, (name) =>
+    name.endsWith('fallbackBuildings') ? gate.promise : null
+  );
+  await flush();
+  manager.update(0, 0);
+  manager.update(...crossing);
+  assert.equal(manager.snapshot().cancelled, 1);
+  assert.equal(manager.snapshot().residentAndReservedBytes, 1100);
+  assert.equal(live.size, 8);
+  gate.resolve();
+  await flush();
+  assert.equal(released.length, 3);
+  assert.equal(live.size, 11);
+  assert.equal(manager.snapshot().completed, 9);
+  manager.close();
+  assert.equal(released.length, 14);
+  assert.equal(manager.snapshot().residentAndReservedBytes, 0);
+});
+
+test('failed member or synchronous mount releases only the optional group', async () => {
+  for (const failMount of [false, true]) {
+    const fail = (name) => {
+      if (name.endsWith('fallbackBuildings')) throw Error('damaged');
+    };
+    const { manager, live, released } = inspection(
+      1100,
+      failMount ? undefined : fail,
+      failMount ? fail : undefined
+    );
+    await flush();
+    assert.equal(manager.errors.get(groupKey), 'damaged');
+    assert.equal(live.size, 8);
+    assert.ok([...live].every((g) => g.enabled));
+    assert.equal(manager.snapshot().residentAndReservedBytes, 800);
+    assert.equal(released.length, failMount ? 3 : 2);
+    assert.ok(released.every((name) => name.startsWith(groupKey + '/')));
+    manager.close();
+  }
+});
+
+test('reject wrong length, same-length corruption and unpinned inspection manifests', async () => {
+  await assert.rejects(checkedBytes(new Response('abc'), { bytes: 4, sha256: sha }), /Tamaño/);
+  await assert.rejects(checkedBytes(new Response('abc'), { bytes: 3, sha256: sha }), /Checksum/);
+  await assert.rejects(readRiveraGroup(new Response('{}'), south), /Checksum/);
 });

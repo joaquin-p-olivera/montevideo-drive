@@ -95,3 +95,33 @@ separate batches; real high-quality facades, props, materials, LOD/instancing,
 lane connectivity, collisions/physics, camera-driven production rendering,
 terrain query support, water, decoded-cache/GPU budgets and real-device
 performance. The existing legacy scene and custom visual assets remain intact.
+
+## Optional Rivera south inspection
+
+Use a scratch copy of the unpacked southern `rivera40` directory containing
+`world.json` and `selection/selection.json`. The lab checks both files against
+their pinned SHA-256 values before using the upgrade. From `web/`, with
+`RIVERA40` set to that directory, run:
+
+```sh
+./node_modules/.bin/esbuild src/world/regional-lab.mjs --bundle --format=esm \
+  --target=es2022 --outfile="$RIVERA40/lab.js"
+cp lab/index.html "$RIVERA40/index.html"
+REGIONAL_CATALOG="$RIVERA40/world.json" node --test tools/test-regional-{near,streaming}.mjs
+python -m http.server 8765 --bind 127.0.0.1 --directory "$RIVERA40"
+```
+
+Open http://127.0.0.1:8765/?test=1&rivera40=1 and toggle **Variante PE de
+Rivera**. The fixed base has 14 GLBs (11,139,584 bytes). Both prop replacements
+and the building supplement share one additional reservation (179,016 bytes).
+The lab retains the originals for rollback. The peak reservation of 11,318,600
+bytes counts source GLBs only. Decoded arrays and GPU allocations are separate.
+
+In `regionalLab.snapshot()`, a committed upgrade adds one logical task and
+three transforms, hides two original props roots and adds two unique buildings.
+Block the supplement request before enabling the variant to check that the
+base stays visible. Unblock it and select **Reintentar**. Moving the camera
+with `regionalLab.move(580256, 6138151.6, [0, 10])` requests a wider plan,
+so the lab drops the upgrade and keeps the fixed base. **Cruce de Rivera**
+returns to the starting position. This package covers only the southern pair.
+The inspection does not change Play, vehicle physics or seam calibration.
