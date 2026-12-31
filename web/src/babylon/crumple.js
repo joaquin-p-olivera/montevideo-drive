@@ -96,7 +96,7 @@ function reorient(panel) {
 }
 
 function capture(mesh) {
-  const rest = Float32Array.from(mesh.getVerticesData(VertexBuffer.PositionKind));
+  const rest = new Float32Array(mesh.getVerticesData(VertexBuffer.PositionKind));
   return { mesh, rest, out: rest.slice(), signal: mesh.name.endsWith('indicator') };
 }
 
@@ -106,7 +106,7 @@ function prepare(panel) {
   const source = mesh.getVerticesData(VertexBuffer.NormalKind);
   const indices = mesh.getIndices();
   if (source && indices?.length && !panel.signal) {
-    const original = Float32Array.from(source);
+    const original = new Float32Array(source);
     const basis = original.slice(),
       normals = original.slice();
     VertexData.ComputeNormals(rest, indices, basis);
@@ -116,22 +116,31 @@ function prepare(panel) {
   panel.ready = true;
 }
 
-export function crumple(shell, taxi = false) {
+function collect(shell) {
+  return shell
+    .getChildMeshes()
+    .filter(
+      (m) =>
+        !m.isAnInstance &&
+        m.isVerticesDataPresent(VertexBuffer.PositionKind) &&
+        (m.parent === shell || m.parent.name.startsWith('C-Elysée hinge ')) &&
+        !/steering wheel/.test(m.name)
+    )
+    .map(capture);
+}
+
+// During hero assembly convert the same buffers that a crash would otherwise
+// replace mid-frame. Keep the lazy path for the rest of the fleet.
+export function crumple(shell, taxi = false, preload = false) {
   let previous, panels;
+  if (preload) {
+    panels = collect(shell);
+    for (const panel of panels) prepare(panel);
+  }
   return (damage) => {
     if (previous === damage) return;
     previous = damage;
-    if (!panels)
-      panels = shell
-        .getChildMeshes()
-        .filter(
-          (m) =>
-            !m.isAnInstance &&
-            m.isVerticesDataPresent(VertexBuffer.PositionKind) &&
-            (m.parent === shell || m.parent.name.startsWith('C-Elysée hinge ')) &&
-            !/steering wheel/.test(m.name)
-        )
-        .map(capture);
+    panels ??= collect(shell);
     for (const panel of panels) {
       const { mesh, rest, out, signal } = panel;
       const changed = damage && deform(rest, out, damage, signal, taxi);

@@ -219,3 +219,50 @@ test('the plate travels as a unit and the taxi reflector stays below the bonnet'
   for (let i = 3; i < 9; i++) assert.ok(Math.abs(out[i] - rest[i] - (out[i % 3] - rest[i % 3])) < 1e-6);
   assert.ok(out[10] < rest[10] && out[13] > rest[13]);
 });
+
+test('preloaded damage reuses buffers and matches lazy deformation through repair', (t) => {
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  function setup(preload) {
+    const shell = new Mesh('Suspension', scene);
+    const hinge = new Mesh('C-Elysée hinge 1', scene);
+    hinge.parent = shell;
+    const panels = ['paint', 'door', 'Right indicator'].map((name) => {
+      const mesh = new Mesh(name, scene);
+      mesh.parent = name === 'door' ? hinge : shell;
+      const data = new VertexData();
+      data.positions =
+        name === 'door'
+          ? [0.9, 0.6, 0.83, 0.9, 0.9, 0.83, 0.5, 0.6, 0.83]
+          : [2, 0.74, 0.44, 2, 0.74, 0.8, 1.5, 0.74, 0.44];
+      data.indices = [0, 1, 2];
+      data.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0];
+      data.applyToMesh(mesh);
+      return mesh;
+    });
+    const update = crumple(shell, true, preload);
+    const channels = panels.flatMap((mesh) => ['position', 'normal'].map((kind) => ({ mesh, kind })));
+    return {
+      update,
+      snapshot: () => channels.map(({ mesh, kind }) => new Float32Array(mesh.getVerticesData(kind))),
+      buffers: () => channels.map(({ mesh, kind }) => mesh.getVertexBuffer(kind)),
+    };
+  }
+  const cold = setup(false),
+    ready = setup(true);
+  const rest = cold.snapshot(),
+    buffers = ready.buffers();
+  assert.deepEqual(ready.snapshot(), rest);
+  const nose = damageAt(undefined, 2, 0.44, 12);
+  const both = damageAt(nose, 0.9, 0.8, 12);
+  for (const damage of [nose, both, both, undefined, nose, undefined]) {
+    cold.update(damage);
+    ready.update(damage);
+    const actual = ready.snapshot();
+    assert.deepEqual(actual, cold.snapshot());
+    ready.buffers().forEach((buffer, i) => assert.equal(buffer, buffers[i]));
+    if (damage === both) for (const index of [0, 2, 4]) assert.notDeepEqual(actual[index], rest[index]);
+    if (!damage) assert.deepEqual(actual, rest);
+  }
+});
