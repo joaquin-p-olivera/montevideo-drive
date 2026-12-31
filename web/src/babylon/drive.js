@@ -63,7 +63,7 @@ export function createDrive(city, ground, start, integral = false) {
     else car.vehicles = bodies;
   }
 
-  let camera, elapsed, distance, rearDistance, collided, braking;
+  let camera, elapsed, distance, rearDistance, collided, physicsAdvanced, braking;
   function follow(dt) {
     camera = drivingCamera(
       {
@@ -83,6 +83,7 @@ export function createDrive(city, ground, start, integral = false) {
     lights.reset();
     elapsed = distance = rearDistance = 0;
     collided = false;
+    physicsAdvanced = false;
     braking = false;
     suspension.reset();
     camera = undefined;
@@ -103,8 +104,10 @@ export function createDrive(city, ground, start, integral = false) {
       (car.v > 0.2 && (keys.has('KeyS') || keys.has('ArrowDown'))) ||
       (car.v < -0.2 && (keys.has('KeyW') || keys.has('ArrowUp')));
     collided = false;
+    physicsAdvanced = false;
     elapsed += Math.min(1, Math.max(0, dt));
     while (elapsed + 1e-9 >= tick) {
+      physicsAdvanced = true;
       const { x, y } = car.pos;
       const speed = car.v,
         heading = car.heading - car.slide;
@@ -151,6 +154,7 @@ export function createDrive(city, ground, start, integral = false) {
       pressure: car.pressure,
       wet: car.wet ?? 0,
       collided,
+      physicsAdvanced,
       braking,
       frontLoad: car.load?.front,
       lateralLoad: car.load?.side,
