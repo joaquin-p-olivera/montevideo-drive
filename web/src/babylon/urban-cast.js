@@ -34,6 +34,15 @@ export async function urbanCast(scene, shadow) {
   return cast;
 }
 
+// Snapshot only. Count current indexed geometry once per active actor,
+// before frustum culling or additional render passes.
+function activeTriangles(meshes = []) {
+  let triangles = 0;
+  for (const mesh of meshes)
+    if (mesh.isEnabled() && mesh.isVisible && mesh.visibility > 0) triangles += mesh.getTotalIndices() / 3;
+  return triangles;
+}
+
 export function roster(load, shadow, scene) {
   const identity = new WeakMap(),
     pool = [],
@@ -211,6 +220,7 @@ export function roster(load, shadow, scene) {
         .filter((s) => s.info && s.walker && s.actor)
         .map(({ info, actor, lod }) => {
           const { x, y, z } = actor.mesh.position;
+          const accessoryTriangles = activeTriangles(actor.accessories);
           return {
             id: info.id,
             key: actor.entry.key,
@@ -221,7 +231,9 @@ export function roster(load, shadow, scene) {
             z: y + 15,
             distance: info.distance,
             mesh: actor.mesh.uniqueId,
-            triangles: actor.stats?.().triangles,
+            triangles: actor.stats?.().triangles, // Legacy body and hair, regardless of visibility.
+            accessoryTriangles,
+            totalTriangles: activeTriangles(actor.assets?.meshes) + accessoryTriangles,
           };
         }),
   };

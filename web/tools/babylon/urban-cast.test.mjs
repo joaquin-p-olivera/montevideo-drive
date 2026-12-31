@@ -1,7 +1,13 @@
 import { streaming } from '../../src/babylon/streaming.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from '@babylonjs/core';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { publishCast } from './diversity-assets.mjs';
+import { catalog } from '../../src/babylon/cast.js';
+import { loadCivilian } from '../../src/babylon/civilian.js';
+import { NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { roster, urbanLevel } from '../../src/babylon/urban-cast.js';
 
 function crowd(n) {
@@ -186,4 +192,98 @@ test('a pivot follows the simulation even between distant pose updates', () => {
     cast.update(people, eye, 1 / 30, 1);
     assert.ok(Math.abs(actors[0].mesh.rotation.y - 0.18) < 1e-6);
   });
+});
+
+test('roster counts active LOD indices per walker across all atlases and slot reuse', async (t) => {
+  const tmp = await mkdtemp(join(tmpdir(), 'urban-'));
+  const engine = new NullEngine();
+  t.after(async () => {
+    engine.dispose();
+    await rm(tmp, { recursive: true, force: true });
+  });
+  await publishCast(join(tmp, 'babylon/diversity'));
+  t.mock.method(globalThis, 'fetch', async (path) => new Response(await readFile(join(tmp, path))));
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const get = await catalog(scene);
+  const actors = [];
+  const cast = roster(async (index) => {
+    const actor = await loadCivilian(scene, 'urban-' + index, null, { ...(await get(index)), manual: true });
+    actors.push(actor);
+    return actor;
+  });
+  const people = crowd(64);
+  cast.seed(people.people);
+  let time = 0;
+  const step = (x) => cast.update(people, { x, y: 0 }, (time += 0.1), 1);
+  people.torso.count = 1;
+  let sol;
+  for (let id = 0; id < 32; id++) {
+    people._packed[0] = id;
+    step(4);
+    await cast.ready();
+    const actor = actors.at(-1);
+    for (const [distance, lod] of [
+      [4, 0],
+      [20, 1],
+      [60, 2],
+      [4, 0],
+    ]) {
+      step(distance);
+      const [row] = cast.snapshot();
+      assert.equal(row.id, id);
+      assert.equal(row.lod, lod);
+      assert.equal(row.triangles, actor.entry.triangles[lod]);
+      const indices = scene.meshes.reduce(
+        (n, mesh) => n + (mesh.isEnabled() ? mesh.getIndices().length : 0),
+        0
+      );
+      assert.equal(row.totalTriangles, indices / 3);
+      assert.equal(row.accessoryTriangles, row.totalTriangles - row.triangles);
+      if (!actor.accessories.length || lod === 2) assert.equal(row.accessoryTriangles, 0);
+      if (row.key === 'f04') {
+        sol = { actor, id, mesh: row.mesh };
+        assert.equal(row.triangles, [9284, 4029, 1242][lod]);
+        assert.equal(row.totalTriangles, [14492, 7021, 1242][lod]);
+      }
+    }
+  }
+  assert.equal(actors.length, 32);
+  step(110);
+  assert.deepEqual(cast.snapshot(), []);
+  people._packed[0] = sol.id + 32;
+  step(4);
+  assert.equal(cast.snapshot()[0].mesh, sol.mesh);
+  const piece = sol.actor.accessories[0];
+  const hidden = 14492 - piece.getIndices().length / 3;
+  assert.ok(hidden < 14492);
+  piece.setEnabled(false);
+  assert.equal(cast.snapshot()[0].totalTriangles, hidden);
+  piece.setEnabled(true);
+  piece.isVisible = false;
+  assert.equal(cast.snapshot()[0].totalTriangles, hidden);
+  piece.isVisible = true;
+  piece.visibility = 0;
+  assert.equal(cast.snapshot()[0].totalTriangles, hidden);
+  piece.visibility = 1;
+  sol.actor.mesh.setEnabled(false);
+  const [disabled] = cast.snapshot();
+  assert.equal(disabled.triangles, 9284);
+  assert.equal(disabled.totalTriangles, 0);
+  const reads = t.mock.method(piece, 'getTotalIndices');
+  step(4);
+  assert.equal(reads.mock.callCount(), 0);
+  assert.equal(cast.snapshot()[0].totalTriangles, 14492);
+  assert.equal(reads.mock.callCount(), 1);
+  people._packed[1] = sol.id;
+  people.torso.count = 2;
+  step(4);
+  await cast.ready();
+  step(4);
+  const rows = cast.snapshot();
+  assert.equal(new Set(rows.map((r) => r.mesh)).size, 2);
+  assert.deepEqual(
+    rows.map((r) => r.totalTriangles),
+    [14492, 14492]
+  );
 });
