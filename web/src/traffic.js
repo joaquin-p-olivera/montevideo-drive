@@ -476,6 +476,15 @@ function junctions(graph, lights) {
     // 7 m if the signal lacks a matching approach face.
     let line = !finish.heads && end.out.length >= 3 ? setback : 7,
       alignment = 0.75;
+    // A short median link shares this lock. Its transverse lane can
+    // extend farther than the default setback, trapping a vehicle in
+    // the lock against the very queue waiting for it to clear.
+    if (!finish.heads && start !== finish && end.out.length === 1) {
+      for (const exit of end.out) {
+        const other = exit.forward ? exit.edge.b : exit.edge.a;
+        if (keys.get(other) === finish && exit.edge.lane >= 7) line = Math.max(line, exit.edge.lane + 3);
+      }
+    }
     for (const l of finish.heads ?? []) {
       const dot = -dx * Math.cos(l.heading) - dy * Math.sin(l.heading);
       if (dot <= alignment) continue;

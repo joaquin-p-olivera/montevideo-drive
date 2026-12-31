@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drive, sim } from './s19-budget-scene.mjs';
 import { startWalking } from '../src/sidewalk-behavior.mjs';
+import { vehicleContact } from '../src/vehicle-contact.mjs';
 
 const state = drive.state();
 const noon = { hour: 12 };
@@ -93,4 +94,36 @@ test('a turn yields to an occupied Solano crossing and resumes after it clears',
   }
   assert.ok(stopped && person.s > path.lengths[path.end]);
   assert.ok(car.s > 12 && car.v > 1);
+});
+
+test('Leopardi link clears the shared lock before the boulevard queue enters', (t) => {
+  const cars = replay(t, 1);
+  const { traffic } = sim;
+  const { edges } = traffic.graph;
+  const link = cars[36],
+    waiting = cars[53];
+  const gate = traffic.gates.get(edges[115])[1];
+  assert.equal(gate.finish, traffic.gates.get(edges[16])[1].start);
+  // Preserve the conflicting poses even if other cars make different
+  // random turns. Keep the actual WASM decision and BuceoFleet rollback.
+  traffic.cars = [link, waiting];
+  t.after(() => {
+    traffic.cars = cars;
+  });
+  Object.assign(link, { edge: edges[16], s: 4, v: 6, forward: true, heading: null });
+  Object.assign(waiting, {
+    edge: edges[115],
+    s: edges[115].length - gate.line - waiting.body.half,
+    v: 0,
+    forward: true,
+    heading: null,
+  });
+  for (let i = 0; i <= 300; i++) {
+    traffic.update(i ? 1 / 30 : 0, sim.clock + i / 30);
+    const b = link.body;
+    assert.ok(!vehicleContact(b.x, b.y, b.heading, waiting.body, b));
+    if (link.edge === edges[16]) assert.equal(waiting.v, 0);
+  }
+  assert.notEqual(link.edge, edges[16]);
+  assert.notEqual(waiting.edge, edges[115]);
 });
