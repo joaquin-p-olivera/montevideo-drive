@@ -1,3 +1,5 @@
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import { BindFogParameters } from '@babylonjs/core/Materials/materialHelper.functions.js';
 import { weatherTransition, weatherReview } from '../../src/babylon/weather-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,7 +49,7 @@ test('the same air, sun and penumbra reach the scene with and without PCSS', () 
       this.values = c.values;
     },
   });
-  const scene = { fogColor: color() };
+  const scene = { fogColor: new Color3(), getEngine: () => ({ useExactSrgbConversions: false }) };
   const light = { diffuse: color(), specular: color() };
   const fill = { diffuse: color(), groundColor: color() };
   const shadow = {
@@ -67,7 +69,29 @@ test('the same air, sun and penumbra reach the scene with and without PCSS', () 
   );
   assert.ok(evening.sunColor[0] > evening.sunColor[2] && evening.skyColor[0] < evening.skyColor[2]);
   assert.deepEqual(light.diffuse.values, light.specular.values);
-  assert.deepEqual(scene.fogColor.values, evening.horizon);
+  for (const exact of [false, true]) {
+    scene.getEngine = () => ({ useExactSrgbConversions: exact });
+    scene.fogEnabled = true;
+    scene.fogMode = 2;
+    for (const balance of [evening, sample(22).balance, sample(22, 'rain').balance, noon]) {
+      const horizon = Color3.FromArray(balance.horizon);
+      lightStreet(scene, light, fill, shadow, balance);
+      assert.deepEqual(balance.horizon, horizon.asArray());
+      assert.equal(scene.fogDensity, balance.density);
+      for (const pbr of [true, false]) {
+        let bound;
+        const effect = {
+          setFloat4() {},
+          setColor3(_, color) {
+            bound = new Color3(color.r, color.g, color.b);
+          },
+        };
+        BindFogParameters(scene, { applyFog: true }, effect, pbr);
+        const expected = pbr ? horizon : horizon.toGammaSpace(exact);
+        assert.ok(bound.equalsWithEpsilon(expected, exact ? 1e-5 : 1e-12));
+      }
+    }
+  }
 });
 
 test('switching weather and time leaves no cumulative grade or stale lamp tint', () => {

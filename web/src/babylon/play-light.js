@@ -39,7 +39,11 @@ export function daylightBalance(sun, { cloudy = 0, storm = 0, wet = 0, bounce })
 
 export function lightStreet(scene, light, fill, shadow, balance) {
   scene.fogDensity = balance.density;
-  scene.fogColor.set(...balance.horizon);
+  // Babylon accepts gamma fog. PBR decodes it at bind time, Standard mixes
+  // in gamma. Keep the shared horizon linear for AtmosphericSky.
+  const fog = scene.fogColor;
+  fog.set(...balance.horizon);
+  fog.toGammaSpaceToRef(fog, scene.getEngine().useExactSrgbConversions);
   scene.environmentIntensity = balance.environment;
   light.diffuse.set(...balance.sunColor);
   light.specular.copyFrom(light.diffuse);
