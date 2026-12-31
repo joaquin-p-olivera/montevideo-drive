@@ -1,0 +1,107 @@
+"""Synthetic planning only. Never stage these sheets or certify municipal coverage."""
+
+import unittest
+from unittest.mock import patch
+
+import lidar_catalog as lc
+from regional_batch import select_region
+from regional_territory import lidar_evidence
+from regional_world import digest, encoded
+from test_lidar_catalog import feature, page
+
+# Fixed EPSG:5382 envelopes. A and B meet on the Centro / Centro Este seam.
+EXPECTED = {
+    "buceo": {"x0_y-9": ["C"], "x1_y-9": ["C"]},
+    "centro": {
+        "x-25_y-12": ["A"],
+        "x-25_y-11": ["A"],
+        "x-24_y-12": ["A", "B"],
+        "x-24_y-11": ["A", "B"],
+    },
+    "centro-east": {"x-23_y-12": ["A", "B"], "x-23_y-11": ["A", "B"]},
+}
+
+
+def synthetic_pages(west=579900):
+    a = feature(
+        "A", [573500, 6136800, 574112, 6137600], "https://fixture.invalid/A.laz"
+    )
+    b = feature(
+        "B", [574112, 6136800, 574500, 6137600], "https://fixture.invalid/B.laz"
+    )
+    c = feature("C", [west, 6137600, 580600, 6138050], "https://fixture.invalid/C.laz")
+    return {0: page([a, b], 3), 2: page([c], 3)}
+
+
+class OfflineRegionalPlan(unittest.TestCase):
+    def setUp(self):
+        for target in (
+            "socket.getaddrinfo",
+            "socket.socket.connect",
+            "lidar_catalog.urlopen",
+        ):
+            self.enterContext(
+                patch(target, side_effect=AssertionError("Offline fixture"))
+            )
+        self.pages = synthetic_pages()
+
+    def plan(self, catalog, region):
+        selection = select_region(region)
+        plan = lc.source_plan(catalog, indices=selection["indices"])
+        self.assertEqual(plan["grid"]["processingHaloMeters"], 60)
+        tiles = plan["tiles"]
+        self.assertEqual(len(tiles), len(EXPECTED[region]))
+        self.assertEqual({t["id"]: t["sourceSheets"] for t in tiles}, EXPECTED[region])
+        # lidar_evidence recomputes sourceSheets. Check the original planner above.
+        lidar_evidence(
+            tiles, [dict(s, available=bool(s["url"])) for s in catalog["sheets"]]
+        )
+        self.assertEqual({t["id"]: t["sourceSheets"] for t in tiles}, EXPECTED[region])
+        return {t["id"]: (t["status"], t["lidar"]) for t in tiles}
+
+    def test_all_eight_halos(self):
+        # Synthetic v1, pinned input pages only. No municipal freshness claim.
+        self.assertEqual(
+            digest(encoded(self.pages)),
+            "0888899adbdc4ecdeacdfdfb4dba733249f3d0f5178ef408c844815f703c5b84",
+        )
+        catalog = lc.fetch_catalog(self.pages.__getitem__)
+        self.assertEqual(catalog["crs"], "EPSG:5382")
+        self.assertEqual(catalog["schemaVersion"], 1)
+        self.assertEqual(catalog["source"], "mapstore-tematicas:fa_sig_lidar2024_v4")
+        self.assertEqual(catalog["sheetCount"], 3)
+        self.assertEqual([s["id"] for s in catalog["sheets"]], ["A", "B", "C"])
+        for region in EXPECTED:
+            with self.subTest(region=region):
+                self.assertEqual(
+                    set(self.plan(catalog, region).values()),
+                    {("sources-planned", "envelope-covered")},
+                )
+
+    def test_second_page_integrity(self):
+        a = self.pages[0]["features"][0]
+        for reason, last in (
+            ("CRS", dict(self.pages[2], crs={"properties": {"name": "EPSG:4326"}})),
+            ("count changed", dict(self.pages[2], numberMatched=4)),
+            ("Repeated", page([a], 3)),
+            ("ended before", page([], 3)),
+        ):
+            with (
+                self.subTest(reason=reason),
+                self.assertRaisesRegex(ValueError, reason),
+            ):
+                lc.fetch_catalog({0: self.pages[0], 2: last}.__getitem__)
+
+    def test_missing_url(self):
+        self.pages[2]["features"][0]["properties"]["enlace_lid"] = None
+        result = self.plan(lc.fetch_catalog(self.pages.__getitem__), "buceo")
+        self.assertEqual(
+            set(result.values()), {("source-url-missing", "source-url-missing")}
+        )
+
+    def test_planned_core_can_still_lack_western_halo(self):
+        # The core starts at E580000. Leave only its western 60 m halo uncovered.
+        pages = synthetic_pages(west=580000)
+        result = self.plan(lc.fetch_catalog(pages.__getitem__), "buceo")
+        self.assertEqual(result["x0_y-9"], ("sources-planned", "partial-envelope"))
+        self.assertEqual(result["x1_y-9"], ("sources-planned", "envelope-covered"))
