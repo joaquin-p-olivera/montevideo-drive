@@ -1,3 +1,4 @@
+import { gpuTimer } from './gpu-timing-status.js';
 import { instanceView, reflectionViews } from './instance-view.js';
 import { createDisplay } from './presentation.js';
 import { initialSectors } from './streaming.js';
@@ -746,11 +747,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
     motionAA,
     displaySize: () => display?.stats() ?? null,
     hour: (h) => pilot.sky?.hour(h),
-    gpu(value) {
-      if (!engine.getCaps().timerQuery) return null;
-      engine.captureGPUFrameTime(value);
-      return value ? engine.getGPUFrameTimeCounter() : null;
-    },
+    gpu: gpuTimer(engine),
     resolution(fixed, w = 1920, h = 1080) {
       if (fixed) engine.setSize(w, h);
       else engine.resize();
