@@ -552,6 +552,27 @@ function junctions(graph, lights) {
   // to a wide turnaround, keeping the through route selectable as usual.
   for (const { edge, forward } of graph.routes) {
     const gate = gates.get(edge)[+forward];
+    // Rivera westbound across the median at Batlle y Ordóñez. The signal
+    // already owns both endpoints. Preserve the choice of going straight
+    // until the actual exit, so only the southbound turn gets a connector.
+    if (
+      gate.start === gate.finish &&
+      gate.finish.heads &&
+      edge.rules.name === 'AV GRAL RIVERA' &&
+      Math.hypot(gate.end.x + 385.43, gate.end.y - 22.23) < 1
+    ) {
+      const exit = gate.end.out.find(
+        (o) =>
+          o.edge.rules.name === 'BV JOSE BATLLE Y ORDOÑEZ' && (o.forward ? o.edge.b : o.edge.a).y < gate.end.y
+      );
+      if (exit) {
+        // The long entry tangent leaves braking distance before the apex.
+        const station = 4;
+        const a = lanePoint({ edge, forward, s: edge.length });
+        const b = lanePoint({ ...exit, s: station });
+        gate.corner = { exit, curve: medianJoin(a, b, station, 42, 17, 4.5) };
+      }
+    }
     if (edge.pts.length !== 2 || gate.turnaround || gate.finish.heads) continue;
     for (const exit of gate.end.out) {
       if (exit.edge === edge || exit.edge.pts.length !== 2) continue;
@@ -941,7 +962,11 @@ export class Traffic {
     const pick = options.length ? this.kernel.turn(car, options, fits, this.rnd()) : end.out[0];
     const lead = turnLead(car);
     const entry = car.edge.length - lead;
-    if (lead && gate?.join) car.bend = pick === gate.join.exit ? gate.join.curve : gate.join.merge;
+    // A late exit has no lead. Carry this step's remaining distance onto
+    // its signed station so the existing lock covers the entire bend.
+    const corner = gate?.corner;
+    if (corner && pick === corner.exit) car.bend = corner.curve;
+    else if (lead && gate?.join) car.bend = pick === gate.join.exit ? gate.join.curve : gate.join.merge;
     else
       car.bend = lead
         ? (gate?.turnaround ??
@@ -949,7 +974,7 @@ export class Traffic {
         : null;
     car.edge = pick.edge;
     car.forward = pick.forward;
-    car.s = lead ? car.s - entry - (car.bend.before ?? 0) : 0;
+    car.s = car.bend ? car.s - entry - (car.bend.before ?? 0) : 0;
   }
 
   update(dt, t, eye) {

@@ -29,6 +29,42 @@ function checkTyres(car, ground, i) {
 }
 
 for (const hz of [30, 60, 120]) {
+  test('Rivera median to southbound Batlle y Ordóñez stays on pavement at ' + hz + ' Hz', (t) => {
+    const car = replay(t, 1)[14];
+    const {
+      graph: { edges },
+      ground,
+      gates,
+    } = sim.traffic;
+    const gate = gates.get(edges[42])[1];
+    assert.equal(gate.finish, gates.get(edges[39])[0].start);
+    let entered = false;
+    for (let i = 1; i <= 13 * hz; i++) {
+      const { x, y, heading } = car.body;
+      const { v, edge } = car;
+      sim.update(1 / hz, state, 1, noon);
+      if (!entered && (edge !== edges[42] || edge === car.edge)) continue;
+      assert.ok(car.edge === edges[39] && !car.forward);
+      const step = Math.hypot(car.body.x - x, car.body.y - y);
+      assert.ok(Math.abs(step * hz - car.v) < 0.01, 'physical speed at tick ' + i);
+      assert.ok(Math.abs(v - car.v) * hz < 6.05);
+      assert.ok(Math.abs(car.heading - heading) * hz * car.v < 6.7);
+      checkTyres(car, ground, i);
+      for (const other of sim.vehicles)
+        if (other !== car.body)
+          assert.ok(!vehicleContact(car.body.x, car.body.y, car.heading, other, car.body));
+      if (!entered) {
+        assert.ok(car.s < 0);
+        entered = true;
+      }
+      if (!car.bend) {
+        assert.ok(car.s >= 4 && car.s < 4.2);
+        return;
+      }
+    }
+    assert.fail('did not complete the turn');
+  });
+
   test('the opposite boulevard lane enters Leopardi continuously at ' + hz + ' Hz', (t) => {
     const cars = replay(t, 1);
     const car = cars[40];
