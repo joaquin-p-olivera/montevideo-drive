@@ -11,6 +11,7 @@ import { detailedPlay, filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
+import { rafTrace } from './raf-trace.js';
 import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
 import { profiles } from './profiles.js';
@@ -38,7 +39,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const params = new URLSearchParams(location.search);
   const test = params.has('test');
   const { settings, session } = gameSession(params);
-  const tracePlay = !test && params.get('diagnostico') === '1';
+  const pacing = !test && params.get('pacing') === '1';
+  const tracePlay = pacing || (!test && params.get('diagnostico') === '1');
   settings.tracePlay = tracePlay;
   const detail = params.get('detalle') === '1';
   settings.detailMotion = params.get('movimiento') === '1';
@@ -172,7 +174,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   }
   const monitor = webgl ? null : frameCheck(world, recover);
   const keys = new Set(),
-    limiter = cadence();
+    trace = pacing ? rafTrace(cadence(), drive.car) : null,
+    limiter = trace ?? cadence();
   const sound = (session.sound = drivingAudio(drive.car, drive.input, sim.traffic));
   const reviewWeather = test && params.get('route') === 'weather' ? weatherReview() : null;
   let playing = false,
@@ -227,6 +230,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         temporal: engine.motionAA,
         adaptive: !!settings.adaptive,
       };
+      if (trace) report.play.pacing = trace.report();
       if (!stopped) {
         const { network, preparation, prePassSamples } = sim.stats();
         Object.assign(report.play, { network, preparation, prePassSamples });
@@ -468,6 +472,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         observed,
         start
       );
+      trace?.finish(dt, observed.mode);
     }
     if (run) measure(now, performance.now() - start, simulationMs);
     mark ??= now;
