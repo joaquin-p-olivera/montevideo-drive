@@ -7,6 +7,7 @@ import { assetStreams } from '../../src/babylon/asset-streams.js';
 import { cloudField } from '../../src/babylon/rivera-sky.js';
 import { assembleHero } from '../../src/babylon/hero.js';
 import { CAR_TYPES, carContact } from '../../src/carmodels.js';
+import { damageAt } from '../../src/crash-damage.mjs';
 import { rig } from '../../src/babylon/blocks.js';
 
 test('Rivera trial preserves GT contact, steering, brake lights and outward rims', async (t) => {
@@ -57,4 +58,59 @@ test('HDR sky has clear patches and cloud detail above the cropped horizon', asy
   assert.deepEqual([width, height, data.length], [1024, 512, 4 * 1024 * 512]);
   const row = data.slice(4 * width * 320, 4 * width * 321).filter((_, i) => i % 4 === 0);
   assert.ok(Math.max(...row) > 220 && Math.min(...row) < 30);
+});
+
+test('Play concept apron keeps the canopy, sill and mesh intact through rear damage and repair', async (t) => {
+  const bytes = gunzipSync(
+    await readFile(new URL('../../public/models/buceo/concept.glb.gz', import.meta.url))
+  );
+  const { parts } = assetStreams(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  const { attributes, index } = parts.find((p) => p.name === 'roof').geometry;
+  const original = attributes.normal.array.slice();
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const scene = new Scene(engine);
+  const { sedan } = CAR_TYPES;
+  const pilot = {
+    vehicle: 'gt',
+    instances: [],
+    riveraTrial: true,
+    riveraDetail: true,
+    stablePlay: true,
+    start: { axles: carContact(sedan).axles, radius: sedan.r },
+  };
+  rig(scene, pilot);
+  const car = assembleHero(parts, scene, pilot, { addShadowCaster() {}, removeShadowCaster() {} });
+  const roof = scene.getMeshByName('GT roof');
+  const positions = roof.getVerticesData('position').slice();
+  const normals = roof.getVerticesData('normal').slice();
+  const colors = roof.getVerticesData('color');
+  assert.deepEqual(positions, attributes.position.array);
+  assert.deepEqual(attributes.normal.array, original);
+  assert.equal(roof.getTotalIndices(), index.array.length);
+  let raised = false,
+    recessed = false;
+  for (let i = 0; i < normals.length; i += 3) {
+    const delta = normals[i + 1] - original[i + 1];
+    if (
+      positions[i] >= -1.69 ||
+      positions[i + 1] >= 0.36 ||
+      positions[i + 1] <= 0.18 ||
+      original[i] >= -0.65
+    ) {
+      for (let j = 0; j < 3; j++) assert.equal(normals[i + j], original[i + j]);
+      assert.equal(colors[(4 * i) / 3], Math.fround(attributes.color.getX(i / 3)));
+      continue;
+    }
+    assert.ok(Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) < 1e-5);
+    raised ||= delta > 0.25;
+    recessed ||= delta < -0.08;
+  }
+  assert.ok(raised && recessed);
+  car.suspend({ damage: damageAt(undefined, -2, 0.35, 12) });
+  assert.notDeepEqual(roof.getVerticesData('position'), positions);
+  assert.notDeepEqual(roof.getVerticesData('normal'), normals);
+  car.suspend({});
+  assert.deepEqual(roof.getVerticesData('position'), positions);
+  assert.deepEqual(roof.getVerticesData('normal'), normals);
 });

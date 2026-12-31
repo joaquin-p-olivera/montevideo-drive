@@ -1,5 +1,5 @@
 import { crumple } from './crumple.js';
-import { gtBumper, inletVanes } from './coach-detail.js';
+import { conceptApron, gtBumper, inletVanes } from './coach-detail.js';
 import { tyreShade } from './tyre-shade.js';
 import { brakes } from './brakes.js';
 import { coachFinish } from './coach-finish.js';
@@ -238,6 +238,7 @@ export function assembleHero(model, scene, pilot, shadow) {
     }
     if (name === 'trim' && !pilot.riveraTrial) inletVanes(data);
     if (name === 'paint' && !pilot.riveraTrial) gtBumper(data);
+    if (name === 'roof' && pilot.riveraTrial && pilot.riveraDetail) conceptApron(data);
     mesh.material = finish(scene, name, pilot.riveraTrial);
     if (pilot.riveraTrial && name === 'paint') {
       mesh.material.albedoColor = Color3.FromHexString('#8395a3').toLinearSpace();
