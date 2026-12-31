@@ -16,6 +16,8 @@ def check_sources(page, panel):
     urls = '(links) => links.map(a => a.href)'
     expected = page.locator('#credits a').evaluate_all(urls)
     assert len(expected) == 5
+    expected.extend(page.url.rsplit('/', 1)[0] + '/textures/' + path
+                    for path in ('CREDITS.md', 'rivera/CREDITS.md'))
     assert panel.locator('a[target="_blank"][rel~="noopener"]').evaluate_all(urls) == expected
     assert panel.evaluate('el => el.scrollWidth <= el.clientWidth')
 
