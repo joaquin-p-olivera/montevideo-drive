@@ -1,4 +1,4 @@
-import { lobbies } from './rivera-lab/diamantis.js';
+import { lobbies, diamantis, podium } from './rivera-lab/diamantis.js';
 import { bay, bayAnchor, cutBay } from './rivera-lab/solano-bay.js';
 import * as Geo from './geometry/index.js';
 import {
@@ -10,7 +10,6 @@ import {
   cornerDisplays,
   upperGrilles,
   pharmacyEdge,
-  podiumReturns,
 } from './rivera-lab/corner-returns.js';
 import { Joinery } from './joinery.js';
 import { moreAccess, devoto, northReturn } from './more-access.js';
@@ -20,6 +19,7 @@ import { riveraEast, riveraSegments, nearFront } from './rivera-east.js';
 import { arrascaetaFronts, boundaries, coastalFronts } from './rambla-chile.js';
 import { southFronts, replacesSouthDetail } from './solano-south.js';
 import {
+  glass,
   railingGlass,
   GRILLE,
   RAIL,
@@ -53,7 +53,6 @@ const concrete = 0x998679,
   ivory = 0xd4cec0,
   shadow = 0x292729;
 const steel = 0x515154,
-  glass = 0x364551,
   rust = 0x933e30;
 
 // Endpoints from projected LoD walls. Each builder works in its own wall plane.
@@ -805,7 +804,6 @@ export function solanoDetails(
       if (street && (build === kiosk || build === butcher)) counterFront(box, length, build === kiosk);
       if (build === insetHouse) residentialBay(box, length);
       if (pharmacy) pharmacyEdge(box, length);
-      if (build === diamantis) podiumReturns(box, length);
     }
     if (replace) {
       storefront.anchor = bayAnchor(x, y, dx, dy, base);
@@ -2029,31 +2027,6 @@ function archHouse(box, bay, w) {
   for (const u of [0.18, w - 0.18]) box(u, 3.27, 1.54, 0.26, 4.04, 0.18, ivory);
 }
 
-// Rivera, Mapillary 482303326220669 and 496608978451606 (November 2016),
-// checked against 2647459282361302 (2026). Heights relative to the parapet.
-// Vertical joints and mullion spacing are estimated from the street views.
-function podium(box, bay, w) {
-  const n = Math.round(w / 4.9),
-    step = w / n;
-  box(w / 2, -6, 0.23, w, 6, 1.15, 0x504e50, PLASTER);
-  box(w / 2, -1.2, 0.92, w, 1.2, 0.38, 0xb5b2ad, PLASTER);
-  box(w / 2, -1.3, 0.96, w, 0.1, 0.36, 0x736f6b, METAL);
-  box(w / 2, -0.05, 0.99, w, 0.09, 0.33, 0xd7d2c8, METAL);
-  for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) * step;
-    box(u, -4.95, 0.86, step - 0.4, 3.32, 0.1, glass);
-    box(u, -5, 0.96, 0.055, 3.42, 0.09, 0x797979, METAL);
-    box(u, -2.47, 0.97, step - 0.32, 0.07, 0.09, steel, METAL);
-    box(u + step / 2, -5, 0.91, 0.36, 3.7, 0.33, 0x807b76, PLASTER);
-    box(u, -1.16, 1.12, 0.022, 1.11, 0.025, 0x656361);
-  }
-  if (!bay) return;
-  // Glass guard along the open terrace between towers.
-  box(w / 2, 0, 0.9, w, 1.01, 0.045, railingGlass);
-  box(w / 2, 1, 0.9, w, 0.055, 0.075, steel);
-  for (let i = 0; i <= n * 2; i++) box((i * step) / 2, 0, 0.9, 0.04, 1, 0.06, steel);
-}
-
 // Extend the IM back edge by 2.4 m to meet the plinth. Share the actual
 // indices so that retainingWalls sees no boundary across the entrance.
 function arcadePavement(city) {
@@ -2146,11 +2119,21 @@ function diamantisArcade(box, bay, w, threshold, bottom) {
   const metal = 0xa7acac,
     plinth = 0x49413e;
   const front = 31;
+  // Mapillary 805168466797526. The survey runs stop short of the corner.
+  // Return the glazing from s=125 to the first Rivera frame (s=123.2,
+  // t=12.56) without shifting the landing, canopy or stair centreline.
+  box(-0.86, 0, 0.018, 1.72, 4.79, 0.14, glass);
+  box(-1.71, 0, -0.71, 0.16, 4.79, 1.55, glass);
+  box(-1.74, 0, 0.09, 0.16, 4.8, 0.16, metal, METAL);
+  for (const h of [0.94, 3.54]) box(-0.86, h, 0.17, 1.72, 0.07, 0.09, metal, METAL);
+  for (const h of [2.02, 2.75, 4.15]) box(-1.82, h, -0.7, 0.08, 0.046, 1.57, metal, METAL);
+  box(-0.99, -1.2, -0.67, 1.98, 1.2, 1.62, 0xeeeae5, 0);
+  box(-1.05, 4.79, -0.79, 2.1, 0.47, 2.02, ivory);
   box(front / 2, -2.1, -2.86, front, 2.1, 5.8, plinth);
   // Continuous glass behind the IM column line (Mapillary 805168466797526).
   // Break the reflection at the wide piers. Keep the recessed stair separate.
   for (let i = 0; i < 5; i++) bay(((i + 0.5) * front) / 5, 0.03, front / 5 - 0.22, 4.67, 0.018, 1, 0x8c9a96);
-  box(front / 2, -0.12, 0.22, front, 0.48, 0.15, 0xb4afa6, PLASTER);
+  box(front / 2, -0.12, 0.22, front, 0.48, 0.15, 0xeeeae5, 0);
   box(front / 2, -0.23, 0.23, front, 0.105, 0.21, 0x34302f, METAL);
   box(front / 2, -0.14, 0.18, front, 0.25, 0.47, ivory);
   box(front / 2, 4.73, -2.5, front, 0.45, 6.1, ivory);
@@ -2225,22 +2208,6 @@ function arcadeRoof(s0, s1, t, base, g) {
   rail.position.lerpVectors(start, end, 0.5);
   rail.quaternion.setFromUnitVectors(new Geo.Point(0, 1, 0), end.sub(start).normalize());
   return [roof, rail];
-}
-
-function diamantis(box, bay, w) {
-  podium(box, null, w);
-  const n = Math.round(w / 1.62);
-  box(w / 2, 0, 0.22, w, 4.9, 1.1, glass);
-  for (let i = 0; i <= n; i++) {
-    const wide = i % 4 === 0;
-    box((i * w) / n, 0, 0.83, wide ? 0.4 : 0.055, 4.9, wide ? 0.24 : 0.1, wide ? 0x979e9e : 0x879299, METAL);
-  }
-  box(w / 2, 3.85, 0.88, w, 0.07, 0.08, 0x83949d, METAL);
-  box(w / 2, 4.8, 0.46, w + 0.15, 0.19, 1.92, 0x787571);
-  box(w / 2, 4.97, 0.5, w + 0.23, 0.58, 1.93, 0xd6d0c4, PLASTER);
-  box(w / 2, 5.55, 1.36, w, 0.94, 0.08, railingGlass);
-  box(w / 2, 6.48, 1.36, w, 0.055, 0.09, steel);
-  for (let i = 0; i <= n; i++) box((i * w) / n, 5.55, 1.36, 0.05, 0.94, 0.08, steel);
 }
 
 // Supplement the public tree inventory only along the photographed stretch.
@@ -2433,6 +2400,7 @@ function diamantisGarden(city) {
   const mesh = new Geo.Part(
     geo,
     new Geo.Finish({
+      color: 0xb7dfab,
       map: loadTiled('leafy_grass_diff'),
       roughness: 1,
       side: Geo.doubleSide,

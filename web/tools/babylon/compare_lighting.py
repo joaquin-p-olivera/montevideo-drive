@@ -71,7 +71,7 @@ def check_video(path, samples=SAMPLES, hold=4):
         raise ValueError(f'Unexpected comparison format at {path}: {stream}')
 
 
-def film(before, after, route, target, replay=False, *, samples=SAMPLES, hold=4):
+def film(before, after, route, target, replay=False, *, samples=SAMPLES, hold=4, crf=None):
     args = ['ffmpeg', '-y', '-loglevel', 'error', '-filter_complex_threads', '1']
     filters = []
     for i, (folder, title) in enumerate([(before, 'Before'), (after, 'After')]):
@@ -96,7 +96,7 @@ def film(before, after, route, target, replay=False, *, samples=SAMPLES, hold=4)
     filters.append('[pass0][pass1][splitview]concat=n=3:v=1:a=0[out]')
     subprocess.run(args + [
         '-filter_complex', ';'.join(filters), '-map', '[out]', '-an', '-c:v', 'libx264',
-        '-threads', '2', '-crf', '23' if replay else '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(target)
+        '-threads', '2', '-crf', str(crf) if crf is not None else ('23' if replay else '18'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(target)
     ], check=True)
     check_video(target, samples, hold)
 

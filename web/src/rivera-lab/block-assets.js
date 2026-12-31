@@ -7,7 +7,7 @@ export const blockAssets = {
   windows: ['iron-1', 'aluminium-2'],
   balconies: ['iron'],
   entrances: ['bronze'],
-  trees: ['tree-273', 'tree-297'],
+  trees: ['tree-172', 'tree-273', 'tree-297'],
   bins: ['clean', 'marked', 'steel'],
   stops: ['pole', 'metal', 'timber'],
 };
