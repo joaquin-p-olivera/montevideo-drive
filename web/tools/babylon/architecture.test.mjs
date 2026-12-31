@@ -1,3 +1,5 @@
+import { streetSurvey } from './street-survey.mjs';
+import { solanoStation } from '../../src/solano.js';
 import { diamantis, podium, lobbies } from '../../src/rivera-lab/diamantis.js';
 import { glass, railingGlass } from '../../src/exterior.js';
 import { openingMetrics, Apartment } from '../../src/babylon/apartment.js';
@@ -234,4 +236,24 @@ test('all five Rivera spans share the fascia and expose the lower windows withou
       assert.ok(Math.min(width, height) < 0.08 && d + depth / 2 < 0.9);
     }
   }
+});
+
+test('Solano arcade shader faces the street and catches all five surveyed panes', async () => {
+  const { details } = await streetSurvey();
+  const panes = details.find((mesh) => mesh.userData.shopOpenings).userData.shopOpenings;
+  const [, normal] = arcade.match(/let outside: vec2f = vec2f\(0\.,(-?1)\.\)/);
+  const selected = [];
+  for (const {
+    position: [x, y, z],
+    width,
+    height,
+  } of panes) {
+    const [s, t] = solanoStation(x, -z);
+    if (s < 125 || s >= 156 || Math.abs((t - 11.1) * Number(normal) - 0.088) >= 0.055) continue;
+    assert.ok(t < 11.1 && Math.abs(y - 14.8 - 2.365) < 0.001);
+    assert.equal(width, 5.86);
+    assert.equal(height, 4.55);
+    selected.push(Math.round(s * 10));
+  }
+  assert.deepEqual(selected, [1281, 1343, 1405, 1467, 1529]);
 });

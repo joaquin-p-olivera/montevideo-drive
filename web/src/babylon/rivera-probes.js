@@ -152,10 +152,12 @@ ${this._material.name === 'window' ? (this.deep ? furnishedLobby : lobby) : this
 // intersects at most one lobby, even at the two changes of setback.
 function lobbyLayer(deep, retail = false) {
   const endpoints = lobbies.map((q) => 'vec4f(' + q.map((v) => v.toFixed(3)).join(',') + ')');
+  // On the Solano side the street is toward decreasing t. The pane is
+  // 0.088 m in front of the baseline and transmitted rays travel inward.
   const opening = retail
     ? `let chord: vec2f = station - vec2f(125.,11.1);
        let tangentST: vec2f = vec2f(1.,0.);
-       let outside: vec2f = vec2f(0.,1.);
+       let outside: vec2f = vec2f(0.,-1.);
        let span: f32 = 31.;`
     : `let boundsST: vec4f = select(${endpoints[0]},select(${endpoints[1]},${endpoints[2]},station.y>80.),station.y>42.);
        let chord: vec2f = station - boundsST.xy;
