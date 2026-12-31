@@ -304,6 +304,31 @@ for (const hz of [30, 60, 120]) {
   });
 }
 
+test('a pedestrian turning at the route end sheds the residual fall offset while driving', (t) => {
+  const { space, npc, body } = strike(t, 5);
+  const dt = 1 / 60;
+  let x = 0.56;
+  function tick(yaw) {
+    const before = [body.x, body.y];
+    space.begin(null, dt);
+    const current = space.place(npc, x, 0, 0, yaw, dt);
+    space.end();
+    const step = Math.hypot((current?.x ?? x) - before[0], (current?.y ?? 0) - before[1]);
+    assert.ok(step < 3 * dt, 'unexpected step of ' + step + ' m');
+    return current;
+  }
+  for (let i = 0; i < 240 && body.balance; i++) tick(0);
+  assert.ok(body.returning);
+  for (let i = 0; i < 60; i++) {
+    x += 1.2 * dt;
+    tick(0);
+  }
+  assert.ok(body.ox > 0.2);
+  for (let i = 0; i < 48; i++) if (!tick((i * Math.PI) / 48)) break;
+  assert.ok(Math.hypot(body.ox, body.oy) < 0.04);
+  assert.equal(space.get(npc), undefined);
+});
+
 test('teleporting on foot or explicitly resetting in the car discards a pending fall', (t) => {
   for (const inCar of [false, true]) {
     const { walker, space, npc } = strike(t, 5);
