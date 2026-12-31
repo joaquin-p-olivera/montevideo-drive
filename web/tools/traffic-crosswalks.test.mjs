@@ -65,6 +65,44 @@ for (const hz of [30, 60, 120]) {
     assert.fail('did not complete the turn');
   });
 
+  test('westbound Rivera merges continuously after the median at ' + hz + ' Hz', (t) => {
+    const car = replay(t, 1)[14];
+    const {
+      graph: { edges },
+      ground,
+      kernel,
+    } = sim.traffic;
+    // Replay the full-load driver's draw only at the fork. WASM still
+    // checks receiving space and selects the route.
+    const turn = kernel.turn;
+    t.mock.method(kernel, 'turn', function (driver, exits, fits, draw) {
+      if (driver === car && driver.edge === edges[42]) draw = 0.3943835033569485;
+      return turn.call(this, driver, exits, fits, draw);
+    });
+    let entered = false;
+    for (let i = 1; i <= 13 * hz; i++) {
+      const { x, y, heading } = car.body;
+      const { v, edge } = car;
+      sim.update(1 / hz, state, 1, noon);
+      if (!entered && (edge !== edges[42] || car.edge === edge)) continue;
+      assert.ok(car.edge === edges[11] && car.forward);
+      const dx = car.body.x - x,
+        dy = car.body.y - y;
+      assert.ok(Math.abs(Math.hypot(dx, dy) * hz - car.v) < 0.01, 'physical speed at tick ' + i);
+      assert.ok(dx * Math.cos(heading) + dy * Math.sin(heading) > 0);
+      assert.ok(Math.abs(v - car.v) * hz < 6.05);
+      assert.ok(Math.abs(car.heading - heading) * hz * car.v < 6.7);
+      checkTyres(car, ground, i);
+      for (const other of sim.vehicles)
+        if (other !== car.body)
+          assert.ok(!vehicleContact(car.body.x, car.body.y, car.heading, other, car.body));
+      if (!entered) assert.ok(car.s < 0);
+      entered = true;
+      if (!car.bend && car.s >= 19) return;
+    }
+    assert.fail('did not reach the westbound lane');
+  });
+
   test('the opposite boulevard lane enters Leopardi continuously at ' + hz + ' Hz', (t) => {
     const cars = replay(t, 1);
     const car = cars[40];

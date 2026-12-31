@@ -554,7 +554,7 @@ function junctions(graph, lights) {
     const gate = gates.get(edge)[+forward];
     // Rivera westbound across the median at Batlle y Ordóñez. The signal
     // already owns both endpoints. Preserve the choice of going straight
-    // until the actual exit, so only the southbound turn gets a connector.
+    // until the actual exit, then follow the selected lane.
     if (
       gate.start === gate.finish &&
       gate.finish.heads &&
@@ -571,6 +571,16 @@ function junctions(graph, lights) {
         const a = lanePoint({ edge, forward, s: edge.length });
         const b = lanePoint({ ...exit, s: station });
         gate.corner = { exit, curve: medianJoin(a, b, station, 42, 17, 4.5) };
+        // The divided lane ends 7.45 m off the next Rivera centreline.
+        // Blend onto the single westbound lane across the paved taper.
+        const through = gate.end.out.find(
+          (o) => o.edge !== edge && o.edge.rules.name === edge.rules.name && o.edge.lane === 0
+        );
+        if (through) {
+          const join = 18;
+          const target = lanePoint({ ...through, s: join });
+          gate.through = { exit: through, curve: medianJoin(a, target, join, 39, 23, 5.6) };
+        }
       }
     }
     if (edge.pts.length !== 2 || gate.turnaround || gate.finish.heads) continue;
@@ -966,6 +976,7 @@ export class Traffic {
     // its signed station so the existing lock covers the entire bend.
     const corner = gate?.corner;
     if (corner && pick === corner.exit) car.bend = corner.curve;
+    else if (gate?.through && pick === gate.through.exit) car.bend = gate.through.curve;
     else if (lead && gate?.join) car.bend = pick === gate.join.exit ? gate.join.curve : gate.join.merge;
     else
       car.bend = lead
