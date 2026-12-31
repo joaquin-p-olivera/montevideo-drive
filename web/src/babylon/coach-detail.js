@@ -121,3 +121,28 @@ export function gtBumper(data) {
     }
   }
 }
+
+// The concept's graphite rear apron shares "roof" with the canopy and sills.
+// Roll a reflection across the shoulder above the two diffuser cutouts.
+// Fade it around the corners and leave the underside and hard returns alone.
+export function conceptApron(data) {
+  const { positions, colors } = data;
+  const normals = (data.normals = data.normals.slice());
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i];
+    const y = positions[i + 1];
+    if (x >= -1.69 || y >= 0.36 || y <= 0.18 || normals[i] >= -0.65) continue;
+    const z = positions[i + 2];
+    const wrap = Math.min(1, (-x - 1.69) / 0.13) * Math.min(1, (-normals[i] - 0.65) / 0.28);
+    const height = y + 0.09 * z * z;
+    const shoulder = Math.max(0, 1 - Math.abs(height - 0.294) / 0.054);
+    const undercut = Math.max(0, 1 - Math.abs(height - 0.24) / 0.05);
+    normals[i + 1] += wrap * (shoulder * (0.38 - normals[i + 1]) - 0.16 * undercut);
+    const scale = 1 / Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+    const shade = 1 + wrap * (0.85 * shoulder - 0.46 * undercut);
+    for (let j = 0; j < 3; j++) {
+      normals[i + j] *= scale;
+      colors[(i / 3) * 4 + j] *= shade;
+    }
+  }
+}
