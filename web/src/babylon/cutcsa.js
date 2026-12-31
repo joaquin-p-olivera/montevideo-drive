@@ -30,6 +30,8 @@ export function riveraBuses(traffic, stops) {
     const boarding = leg === approach;
     const driver = {
       ...leg,
+      // Reset copies this seed over the live driver. Clear a later stop even on a leg without one.
+      boarding: leg.boarding,
       path,
       bus: true,
       model: variant,
