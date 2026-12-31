@@ -25,8 +25,10 @@ export function personalSpace() {
 
   function begin(walker, dt = 0) {
     if (walker !== player || (walker && !walker.contacts)) {
-      if (walker) reset();
-      else {
+      // Reattaching after driving keeps the recoveries retained below.
+      // Replacing or teleporting an active walker still resets all contacts.
+      if (walker && player) reset();
+      else if (!walker) {
         if (player) player.contacts = null;
         stumble = null;
         for (const [p, b] of near) if (!b.balance && !b.returning) near.delete(p);
