@@ -89,6 +89,7 @@ function farPack(doc, bin, body, count, actor) {
     faces.length,
     5123
   );
+  body.extras.bodyMinZ = doc.accessors[POSITION].min[2];
   doc.accessors[POSITION].min[2] = Math.fround(Math.min(...positions.filter((_, i) => i % 3 === 2)));
   // Insert into the original contiguous streams without duplicating the body.
   // Each addition is a multiple of four bytes, preserving GLB alignment.

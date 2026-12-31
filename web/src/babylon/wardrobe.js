@@ -45,12 +45,24 @@ export async function packed(url) {
 }
 export function applyAtlas(model, materials, { data, doc, size }) {
   const meshes = model.meshes.filter((m) => m.skeleton);
+  let packBounds;
   const streams = meshes.map((mesh) => {
     const old = mesh.material;
     const idx = old.name === 'body' ? 0 : 1;
     mesh.material = materials[old.name];
     old.dispose();
     const part = doc.meshes[0].primitives[idx];
+    if (part.extras.bodyMinZ !== undefined) {
+      // M01's distant pack fits inside the original rig sphere. Keep that
+      // sphere for camera culling and extend only the distant caster box.
+      const bounds = mesh.getBoundingInfo();
+      const far = bounds.minimum.clone();
+      const near = far.clone();
+      near.z = part.extras.bodyMinZ;
+      bounds.reConstruct(near, bounds.maximum, mesh.getWorldMatrix());
+      packBounds = (distant) =>
+        bounds.boundingBox.reConstruct(distant ? far : near, bounds.maximum, mesh.getWorldMatrix());
+    }
     return [part.indices, ...part.extras.lod].map((id) => {
       const a = doc.accessors[id];
       return new Uint16Array(data, 28 + size + doc.bufferViews[a.bufferView].byteOffset, a.count).slice();
@@ -61,6 +73,7 @@ export function applyAtlas(model, materials, { data, doc, size }) {
     const next = forced ?? level(distance, current);
     if (next !== current) {
       if (current !== undefined || next !== 0) meshes.forEach((m, i) => m.setIndices(streams[i][next]));
+      if (packBounds && (next === 2) !== (current === 2)) packBounds(next === 2);
       current = next;
     }
     return current;
