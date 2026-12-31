@@ -114,8 +114,11 @@ export class TaxiService {
       const goal = this.occupied ? m.job.dropoff : m.job.pickup;
       const gap = distance(goal, car.pos);
       near = gap <= 5;
-      if (collided && !this.contact && this.occupied) view.incidents++;
-      this.contact = collided;
+      // Resuming the map or refreshing the HUD can redraw without a physics step.
+      if (dt > 0) {
+        if (collided && !this.contact && this.occupied) view.incidents++;
+        this.contact = collided;
+      }
       const previous = m.phase;
       m.update(dt, { near, stopped });
       if (m.phase === 'complete') {
