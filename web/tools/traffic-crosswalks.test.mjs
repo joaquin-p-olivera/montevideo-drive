@@ -15,7 +15,53 @@ function replay(t, level) {
   return sim.traffic.cars;
 }
 
+function checkTyres(car, ground, i) {
+  const [a, b] = car.fleet.axles,
+    dx = Math.cos(car.heading),
+    dy = Math.sin(car.heading);
+  for (const u of [a, -a])
+    for (const v of [b, -b]) {
+      assert.ok(
+        ground.roadAt(car.body.x + dx * u - dy * v, car.body.y + dy * u + dx * v) != null,
+        'tyre at tick ' + i
+      );
+    }
+}
+
 for (const hz of [30, 60, 120]) {
+  test('the opposite boulevard lane enters Leopardi continuously at ' + hz + ' Hz', (t) => {
+    const cars = replay(t, 1);
+    const car = cars[40];
+    const {
+      graph: { edges },
+      ground,
+    } = sim.traffic;
+    assert.ok(car.edge === edges[115] && car.forward);
+    let distance = 0;
+    for (let i = 1; i <= 8 * hz; i++) {
+      const { x, y, heading } = car.body;
+      const speed = car.v;
+      sim.update(1 / hz, state, 1, noon);
+      const step = Math.hypot(car.body.x - x, car.body.y - y);
+      assert.ok(Math.abs(step * hz - car.v) < 0.01, 'physical speed at tick ' + i);
+      assert.ok(Math.abs(speed - car.v) * hz < 6.05);
+      assert.ok(Math.abs(car.heading - heading) * hz * car.v < 6.7);
+      if (car.edge === edges[16]) {
+        assert.ok(!car.forward);
+        if (car.bend) {
+          checkTyres(car, ground, i);
+          distance += step;
+        }
+      }
+      for (const other of sim.traffic.cars)
+        if (other !== car)
+          assert.ok(!vehicleContact(car.body.x, car.body.y, car.heading, other.body, car.body));
+      if (car.edge === edges[15]) break;
+    }
+    assert.ok(distance > 10 && distance < 11);
+    assert.ok(car.edge === edges[15] && !car.forward);
+  });
+
   test('Leopardi returns along the opposite lane without teleporting at ' + hz + ' Hz', (t) => {
     const cars = replay(t, 1);
     const car = cars[36];
@@ -30,6 +76,14 @@ for (const hz of [30, 60, 120]) {
     });
     for (let i = 0; i < 170; i++) sim.update(1 / 30, state, 1, noon);
     assert.ok(car.edge === edges[17]);
+    // The 115 approach now spends real time in the junction. Car 53
+    // arrives before 40 clears it. Bound the extra queue separately
+    // and keep the original 17 s driving window for the turnaround.
+    for (let i = 0; i < 10 * hz && cars[53].edge !== edges[15]; i++) {
+      sim.update(1 / hz, state, 1, noon);
+      assert.ok(car.edge === edges[17] && car.v < 0.01);
+    }
+    assert.ok(cars[53].edge === edges[15]);
     const joins = new Set();
     let turns = 0,
       arc = 0;
@@ -49,16 +103,7 @@ for (const hz of [30, 60, 120]) {
       }
       if (car.bend?.before) {
         joins.add(edges.indexOf(car.edge));
-        const [a, b] = car.fleet.axles,
-          dx = Math.cos(car.heading),
-          dy = Math.sin(car.heading);
-        for (const u of [a, -a])
-          for (const v of [b, -b]) {
-            assert.ok(
-              ground.roadAt(car.body.x + dx * u - dy * v, car.body.y + dy * u + dx * v) != null,
-              'tyre at tick ' + i
-            );
-          }
+        checkTyres(car, ground, i);
       }
       if (car.edge === edges[15] && !car.bend && car.s > 1) break;
     }

@@ -548,13 +548,26 @@ function junctions(graph, lights) {
     }
   }
   // The centreline endpoints of a divided boulevard coincide but the
-  // lane endpoints do not. Precompute only the two perpendicular joins
+  // lane endpoints do not. Precompute the perpendicular joins
   // to a wide turnaround, keeping the through route selectable as usual.
   for (const { edge, forward } of graph.routes) {
     const gate = gates.get(edge)[+forward];
     if (edge.pts.length !== 2 || gate.turnaround || gate.finish.heads) continue;
     for (const exit of gate.end.out) {
       if (exit.edge === edge || exit.edge.pts.length !== 2) continue;
+      // The opposite carriageway feeds the return lane directly
+      // (Batlle y Ordóñez into Leopardi). Keep its existing stop line
+      // and only join after the driver has acquired the shared lock.
+      const reverse = gates.get(exit.edge)?.[+!exit.forward]?.turnaround;
+      if (reverse && gate.end.out.length === 1 && gate.start !== gate.finish) {
+        const lead = 0.5;
+        const a = lanePoint({ edge, forward, s: edge.length - lead });
+        const b = lanePoint({ ...exit, s: 3 });
+        if (Math.abs(a.dx * b.dx + a.dy * b.dy) > 0.1) continue;
+        gate.join = { exit, curve: medianJoin(a, b, 3, 19, 6.5, 5.2) };
+        (edge.turnLead ??= [0, 0])[+forward] = lead;
+        continue;
+      }
       const incoming = gates.get(exit.edge)?.[+exit.forward]?.turnaround;
       const outgoing = gates.get(edge)[+!forward]?.turnaround;
       const terminal = incoming ?? outgoing;
