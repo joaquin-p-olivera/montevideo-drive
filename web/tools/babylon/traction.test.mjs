@@ -146,3 +146,29 @@ test('two bounded tyre tracks follow road patches, fade, and never bridge an int
     engine.dispose();
   }
 });
+
+test('frames between physics ticks cannot restart tyre marks at a side impact', async (t) => {
+  const { NullEngine, Scene } = await import('@babylonjs/core');
+  const { tyreTrails } = await import('../../src/babylon/tyre-trails.js');
+  const { vehicleBody } = await import('../../src/vehicle-contact.mjs');
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  const idle = new Set();
+  function marks(hz) {
+    const { sim } = trial('gt', 0, 19);
+    sim.setVehicles([vehicleBody(8, 1.25, -0.25, 'hatch')]);
+    const paint = tyreTrails(new Scene(engine), sim.car.ground, sim.car.axles);
+    const mesh = paint.prepare();
+    let hit = false;
+    for (let frame = 1; frame <= hz; frame++) {
+      sim.step(1 / hz, idle);
+      const car = sim.state();
+      hit ||= car.collided;
+      paint(car, frame / hz);
+    }
+    assert.ok(hit && mesh.isEnabled());
+    return mesh.getVerticesData('position');
+  }
+  const reference = marks(60);
+  assert.deepEqual(marks(120), reference);
+});

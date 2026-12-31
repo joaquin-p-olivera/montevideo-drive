@@ -45,6 +45,8 @@ export function tyreTrails(scene, ground, [half, track]) {
       if (mesh?.isEnabled()) mesh.material.alpha = Math.max(0, Math.min(1, (8 - time + last) / 3));
       return;
     }
+    // Between ticks, residual lateral speed still belongs to the discarded impact pose.
+    if (!previous && car.physicsAdvanced === false) return;
     const c = Math.cos(car.heading),
       s = Math.sin(car.heading);
     const x = car.x - half * c,
