@@ -24,6 +24,7 @@ const CSS = `
 .nav-hud .nh-guide svg {width:36px;height:36px;border-radius:9px;flex:none;padding:5px;background:#ffcf33;color:#13202c}
 .nav-hud .nh-wrap {flex:1;min-width:0}
 .nav-hud .nh-label,.nav-hud .nh-detail,.nav-hud .nh-place {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-hud .nh-origin .nh-label,.nav-hud .nh-origin .nh-detail {white-space:normal}
 .nav-hud .nh-label {font-size:15px;font-weight:750}
 .nav-hud .nh-detail,.nav-hud .nh-meters {color:#c4d3e1;font-size:12px;margin-top:3px}
 .nav-hud .nh-meters {color:#ffcf33}
@@ -85,6 +86,7 @@ const icons = {
   uturn: 'M19 21V10a7 7 0 0 0-14 0v7m-4-4 4 4 4-4',
   arrive: 'M5 21V3l14 4-14 5',
   arrived: 'm4 12 5 5L20 6',
+  origin: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5',
   unreachable: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 18 18 6',
 };
 const maneuvers = {
@@ -95,11 +97,15 @@ const maneuvers = {
   arrive: 'Destino',
 };
 
-function directions(nav) {
+function directions(nav, mode) {
   if (nav.destination?.taxi) {
     if (nav.status === 'unreachable') return ['unreachable', 'Sin ruta', 'Volvé a la calle'];
     if (nav.status === 'arrived') return ['arrive', 'Parada de taxi', 'Frená en la marca'];
   }
+  if (mode === 'car' && nav.missingProjection === 'origin')
+    return ['origin', 'Buscando origen', 'Recálculo al avanzar'];
+  if (mode === 'car' && nav.missingProjection === 'destination')
+    return ['unreachable', 'Sin acceso', 'Elegí otro destino'];
   if (nav.status === 'unreachable') return ['unreachable', 'Sin ruta', 'Elegí otro destino'];
   if (nav.status === 'arrived')
     return nav.walkDistance > 6
@@ -465,8 +471,11 @@ export function createNavigationHud({ ground, network, places = [], onOpen, onPi
 
     if (guide.hidden !== !destination) guide.hidden = !destination;
     if (destination) {
-      const [icon, title, text] = directions(nav);
-      if (arrow.getAttribute('d') !== icons[icon]) arrow.setAttribute('d', icons[icon]);
+      const [icon, title, text] = directions(nav, mode);
+      if (arrow.getAttribute('d') !== icons[icon]) {
+        guide.classList.toggle('nh-origin', icon === 'origin');
+        arrow.setAttribute('d', icons[icon]);
+      }
       if (label.textContent !== title) label.textContent = title;
       if (detail.textContent !== text) detail.textContent = text;
     } else if (!anchor || Math.hypot(pos.x - anchor.x, pos.y - anchor.y) > 5) {
