@@ -53,7 +53,7 @@ export async function loadWalkKit() {
 
 // Polygon clipping in the horizontal plane. Interpolate the rest of each
 // vertex (grade or GLB relief, texture coordinates and occlusion) at the cut.
-function clip(poly, distance, sign = 1) {
+export function clip(poly, distance, sign = 1) {
   const out = [];
   let a = poly.at(-1);
   if (!a) return out;
