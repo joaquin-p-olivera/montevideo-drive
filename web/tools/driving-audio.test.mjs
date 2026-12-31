@@ -5,6 +5,7 @@ import {
   drivetrain,
   EngineResponse,
   soundSettings,
+  synth,
   trafficLevel,
 } from '../src/driving-audio.mjs';
 
@@ -153,6 +154,27 @@ function recordingContext() {
   };
   return { ctx, gains, oscillators, filters };
 }
+
+test('muted events allocate no voices and the next audible event keeps its volume ramp', () => {
+  const { ctx, gains } = recordingContext();
+  const audio = synth(ctx);
+  const master = gains[0];
+  audio.volume(0.45);
+  audio.relay(true);
+  const before = gains.length;
+  audio.volume(0);
+  assert.deepEqual(master.target, [0, ctx.currentTime, 0.01]);
+  audio.relay(false);
+  audio.busDoor(true, false);
+  audio.mix({ rpm: 2400, torque: 1, speed: 12, impact: 0.7, bump: 0.5 }, 0);
+  assert.equal(gains.length, before);
+  ctx.currentTime += 0.05;
+  audio.volume(0.23);
+  assert.deepEqual(master.target, [0.23, ctx.currentTime, 0.01]);
+  assert.equal(gains.length, before);
+  audio.relay(true);
+  assert.equal(gains.length, before + 2);
+});
 
 test('Play restores wet road and brake ramps on the first tyre contact', async (t) => {
   const { createDrive } = await import('../src/babylon/drive.js');
