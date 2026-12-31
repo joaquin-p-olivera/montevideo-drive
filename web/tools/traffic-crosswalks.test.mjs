@@ -16,6 +16,36 @@ function replay(t, level) {
 }
 
 for (const hz of [30, 60, 120]) {
+  test('Leopardi returns along the opposite lane without teleporting at ' + hz + ' Hz', (t) => {
+    const cars = replay(t, 1);
+    const car = cars[36];
+    const { edges } = sim.traffic.graph;
+    // Preserve the seeded routing decision at tick 190. Vary the step
+    // only once the vehicle has taken the link.
+    for (let i = 0; i < 190; i++) sim.update(1 / 30, state, 1, noon);
+    assert.ok(car.edge === edges[16] && car.forward);
+    let turns = 0,
+      arc = 0;
+    for (let i = 1; i <= 9 * hz; i++) {
+      const { x, y, heading } = car.body;
+      const { edge, forward } = car;
+      sim.update(1 / hz, state, 1, noon);
+      if (car.edge !== edge) break;
+      if (forward !== car.forward) turns++;
+      const step = Math.hypot(car.body.x - x, car.body.y - y);
+      assert.ok(Math.abs(step * hz - car.v) < 0.01, 'physical speed at tick ' + i);
+      if (!car.forward && (car.bend || forward)) {
+        arc += step;
+        assert.ok(Math.abs(car.heading - heading) * hz < 1.1, 'yaw at tick ' + i);
+        assert.ok(sim.traffic.ground.roadAt(car.body.x, car.body.y) != null);
+      }
+    }
+    assert.equal(turns, 1);
+    assert.ok(Math.abs(arc - Math.PI * edges[16].lane) < 0.3);
+    assert.ok(car.edge === edges[15] && !car.forward);
+    assert.equal(sim.traffic.cars.length, 60);
+  });
+
   test('Rivera to Solano follows the physical speed through braking and release at ' + hz + ' Hz', (t) => {
     const cars = replay(t, 1);
     assert.equal(cars.length, 60);
