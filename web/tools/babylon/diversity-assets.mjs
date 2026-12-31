@@ -34,9 +34,11 @@ function groom(doc, bin) {
 // are in the GLB bind frame, with the pocket included in the rear contour.
 function farPack(doc, bin, body, count, actor) {
   const lucia = actor.key === 'f08';
+  const roll = actor.key === 'm05';
   const far = body.extras.lod[1];
   const spine = doc.skins[0].joints.findIndex((i) => doc.nodes[i].name === 'Bip01 Spine2');
-  if (spine < 0 || count !== (lucia ? 4656 : 4261)) throw Error('Review the pack against the new rig');
+  if (spine < 0 || count !== (lucia ? 4656 : roll ? 4550 : 4261))
+    throw Error('Review the pack against the new rig');
   const additions = new Map();
   const { POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0 } = body.attributes;
   const positions = [],
@@ -57,6 +59,12 @@ function farPack(doc, bin, body, count, actor) {
             0.01221 + 0.09428 * depth + 1.00831 * height + 0.05765 * side,
             0.11197 + 1.00966 * depth - 0.0955 * height + 0.01913 * side
           );
+        } else if (roll) {
+          positions.push(
+            0.007 + x * (rear ? 0.151 : 0.161) - 0.005 * y,
+            1.255 + y * (rear ? 0.17 : 0.2),
+            rear ? -0.336 + y * 0.024 : -0.09
+          );
         } else
           positions.push(
             0.007 + x * (rear ? 0.147 : 0.163) - 0.005 * y,
@@ -64,10 +72,10 @@ function farPack(doc, bin, body, count, actor) {
             rear ? -0.328 + y * 0.023 : -0.086
           );
         normals.push(x * 0.48, y * 0.36, rear ? -0.8 : 0.8);
-        // Cloth in the actor’s own atlas tile. Vertex colors supply the blue tint.
+        // Cloth in the actor’s own atlas tile. Vertex colors supply the tint.
         uv.push(
-          (lucia ? 0.18373 : 0.56984) + 0.00045 * x + 0.00017 * rear,
-          (lucia ? 0.67869 : 0.43674) + 0.00045 * y + 0.00009 * rear
+          (lucia ? 0.18373 : roll ? 0.82431 : 0.56984) + 0.00045 * x + 0.00017 * rear,
+          (lucia ? 0.67869 : roll ? 0.47679 : 0.43674) + 0.00045 * y + 0.00009 * rear
         );
         joints.push(spine, 0, 0, 0);
         weights.push(1, 0, 0, 0);
@@ -80,6 +88,28 @@ function farPack(doc, bin, body, count, actor) {
     [2, 3, 7, 6],
     [0, 4, 5, 1],
   ].flatMap(([a, b, c, d]) => [a, b, c, a, c, d]);
+  if (roll) {
+    // M05's blanket spans the shoulders. Two hexagonal ends in the same
+    // Spine2 frame preserve its transverse silhouette and rounded profile.
+    for (const x of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI * i) / 3,
+          y = Math.cos(angle),
+          z = Math.sin(angle);
+        positions.push(0.002 + x * 0.267, 1.453 + 0.086 * y + 0.007 * x, -0.249 + 0.086 * z);
+        normals.push(0.6 * x, 0.8 * y, 0.8 * z);
+        uv.push(0.70371 + x * 0.0005 + z * 0.0002, 0.29184 + y * 0.0005 + z * 0.00017);
+        joints.push(spine, 0, 0, 0);
+        weights.push(1, 0, 0, 0);
+      }
+    for (let i = 0; i < 6; i++) {
+      const a = 8 + i,
+        b = 8 + ((i + 1) % 6);
+      faces.push(a, b, b + 6, a, b + 6, a + 6);
+      if (i > 0 && i < 5) faces.push(8, b, a, 14, a + 6, b + 6);
+    }
+  }
+  const added = positions.length / 3;
   function append(id, bytes, elements, type = 5126) {
     const a = doc.accessors[id];
     const view = doc.bufferViews[a.bufferView];
@@ -93,21 +123,25 @@ function farPack(doc, bin, body, count, actor) {
     additions.set(view, Buffer.from(bytes.buffer));
     a.count += elements;
   }
-  append(POSITION, Float32Array.from(positions), 8);
-  append(NORMAL, Float32Array.from(normals), 8);
-  append(TEXCOORD_0, Float32Array.from(uv), 8);
-  append(JOINTS_0, Uint8Array.from(joints), 8, 5121);
-  append(WEIGHTS_0, Float32Array.from(weights), 8);
+  append(POSITION, Float32Array.from(positions), added);
+  append(NORMAL, Float32Array.from(normals), added);
+  append(TEXCOORD_0, Float32Array.from(uv), added);
+  append(JOINTS_0, Uint8Array.from(joints), added, 5121);
+  append(WEIGHTS_0, Float32Array.from(weights), added);
   append(
     far,
     Uint16Array.from(faces, (i) => count + i),
     faces.length,
     5123
   );
-  // Player and pedestrians share F08. Only the latter always wears the pack.
-  if (lucia) body.extras.packIndexCount = faces.length;
-  // F08's skinned bind minimum differs from the raw accessor by four float32 ULPs.
-  body.extras.bodyMinZ = lucia ? -0.1846221387386322 : doc.accessors[POSITION].min[2];
+  // F08 can be unequipped and M05 leaves his pack beside the mattress.
+  if (lucia || roll) body.extras.packIndexCount = faces.length;
+  // Preserve the skinned bind minima, including float32 skinning roundoff.
+  body.extras.bodyMinZ = lucia
+    ? -0.1846221387386322
+    : roll
+      ? -0.16410519182682037
+      : doc.accessors[POSITION].min[2];
   doc.accessors[POSITION].min[2] = Math.fround(Math.min(...positions.filter((_, i) => i % 3 === 2)));
   // Insert into the original contiguous streams without duplicating the body.
   // Each addition is a multiple of four bytes, preserving GLB alignment.
@@ -139,10 +173,19 @@ function shade(source, ao, actor) {
   if (ao.length !== count) throw Error('Rebake the character occlusion for this topology');
   let bin = data.subarray(offset + 8);
   groom(doc, bin);
-  if (actor.key === 'm01' || actor.key === 'f08') bin = farPack(doc, bin, body, count, actor);
+  if (actor.key === 'm01' || actor.key === 'f08' || actor.key === 'm05')
+    bin = farPack(doc, bin, body, count, actor);
   const vertices = doc.accessors[body.attributes.POSITION].count;
   const colors = Buffer.alloc(vertices * 4, 255);
-  for (let i = count; i < vertices; i++) colors.set([100, 165, 255, 255], i * 4);
+  for (let i = count; i < vertices; i++)
+    colors.set(
+      actor.key === 'm05'
+        ? i < count + 8
+          ? [170, 152, 135, 255]
+          : [167, 213, 255, 255]
+        : [100, 165, 255, 255],
+      i * 4
+    );
   for (const [i, v] of ao.entries()) colors.fill(v, i * 4, i * 4 + 3);
   const bufferView =
     doc.bufferViews.push({
