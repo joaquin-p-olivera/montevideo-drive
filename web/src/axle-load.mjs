@@ -39,6 +39,26 @@ export class AxleLoad {
     this.rearLoss = (dr / r) ** 2;
   }
 
+  // The springs resolve contact after the inertial transfer for this tick.
+  // Keep the relative weights of the supporting tyres. Capacity already
+  // accounts for imbalance and the controller scales grip by contact count.
+  applyContacts(air, contacts) {
+    if (contacts === 4) return;
+    if (!contacts) {
+      this.normal.fill(0);
+      this.front = 0;
+      return;
+    }
+    for (let i = 0; i < 4; i++) if (air[i] > 0) this.normal[i] = 0;
+    const front = this.normal[0] + this.normal[1];
+    const total = front + (this.normal[2] + this.normal[3]);
+    // At full roll saturation the only remaining supports can start at zero.
+    for (let i = 0; i < 4; i++) {
+      if (!air[i]) this.normal[i] = total > 0 ? this.normal[i] / total : 1 / contacts;
+    }
+    this.front = total > 0 ? front / total : this.normal[0] + this.normal[1];
+  }
+
   update(dt, v0, v, course, pitch) {
     const z = this.patches;
     // Three modes (heave, pitch, roll) already live in the road plane.

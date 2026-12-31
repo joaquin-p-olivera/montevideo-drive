@@ -112,7 +112,10 @@ export function createDrive(city, ground, start, integral = false) {
       collided = impact || collided;
       if (impact) car.load?.reset();
       else car.load?.update(tick, speed, car.v, car.heading - car.slide - heading, car.pitch);
-      car.corners?.step(tick, car);
+      if (car.corners) {
+        car.corners.step(tick, car);
+        car.load.applyContacts(car.corners.offsets, car.corners.contacts);
+      }
       suspension.update(tick, speed, car.v, car.heading - car.slide - heading, car);
       const travel = Math.sign(car.v || speed) * Math.hypot(car.pos.x - x, car.pos.y - y);
       distance += travel;

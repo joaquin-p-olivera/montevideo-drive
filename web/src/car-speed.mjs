@@ -81,12 +81,21 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
       slide: state.slide ?? 0,
     };
   }
+  const frontUp = support < 1 && load?.front === 0;
+  const rearUp = support < 1 && load?.front === 1;
   const pulling = profile.breakaway > 0 && state.handbrake === true && !brake && state.v * throttle >= 0;
   const pressure = state.pressure ?? 0;
-  const lock = pressure + (Number(pulling) - pressure) * (1 - Math.exp(-dt * (pulling ? 12 : 8)));
-  const force = pulling ? 0 : throttle;
+  const nextPressure = pressure + (Number(pulling) - pressure) * (1 - Math.exp(-dt * (pulling ? 12 : 8)));
+  const lock = rearUp ? 0 : nextPressure;
+  // Reverse bypasses the automatic gearbox. Gate both directions when
+  // the driven axle lifts, but keep opposite input available for braking.
+  const lifted = profile.rearDrive ? rearUp : frontUp;
+  const force = pulling || (lifted && state.v * throttle >= 0) ? 0 : throttle;
   const motor = state.automatic?.step(dt, state.v, force, brake, traction * capacity, load);
   if (motor && damage) motor.thrust *= 1 - 0.71 * Math.max(0, (damage.engine - 0.55) / 0.45);
+  // With a wheel off the road, service braking must respect the same
+  // support limit as Space. Keep the four-wheel pedal calibration.
+  const braking = brake || (support < 1 && force * state.v < 0);
   let v = nextCarSpeed(
     state.v,
     dt,
@@ -94,7 +103,7 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
     brake,
     profile,
     grade,
-    traction * (brake ? capacity : 1 - 0.22 * (1 - capacity)),
+    traction * (braking ? capacity : 1 - 0.22 * (1 - capacity)),
     motor
   );
   const slide = state.slide ?? 0;
@@ -113,7 +122,7 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const decel = dt > 0 ? Math.max(0, (Math.abs(state.v) - speed) / dt) : 0;
   const roadGrip = profile.grip * traction * capacity * (1 - 0.12 * (state.automatic?.spin ?? 0));
   const grip = roadGrip * Math.sqrt(1 - Math.min(0.85, (decel / roadGrip) ** 2));
-  const curvature = Math.tan(wheelAngle) / (2 * half);
+  const curvature = frontUp ? 0 : Math.tan(wheelAngle) / (2 * half);
   const target = (v * curvature) / Math.hypot(1, (speed * speed * curvature) / grip);
   // Slip is the angle between the nose and the velocity, positive when
   // the rear steps out to the right. Saturated tyres break away sooner on
@@ -133,11 +142,11 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
     !profile.breakaway || profile.rearDrive
       ? 0
       : power * excess * (0.09 + wet * 0.15 + Math.max(0, -(load?.fore ?? 0)));
-  const restoring = Math.sign(slide) * steer < 0;
-  const spin = steer * rear * (1.12 + 0.32 * wet);
+  const restoring = !frontUp && Math.sign(slide) * steer < 0;
+  const spin = frontUp || rearUp ? 0 : steer * rear * (1.12 + 0.32 * wet);
   const previous = state.yawRate ?? 0;
   // Weight still on the inside of the new turn delays a direction change.
-  const reversal = Math.max(0, -steer * (load?.side ?? 0));
+  const reversal = frontUp ? 0 : Math.max(0, -steer * (load?.side ?? 0));
   // A saturated outside front tyre widens the line. Reversing the
   // steering first unloads the old outside wheel, especially on the taxi.
   const balance = (load?.frontLoss ?? 0) - (load?.rearLoss ?? 0);
@@ -176,5 +185,5 @@ export function advanceCar(dt, state, profile = standard, half = 1.3) {
   const lateral = (half * yaw) / (1 + (speed / 9) ** 2);
   const x = state.x + dt * (v * Math.cos(mid) - lateral * Math.sin(mid));
   const y = state.y + dt * (v * Math.sin(mid) + lateral * Math.cos(mid));
-  return { x, y, heading, v, steer, wheelAngle, yawRate, slide: nextSlide, pressure: lock };
+  return { x, y, heading, v, steer, wheelAngle, yawRate, slide: nextSlide, pressure: nextPressure };
 }
