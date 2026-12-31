@@ -27,8 +27,7 @@ function outsideFacade(mesh, planes) {
 // RenderTargetTexture normally dispatches the entire explicit list.
 // MirrorTexture installs its own reflected view before this callback.
 // Only frozen sectors and registered rigid facade bounds are reliable.
-export function clipRoadMirror(scene, mirror, accepts = null) {
-  const visible = [];
+export function clipRoadMirror(scene, mirror, accepts = null, visible = []) {
   const planes = Frustum.GetPlanes(scene.getTransformMatrix());
   const stats = { candidates: 0, submitted: 0 };
   mirror.getCustomRenderList = (pass, list, length) => {
@@ -64,9 +63,10 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
   const streetLevel = play ? 1.56 : 1.26;
   const wetRoughness = play ? 0.61 : 0.74;
   mirror.level = pilot?.film?.glass ? streetLevel : studio ? 1.68 : integral ? 0.66 : pilot ? 0.84 : 0.92;
+  const visible = [];
   if (pilot) {
     pilot.mirror = mirror;
-    if (integral) pilot.mirrorStats = clipRoadMirror(scene, mirror);
+    if (integral) pilot.mirrorStats = clipRoadMirror(scene, mirror, null, visible);
     mirror.mirrorPlane = pilot.rig.floor;
   }
   mirror.renderList = scene.meshes.filter(
@@ -81,6 +81,8 @@ export function rainfall(scene, roads, center, down, texture, pilot) {
   return (wet, planar) => {
     const mix = (dry, damp) => (1 - wet) * dry + wet * damp;
     // Keep the existing mirror alive until the last wet frame.
+    // Streaming still needs the source list for storefronts on dry roads.
+    if (!wet || !planar) visible.length = 0;
     if (integral) mirror.level = fullReflection * wet;
     for (const { mat, s } of roads) {
       mat.reflectionTexture = wet && planar ? mirror : null;

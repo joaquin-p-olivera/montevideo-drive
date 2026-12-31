@@ -125,8 +125,12 @@ export function shopMirror(scene, pilot, mat, enabled) {
   const target = new MirrorTexture('Storefront', size, scene, false);
   if (pilot.riveraTrial) mat.alpha = 0.58;
   let cuts = [];
-  const stats = clipRoadMirror(scene, target, (mesh) =>
-    throughGlass(mesh.getBoundingInfo().boundingBox, cuts)
+  const visible = [];
+  const stats = clipRoadMirror(
+    scene,
+    target,
+    (mesh) => throughGlass(mesh.getBoundingInfo().boundingBox, cuts),
+    visible
   );
   const shader = new ShopReflection(mat, target);
   shader.filter = pilot.streetStudy;
@@ -150,6 +154,10 @@ export function shopMirror(scene, pilot, mat, enabled) {
     if (!next && active) {
       const index = scene.customRenderTargets.indexOf(target);
       if (index >= 0) scene.customRenderTargets.splice(index, 1);
+      // No further capture will refresh these references until a pane returns.
+      previous = null;
+      target.renderList = [];
+      visible.length = 0;
     }
     if (next && !active) scene.customRenderTargets.push(target);
     active = next;
