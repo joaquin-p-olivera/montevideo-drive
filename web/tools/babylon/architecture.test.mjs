@@ -176,7 +176,8 @@ test('the old room depth and both corner clearances survive the new shop lightin
 test('the intermediate lobby plane translates to the WebGL dialect', () => {
   const shader = glslChunk(furnishedLobby);
   assert.match(shader, /inner<hit/);
-  assert.match(shader, /skyShare/);
+  assert.match(shader, /room\+=mix\(.*glow.*skyShare\)/);
+  assert.match(glslChunk(arcade), /room\+=vec3\(.*\)\*glow/);
   assert.doesNotMatch(arcade, /skyShare/);
   assert.doesNotMatch(shader, /vec[234]f|let |var |fragmentInputs\.|uniforms\./);
 });

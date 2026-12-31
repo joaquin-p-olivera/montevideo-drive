@@ -167,7 +167,6 @@ function lobbyLayer(deep, retail = false) {
   const filter = retail
     ? ''
     : `
-    let skyShare: f32 = smoothstep(.18,.60,uniforms.probeLight);
     room*=mix(vec3f(.78,.83,.86),vec3f(.19,.39,.49),skyShare);`;
   return `
 {
@@ -196,6 +195,7 @@ function lobbyLayer(deep, retail = false) {
       let ceiling: vec3f = vec3f(.074,.069,.055)+vec3f(.74,.60,.41)*downlight;
       room=select(vec3f(.14,.128,.11)*exp(-.26*hit*dz),ceiling,transmission.y>0.);
     }
+    ${retail ? '' : 'let skyShare: f32 = smoothstep(.18,.60,uniforms.probeLight);'}
     ${deep ? colonnade(retail) : ''}
     ${filter}
     let through: f32 = .91*(1.-pow(1.-clamp(dz,.08,1.),4.));
@@ -213,12 +213,17 @@ function colonnade(retail) {
   // The two interior piers on Rivera sit about a quarter span in from
   // each end (482303326220669). Keep their parallax behind the mullions.
   const axis = retail ? 'abs(fract((faceX+2.35)/4.7)-.5)*4.7' : 'abs(fract(2.*faceX/span)-.5)*span*.5';
+  // Daylight spreads across the rear wall of Diamantis. Keep the individual
+  // pools of warm light at night and under the covered Solano arcade.
+  const wash = retail
+    ? 'vec3f(.94,.59,.33)*glow'
+    : `mix(vec3f(.94,.59,.33)*glow,vec3f(.94,.46,.36)*(.24*glow+.09),skyShare)`;
   return `
     let recess: f32 = 1.-smoothstep(.035,.065,abs(bay-.355));
     let glow: f32 = exp(-7.*bay*bay-1.7*abs(3.16-wall.y));
     if(hit*dz>5.19){
       // A warm wall wash and low stone plinth behind the cooler outer pane.
-      room+=vec3f(.94,.59,.33)*glow;
+      room+=${wash};
       let trimLine: f32 = 1.-smoothstep(.03,.075,abs(wall.y-.89));
       let openingMark: f32 = 1.-smoothstep(.10,.13,abs(bay-.29));
       room += trimLine*vec3f(.22,.17,.12)+openingMark*reveal*vec3f(.048,.064,.072);
