@@ -39,6 +39,19 @@ test('brake and tyre sounds distinguish reversal, sliding and driving in reverse
   assert.equal(still.brake, 0);
 });
 
+test('tyre sounds fade in flight and return with the first contact without changing the engine', () => {
+  const box = { gear: 2, rpm: 3600, torque: 0.7, spin: 0.6 };
+  for (const wet of [0, 1]) {
+    const run = (contacts) => drivetrain(20, 0, true, 0, 3, 0, wet, box, contacts);
+    const road = run(4);
+    assert.ok(road.rolling && road.brake && road.skid);
+    assert.equal(road.spray, wet);
+    assert.deepEqual(run(0), { ...road, rolling: 0, brake: 0, skid: 0, spray: 0 });
+    assert.deepEqual(run(1), road);
+    assert.deepEqual(run(), road);
+  }
+});
+
 test('street mix is bounded and follows vehicle speed and listener distance', () => {
   const pos = { x: 1, y: 2 };
   const car = { body: { x: 11, y: 2 }, v: 8 };
