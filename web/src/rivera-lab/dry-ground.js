@@ -235,6 +235,18 @@ export class DryGround extends CityMaterial {
         ${footprint}
         metallicRoughness.g=mix(metallicRoughness.g,clamp(metallicRoughness.g,${lo},${hi}),weight);
         ${
+          this._material.name === 'road_concrete'
+            ? `
+        // Rivera only. Let wet aggregate scatter the reflection between
+        // pools. Leave the centre line, gutter and standing water alone.
+        let laneFilm: f32 = smoothstep(.25,1.15,sd0.y)*(1.-smoothstep(3.8,4.9,sd0.y));
+        let dampLane: f32 = laneFilm*smoothstep(0.,4.,border0)*(1.-uniforms.dryFinish);
+        let aggregate: f32 = 1.-smoothstep(.035,.105,metallicRoughness.r);
+        metallicRoughness.g+=dampLane*aggregate*max(0.,.68-metallicRoughness.g);
+        `
+            : ''
+        }
+        ${
           this.damage
             ? `
         metallicRoughness.g=mix(metallicRoughness.g,mix(.66,.81,uniforms.dryFinish),walkMortar);
