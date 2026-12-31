@@ -11,6 +11,7 @@ import { detailedPlay, filmProfile } from './film.js';
 import { driveReview, reviewButton } from './route-review.js';
 import { recording, snapshot } from './diagnostics.js';
 import { buceo } from './pilot.js';
+import { gpuTimingStatus } from './gpu-timing-status.js';
 import { rafTrace } from './raf-trace.js';
 import { adaptiveScale, cadence } from './cadence.js';
 import { driveSize } from './preferences.js';
@@ -42,6 +43,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   const pacing = !test && params.get('pacing') === '1';
   const tracePlay = pacing || (!test && params.get('diagnostico') === '1');
   settings.tracePlay = tracePlay;
+  const timing = tracePlay && params.get('gpuTiming') === '1' ? gpuTimingStatus() : null;
   const detail = params.get('detalle') === '1';
   settings.detailMotion = params.get('movimiento') === '1';
   settings.crisp = settings.detailMotion && params.get('nitidez') !== '0';
@@ -230,6 +232,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         temporal: engine.motionAA,
         adaptive: !!settings.adaptive,
       };
+      if (timing) report.play.gpuTiming = timing.report();
       if (trace) report.play.pacing = trace.report();
       if (!stopped) {
         const { network, preparation, prePassSamples } = sim.stats();
@@ -472,6 +475,7 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
         observed,
         start
       );
+      timing?.sample(gpuMs);
       trace?.finish(dt, observed.mode);
     }
     if (run) measure(now, performance.now() - start, simulationMs);
@@ -776,7 +780,8 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   };
   readyMs = performance.now();
   if (tracePlay && !webgl) {
-    deviceClock = engine.gpu(true);
+    deviceClock = engine.gpu(true, timing);
+    timing?.started(deviceClock);
     gpuReads = deviceClock?.count;
   }
   if (tracePlay) el('status').textContent = 'Diagnóstico de sesión activo · Esc para descargar el JSON';
