@@ -129,8 +129,9 @@ export function trafficKernel(graph) {
           ? car.edge.length - car.s - Math.min(gate.line + half, car.edge.length * 0.8)
           : Infinity;
         const yieldTo = gate?.yieldTo;
-        const crossing = yieldTo && car.s < yieldTo.stop && yieldTo.occupied() ? yieldTo : gate?.crossing;
-        const distance = crossing ? crossing.stop - car.s - half : Infinity;
+        const station = car.s - (car.bend?.offset ?? 0);
+        const crossing = yieldTo && station < yieldTo.stop && yieldTo.occupied() ? yieldTo : gate?.crossing;
+        const distance = crossing ? crossing.stop - station - half : Infinity;
         const interior = distance >= -1e-6 && distance <= 32;
         const approach = interior ? crossing : gate;
         if (interior) gap = distance;
@@ -140,6 +141,16 @@ export function trafficKernel(graph) {
             ? 'red'
             : near && lights?.stateAt(approach.end.x, approach.end.y, [approach.dx, approach.dy], t);
         let limit = Math.min(constraint(car, player, dt), constraint(car, walker, dt, true));
+        // Leave a braking step before the occupied crossing. The kernel
+        // still enforces its hard bumper limit and owns the speed update.
+        if (interior && approach === yieldTo)
+          limit = Math.min(limit, distance <= 2 * dt * dt + 1e-6 ? 0 : Math.sqrt(8 * distance) - 4 * dt);
+        const lead = !car.bus && car.edge.turnLead?.[+car.forward];
+        if (lead) {
+          // Approach at 5 m/s with a 3.6 m/s² braking envelope.
+          const left = Math.max(0, car.edge.length - lead - car.s);
+          limit = Math.min(limit, Math.sqrt(25 + 7.2 * left));
+        }
         for (const bus of coaches) limit = Math.min(limit, constraint(car, bus, dt));
         // Driver in simulation/traffic.rs. No object identity crosses the boundary.
         const j = i * stride;

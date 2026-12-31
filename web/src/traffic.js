@@ -497,8 +497,10 @@ function junctions(graph, lights) {
       line >= 10 &&
       edge.length > 24 &&
       end.out.every((o) => o.edge.length > 24)
-    )
-      (edge.turnLead ??= [false, false])[+forward] = true;
+    ) {
+      (edge.turnLead ??= [0, 0])[+forward] = 5;
+      for (const exit of end.out) (exit.edge.turnExit ??= [false, false])[+exit.forward] = true;
+    }
     if (!gates.has(edge)) gates.set(edge, []);
     const crossing = midblock(edge, forward, lights);
     gates.get(edge)[+forward] = { start, finish, end, from, dx, dy, line, crossing };
@@ -541,18 +543,15 @@ export function riveraService(graph, stops) {
 
 // ---------- moving cars ----------
 
-// Exit selection stays at the node. On signalised approaches with room
-// beyond the line, leave part of the last lane segment for the turn.
-// Both collision and rendering consume this same path.
+// Transfer to the next route after the stop line, at the start of
+// the bend. Station on the approach remains actual lane distance.
 const turnLength = 9;
-const lead = 5,
-  approach = 11;
+function turnLead(car) {
+  return car.bus || car.heading == null ? 0 : (car.edge.turnLead?.[+car.forward] ?? 0);
+}
+
 function lanePoint(car) {
-  let s = car.s;
-  if (!car.bus && car.edge.turnLead?.[+car.forward]) {
-    const u = Geo.scalar.clamp(1 + (s - car.edge.length) / approach, 0, 1);
-    s -= lead * u * u * (2 - u);
-  }
+  const s = car.s;
   const p = pointAt(car.edge, Math.min(s, car.edge.length), car.forward);
   const pullIn =
     car.bus && car.boarding !== undefined ? 1 - Geo.scalar.smoothstep(Math.abs(s - car.boarding), 1, 13) : 0;
@@ -575,24 +574,62 @@ function lanePoint(car) {
   return p;
 }
 
-function lanePose(car, dt) {
-  const p = lanePoint(car);
-  const curve = car.bend;
-  if (curve && car.s < turnLength) {
-    const { a, b } = curve;
-    const t = car.s / turnLength,
-      r = 1 - t;
-    // Cubic Hermite with lane tangents at both ends.
-    const h = t * t * (3 - 2 * t);
-    const u = turnLength * t * r * r,
-      v = -turnLength * r * t * t;
-    p.x = a.x + h * (b.x - a.x) + u * a.dx + v * b.dx;
-    p.y = a.y + h * (b.y - a.y) + u * a.dy + v * b.dy;
-    p.dx =
-      6 * t * r * (b.x - a.x) + turnLength * r * (1 - 3 * t) * a.dx + turnLength * t * (3 * t - 2) * b.dx;
-    p.dy =
-      6 * t * r * (b.y - a.y) + turnLength * r * (1 - 3 * t) * a.dy + turnLength * t * (3 * t - 2) * b.dy;
+function curvePoint({ a, b }, t, p) {
+  const r = 1 - t;
+  // Cubic Hermite with lane tangents at both ends.
+  const h = t * t * (3 - 2 * t);
+  const u = turnLength * t * r * r,
+    v = -turnLength * r * t * t;
+  p.x = a.x + h * (b.x - a.x) + u * a.dx + v * b.dx;
+  p.y = a.y + h * (b.y - a.y) + u * a.dy + v * b.dy;
+  p.dx = 6 * t * r * (b.x - a.x) + turnLength * r * (1 - 3 * t) * a.dx + turnLength * t * (3 * t - 2) * b.dx;
+  p.dy = 6 * t * r * (b.y - a.y) + turnLength * r * (1 - 3 * t) * a.dy + turnLength * t * (3 * t - 2) * b.dy;
+
+  return p;
+}
+
+// Invert arc length on the short Hermite join. The inverse slopes
+// (dt/ds) keep the speed continuous between table samples.
+const segments = 64;
+function turnCurve(a, b) {
+  const table = new Float64Array(2 * (segments + 1));
+  const curve = { a, b, table };
+  let length = 0,
+    x = a.x,
+    y = a.y;
+  const p = {};
+  for (let i = 0; i <= segments; i++) {
+    curvePoint(curve, i / segments, p);
+    length += Math.hypot(p.x - x, p.y - y);
+    table[2 * i] = length;
+    table[2 * i + 1] = 1 / Math.max(0.01, Math.hypot(p.dx, p.dy));
+    x = p.x;
+    y = p.y;
   }
+  curve.length = length;
+  curve.offset = length - turnLength;
+  return curve;
+}
+
+function parameter({ table }, s) {
+  let lo = 0,
+    hi = segments;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (table[2 * mid] < s) lo = mid;
+    else hi = mid;
+  }
+  const span = table[2 * hi] - table[2 * lo];
+  const u = (s - table[2 * lo]) / span,
+    r = 1 - u;
+  return (
+    (lo + u * u * (3 - 2 * u)) / segments + span * u * r * (r * table[2 * lo + 1] - u * table[2 * hi + 1])
+  );
+}
+
+function lanePose(car, dt) {
+  const curve = car.bend;
+  const p = curve ? curvePoint(curve, parameter(curve, car.s), {}) : lanePoint(car);
   // Steer along the tangent of the lateral pull-in, including the
   // opposite steering input on departure from the stop.
   let want = Math.atan2(p.dy, p.dx);
@@ -604,6 +641,40 @@ function lanePose(car, dt) {
   let d = want - previous;
   d = Math.atan2(Math.sin(d), Math.cos(d));
   return { x: p.x, y: p.y, heading: previous + d * (curve ? 1 : Math.min(1, dt * 6)), d };
+}
+
+function advancePose(car, dt, lead, gates) {
+  let next = lanePose(car, dt);
+  // The graph measures the centreline. On offset lanes a metre of
+  // that polyline can move a vehicle more or less than one metre.
+  // Correct small station errors adjacent to the join, respecting
+  // stop lines and leaving contacts and deflections to their solvers.
+  const e = car.edge;
+  if (
+    !car.bus &&
+    !car.bend &&
+    !car.deflection &&
+    car.body &&
+    car.v > 0 &&
+    dt > 0 &&
+    ((lead && e.length - car.s < 32) || (e.turnExit?.[+car.forward] && car.s < 32))
+  ) {
+    const target = car.v * dt;
+    const station = car.s;
+    const gate = gates.get(e)[+car.forward];
+    const line = e.length - Math.min(gate.line + car.body.half, e.length * 0.8);
+    if (Math.abs(station - line) < 1e-6) return next;
+    const end = Math.min(lead ? e.length - lead : e.length, station <= line ? line : Infinity);
+    for (let step = 0; step < 2; step++) {
+      const error = target - Math.hypot(next.x - car.body.x, next.y - car.body.y);
+      if (Math.abs(error) < 1e-6 || Math.abs(error) > target * 0.1) break;
+      const corrected = car.s + error;
+      if (corrected >= end) break;
+      car.s = corrected;
+      next = lanePose(car, dt);
+    }
+  }
+  return next;
 }
 
 export class Traffic {
@@ -760,18 +831,14 @@ export class Traffic {
     // the legal fallback for vehicles already past the line (including
     // median links), which must never wait in the junction.
     const pick = options.length ? this.kernel.turn(car, options, fits, this.rnd()) : end.out[0];
-    const remaining = car.s - car.edge.length;
-    const join = car.edge.turnLead?.[+car.forward] && car.heading != null;
-    car.bend = join
-      ? { a: lanePoint({ ...car, s: car.edge.length }), b: lanePoint({ ...pick, s: turnLength }) }
+    const lead = turnLead(car);
+    const entry = car.edge.length - lead;
+    car.bend = lead
+      ? turnCurve(lanePoint({ ...car, s: entry }), lanePoint({ ...pick, s: turnLength }))
       : null;
     car.edge = pick.edge;
     car.forward = pick.forward;
-    // Transfer the actual approach speed into the receiving lane. The
-    // derivative of the offset above at u=1 is lead / approach.
-    const ratio = join ? 1 - lead / approach : 1;
-    car.s = join ? remaining * ratio : 0;
-    car.v *= ratio;
+    car.s = lead ? car.s - entry : 0;
   }
 
   update(dt, t, eye) {
@@ -797,15 +864,21 @@ export class Traffic {
       this.kernel.apply(car, i);
       if (car.bus && car.doors) stepDoors(car, dt);
       const oldBend = car.bend;
-      if (oldBend && car.s >= turnLength) car.bend = null;
+      // While turning, s measures metres along the curve. Return to
+      // graph station at the join, carrying all remaining distance.
+      if (oldBend && car.s >= oldBend.length) {
+        car.s += turnLength - oldBend.length;
+        car.bend = null;
+      }
       let route;
-      if (car.s >= e.length) {
+      const lead = turnLead(car);
+      if (car.s >= e.length - lead) {
         if (player || coaches.length)
           route = { edge: e, forward: car.forward, boarding: car.boarding, served: car.served };
         this.nextEdge(car, eye, fits);
       }
       if (route && car.heading === null) car.deflection = null;
-      const next = lanePose(car, dt);
+      const next = e === car.edge ? advancePose(car, dt, lead, this.gates) : lanePose(car, dt);
       let turn = next.d;
       if (car.edge !== e && car.bend) {
         const { a, b } = car.bend;
