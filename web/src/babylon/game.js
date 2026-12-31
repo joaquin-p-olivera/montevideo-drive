@@ -719,6 +719,14 @@ export async function startGame(webgl = false, loadCivilian = null, urban = null
   try {
     await firstView(engine.present(monitor?.check), test ? 300000 : 90000);
   } catch (error) {
+    // A compatibility navigation clears the performance timeline.
+    if (settings.preparePipelines) {
+      const stages = performance
+        .getEntriesByType('mark')
+        .filter((m) => m.name.startsWith('play:first-view:'))
+        .map((m) => [m.name, Math.round(m.startTime)]);
+      console.warn('First view (ms since navigation)', JSON.stringify(stages));
+    }
     if (recover(error, true) || retrying) return;
     throw error;
   }

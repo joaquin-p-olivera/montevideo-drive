@@ -855,6 +855,10 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
       // Surface a terminal shader failure or an expired wait to the launcher.
       const warm = settings.preparePipelines && !preparation;
       const start = performance.now();
+      const mark = (stage) => {
+        if (warm) performance.mark('play:first-view:' + stage);
+      };
+      mark('start');
       const samples = warm ? surfaceSamples(scene, materials, pilot.ground) : [];
       let expired, failed;
       try {
@@ -866,6 +870,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         });
         await Promise.race([scene.whenReadyAsync(), failure]);
         if (warm) {
+          mark('scene-ready');
           warming = true;
           const sceneReadyMs = performance.now() - start;
           const before = WebGPUCacheRenderPipeline.NumCacheMiss;
@@ -878,13 +883,15 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             : [];
           if (prepareGame && ['gt', 'taxi'].includes(pilot.vehicle)) variants.push(pilot.rig.prepareTrails());
           if (prepareGame && pilot.rig.prepareMist) variants.push(pilot.rig.prepareMist());
-          const prime = () =>
+          const prime = () => {
+            mark('prime');
             prepareInstances(
               scene,
               paneStats ? () => paneStats.prime(draw, samples) : draw,
               prepareGame,
               variants
             );
+          };
           // Motion vectors require a second pass with previous matrices.
           const passes = motionAA ? 2 : 1;
           if (!prepareGame) {
@@ -894,6 +901,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             }
           }
           const parallel = prepareGame && (await prepareHidden(engine, prime, passes));
+          mark('pipelines-ready');
           preparation = {
             ...times,
             sceneReadyMs,
@@ -912,9 +920,11 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
         engine.onEffectErrorObservable.remove(failed);
       }
       for (let k = 0; k < 36; k++) {
+        mark('draw');
         draw();
         const ready = k >= 2 && scene.isReady() && (!reflection?.isEnabled || reflection.isReady());
         // Queue the copy during this frame, before the swap texture expires.
+        if (ready) mark('verify');
         const visible = ready && checkFrame ? checkFrame() : true;
         await new Promise((r) => requestAnimationFrame(r));
         if (ready && (await visible)) {
@@ -924,6 +934,7 @@ export async function babylon(canvas, { groups, center, down, pilot }, ssr, sett
             const queue = canvas.getContext('webgpu')?.getConfiguration?.()?.device.queue;
             if (!checkFrame && queue) await firstView(queue.onSubmittedWorkDone(), 90000);
             if (warm) {
+              mark('visible');
               preparation.firstViewMs = performance.now() - start;
               preparation.verifyMs = preparation.firstViewMs - preparation.ms;
               preparation.drawsToVerify = k + 1;

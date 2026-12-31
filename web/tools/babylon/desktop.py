@@ -129,9 +129,18 @@ def resume(browser, root, out):
     page.set_default_timeout(360000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: print(m.text[:500], flush=True) if m.type == 'warning' else None)
+
+    def verify_start():
+        page.wait_for_selector('#start:enabled')
+        print('First view', page.url, page.evaluate("""performance.getEntriesByType('mark')
+              .filter(m => m.name.startsWith('play:first-view:')).map(m => [m.name, Math.round(m.startTime)])"""),
+              flush=True)
+        assert page.locator('#backend').text_content() == 'WebGPU', page.url
+
     page.goto(root, wait_until='commit')
     page.wait_for_url('**/play.html')
-    page.wait_for_selector('#start:enabled')
+    verify_start()
     assert page.evaluate('typeof window.study') == 'undefined'
     assert page.locator('#start').inner_text() == 'Jugar'
     page.locator('#start').click()
@@ -145,7 +154,7 @@ def resume(browser, root, out):
     assert saved and saved['mode'] == 'drone' and saved['drone']['z'] > 0, saved
     assert page.evaluate('localStorage.getItem("montevideo-drive:game:v1")') is None
     page.reload(wait_until='commit')
-    page.wait_for_selector('#start:enabled')
+    verify_start()
     assert page.evaluate(snapshot) == saved
     assert page.locator('#start').inner_text() == 'Continuar'
     assert page.input_value('#cap') == '60'
