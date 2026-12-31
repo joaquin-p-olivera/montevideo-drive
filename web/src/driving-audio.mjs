@@ -113,6 +113,7 @@ const surfaces = {
 export function synth(ctx) {
   const master = ctx.createGain();
   master.gain.value = 0;
+  let silent = true;
   master.connect(ctx.destination);
   let diesel, electric;
   function voice(source) {
@@ -145,6 +146,8 @@ export function synth(ctx) {
   // Short-lived layers share the street noise buffer and the master gain.
   // Schedule the entire transient on the audio clock, independent of FPS.
   function hit(hz, peak, length, delay = 0, friction = false) {
+    // Keep continuous voices in sync, but never queue muted hits that could outlast mute.
+    if (silent) return;
     const t = ctx.currentTime + delay;
     const src = friction ? ctx.createBufferSource() : ctx.createOscillator();
     let out = src;
@@ -220,6 +223,7 @@ export function synth(ctx) {
   const ramp = (param, value, seconds = 0.05) => param.setTargetAtTime(value, ctx.currentTime, seconds);
   return {
     volume(value) {
+      silent = value === 0;
       ramp(master.gain, value, 0.01);
     },
     relay(on, delay = 0) {
