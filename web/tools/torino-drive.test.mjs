@@ -27,6 +27,24 @@ function setup(model = 'diesel') {
   };
   return { bus, ctrl, run, world };
 }
+for (const [model, normal, full] of [
+  ['diesel', 27.78, 20.88],
+  ['electric', 29.15, 21.63],
+]) {
+  test(model + ' builds pressure progressively and stops from 60 km/h', () => {
+    for (const key of ['KeyS', 'ArrowDown', 'Space']) {
+      const { bus, ctrl } = setup(model);
+      bus.v = 60 / 3.6;
+      const keys = new Set([key]);
+      ctrl.step(0.1, keys);
+      assert.ok(bus.braking && bus.transmission.brake > 0.5 && bus.transmission.brake < 0.6);
+      for (let i = 0; i < 240 && bus.v > 0; i++) ctrl.step(1 / 60, keys);
+      assert.equal(bus.v, 0);
+      assert.ok(Math.abs(bus.distance - (key === 'Space' ? full : normal)) < 0.1);
+    }
+  });
+}
+
 test('Automatic shifts, braking, delayed reverse and slope hold', () => {
   const { bus, world, run, ctrl } = setup();
   world.ground.heightAt = (x) => 10 - 0.06 * x;

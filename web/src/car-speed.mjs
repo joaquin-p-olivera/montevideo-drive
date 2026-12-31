@@ -5,7 +5,7 @@ import { steering } from './vehicle-controls.mjs';
 const gt = {
   limit: 150 / 3.6,
   pull: 5.55,
-  brake: 9.1,
+  brake: 10,
   grip: 9.6,
   steerRate: 6.3,
   yawTime: 0.085,
@@ -15,7 +15,7 @@ const gt = {
 const taxi = {
   limit: 130 / 3.6,
   pull: 3.85,
-  brake: 8.05,
+  brake: 8.85,
   grip: 8.2,
   steerRate: 5.1,
   yawTime: 0.13,
@@ -34,7 +34,7 @@ export function nextCarSpeed(speed, dt, throttle, brake, profile = standard, gra
   // The service brake overrides the accelerator. Opposite input stops before
   // engaging the other direction, even on a long frame.
   if (brake || speed * throttle < 0) {
-    const decel = profile.brake * traction * (brake ? 1 : 0.79) + direction * grade * 9.81;
+    const decel = profile.brake * traction * (brake ? 1 : 0.83) + direction * grade * 9.81;
     const remaining = v - dt * Math.max(1, decel);
     // Settle sub-centimetre motion under held brakes at the end of a stop.
     return dt > 0 && remaining < 0.025 ? 0 : direction * Math.max(0, remaining) || 0;
