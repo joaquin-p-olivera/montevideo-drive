@@ -139,17 +139,20 @@ export const loadSolano = solanoLoader(LoadAssetContainerAsync, configure);
 // A district can have dozens of GLBs with shared atlases. Keep the set of
 // unattached containers bounded and apply in survey order, even if LOD2
 // arrives before LOD0. The first material is the one reused by later tiers.
-export async function installKits(scene, files, attach, load = loadSolano) {
+export async function installKits(scene, files, attach, load = loadSolano, timeline) {
   const width = 6;
   for (let start = 0; start < files.length; start += width) {
+    const span = timeline?.batch(files, start, width);
     const batch = await Promise.allSettled(
       files.slice(start, start + width).map(async (file) => load(file, scene))
     );
+    span?.imported();
     let i = 0;
     try {
       const failed = batch.find((result) => result.status === 'rejected');
       if (failed) throw failed.reason;
       for (; i < batch.length; i++) attach(batch[i].value, start + i);
+      span?.applied();
     } finally {
       for (; i < batch.length; i++) batch[i].value?.dispose();
     }
