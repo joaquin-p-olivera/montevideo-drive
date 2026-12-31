@@ -4,6 +4,8 @@
 
 ![Fresno 273 sobre una vereda de prueba, vista oblicua](273-0-15-35.jpg)
 
+> Esta ficha conserva las capturas y costos originales de F0-56. Para los modelos revisados, la poda aplicada en Play y los costos actuales, ver [TA-2](../integration/trees/README.md).
+
 ## Qué se conserva
 
 Cada árbol tiene una horqueta, dos brazos de distinto alcance, doce ramas principales y 96 extremos de ramillas. El generador usa el índice local como semilla. Mantiene los mismos extremos y los mismos 480 planos de follaje en las tres versiones. Al alejarse reduce los anillos de corteza, redondeos y codos de las ramas finas. Mantener la cobertura limita el ahorro de píxeles sombreados.

@@ -70,7 +70,7 @@ test('fit two street fronts and cut only the selected bays on the surveyed block
 
   blockTrees(stands, sites);
   const trees = sites.filter((s) => s.family === 'trees');
-  assert.deepEqual(trees.map((s) => s.model).sort(), ['tree-273', 'tree-297']);
+  assert.deepEqual(trees.map((s) => s.model).sort(), ['tree-172', 'tree-273', 'tree-297']);
   const supply = inventory(stands, ground, sites);
   for (const site of trees) {
     assert.ok(!supply.sites.jacaranda.some((t) => t.x === site.x && t.y === site.y));

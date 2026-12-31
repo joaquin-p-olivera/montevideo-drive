@@ -113,6 +113,10 @@ class Surface:
         first = len(self.vertices)
         axis = unit(points[-1] - points[0])
         u = unit(np.cross(axis, [0, 0, 1] if abs(axis[2]) < 0.88 else [1, 0, 0]))
+        # The trunk widens at the root, and street pruning stretches its
+        # lower segments. Tile twice around the stem, once on thin limbs.
+        repeats = 2 if radii[0] > 0.45 else 1
+        period = 0.69 if repeats == 2 else 0.97
         distance = 0
         for i, (pos, radius) in enumerate(zip(points, radii, strict=True)):
             if i:
@@ -126,12 +130,73 @@ class Surface:
                 vertex = pos + radius * n * (1 + 0.075 * math.sin(5 * angle + i * 0.48))
                 ao = 0.52 + 0.42 * min(1, pos[1] / 1.7)
                 self.vertices.append(
-                    (*vertex, *n, j / sides, distance / 1.8, ao, ao, ao)
+                    (*vertex, *n, repeats * j / sides, distance / period, ao, ao, ao)
                 )
                 if i and j < sides:
                     a = first + (i - 1) * (sides + 1) + j
                     b = a + sides + 1
                     self.indices.extend((a, a + 1, b, b, a + 1, b + 1))
+
+    def soil(self, seed, lod):
+        """Slope a small soil lip into the grade within the existing root span."""
+        sides = (24, 16, 10)[lod]
+        first = len(self.vertices)
+        for level, (radius, height, slope) in enumerate(
+            (
+                (0.27, 0.115, 0.2),
+                (0.54, 0.085, 0.14),
+                (0.68, 0.066, 0.36),
+                (0.72, 0, 1.5),
+            )
+        ):
+            for j in range(sides):
+                a = math.tau * j / sides
+                ray = radial(a)
+                wave = math.sin(5 * a + seed) + 0.6 * math.sin(8 * a)
+                xy = ray * radius * (0.94 + 0.036 * wave)
+                h = height * (1 + 0.09 * wave)
+                shade = (0.45 + 0.078 * wave) if level in (1, 2) else 0.27
+                self.vertices.append(
+                    (
+                        *(xy + UP * h),
+                        *unit(UP + ray * slope),
+                        0.5 + xy[0],
+                        0.5 + xy[2],
+                        shade,
+                        shade * 0.81,
+                        shade * 0.67,
+                    )
+                )
+                if level:
+                    left = first + (level - 1) * sides + j
+                    right = first + (level - 1) * sides + (j + 1) % sides
+                    self.indices.extend(
+                        (left, right, left + sides, right, right + sides, left + sides)
+                    )
+
+    def cut(self, origin, axis, reach, radius, lod):
+        """Seal a shortened limb with a bark lip and inset weathered end grain."""
+        axis = unit(axis)
+        end = origin + axis * reach
+        sides = (10, 6, 4)[lod]
+        self.tube(
+            [origin, end - axis * 0.09, end],
+            [radius * 1.46, radius * 0.85, radius],
+            sides,
+        )
+        rim = len(self.vertices) - sides - 1
+        inner = len(self.vertices)
+        for j in range(sides + 1):
+            edge = np.array(self.vertices[rim + j][:3]) - end
+            pos = end + edge * 0.77 - axis * 0.016
+            self.vertices.append(
+                (*pos, *axis, 0.5 + edge[0], 0.5 + edge[1], 0.76, 0.56, 0.39)
+            )
+        center = len(self.vertices)
+        self.vertices.append((*(end - axis * 0.018), *axis, 0.5, 0.5, 1.0, 0.91, 0.78))
+        for j in range(sides):
+            a, b = rim + j, inner + j
+            self.indices.extend((a, a + 1, b, b, a + 1, b + 1, b, b + 1, center))
 
     def spray(self, root, direction, width, tile, brightness):
         # The stem of each cutout begins at the actual branch tip.
@@ -146,7 +211,17 @@ class Surface:
                 (tile // 2 + 0.988 - 0.976 * y) / 2,
             )
             shade = brightness * (0.63 + 0.37 * y)
-            self.vertices.append((*pos, *n, *uv, shade, shade, shade))
+            # Use a coherent hue per branch instead of independent leaf noise.
+            light = 0.5 + 0.5 * math.sin(
+                root[0] * 1.53 + root[1] * 0.78 - root[2] * 1.91
+            )
+            warm = tile < 2
+            tint = (
+                (0.54 + 0.46 * light, 0.76 + 0.24 * light, 0.86 - 0.27 * light)
+                if warm
+                else (0.43 + 0.39 * light, 0.72 + 0.26 * light, 0.99 - 0.18 * light)
+            )
+            self.vertices.append((*pos, *n, *uv, *(shade * k for k in tint)))
         self.indices.extend(start + i for i in [0, 1, 2, 0, 2, 3])
 
 
@@ -181,6 +256,22 @@ def tree(seed, tipa, lod):
             [0.17, 0.15, 0.018],
             (6, 4, 3),
         )
+        if lod == 0:
+            # Buttress side roots follow the grain and return below grade.
+            angle = i * math.tau / 6 + 0.2
+            length = 0.63 + 0.08 * math.sin(seed + i)
+            wood.tube(
+                [
+                    UP * 0.27 + ray * 0.26,
+                    UP * 0.136 + radial(angle + 0.17) * 0.51,
+                    radial(angle + 0.43) * length + UP * 0.006,
+                ],
+                [0.10, 0.067, 0.005],
+                5,
+            )
+    wood.soil(seed, lod)
+    # Keep the original random sequence and surveyed crown envelope in every tier.
+    wood.cut(fork - UP * 0.56, radial(0.37 * seed) + UP * 0.51, 0.54, 0.108, lod)
     phase = rng.uniform(-0.22, 0.22)
     for side in (-1, 1):
         shoulder = fork + np.array([0.77 * side, 1.38 + side * 0.29, side * 0.38])
@@ -189,6 +280,13 @@ def tree(seed, tipa, lod):
             [fork - UP * 0.24, mid, shoulder, shoulder + UP * 0.19],
             [0.212, 0.192, 0.162, 0.076],
             (10, 7, 5),
+        )
+        wood.cut(
+            shoulder - UP * 0.12,
+            radial(side * 1.32 + phase) + UP * 0.66,
+            0.43,
+            0.094,
+            lod,
         )
         for j in range(6):
             angle = (j - 2.5) * 0.535 + phase + (math.pi if side == -1 else 0)
