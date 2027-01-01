@@ -1,0 +1,216 @@
+"""Invoke the same CLI parser as Actions, using synthetic WFS responses only."""
+
+import json
+import os
+import unittest
+from datetime import datetime, timedelta
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request
+
+import regional_catalog_cli as cli
+from regional_world import encoded
+from test_catalog_preflight import CONTEXT, NOW, pages
+
+
+class CatalogCLI(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.bundle = root / "index"
+        self.results = root / "results"
+        self.results.mkdir()
+        self.output = root / "outputs"
+        self.output.touch()
+        self.metadata = root / "github.json"
+        self.args = [str(self.bundle), str(self.metadata)]
+        self.env = self.enterContext(
+            patch.dict(
+                os.environ,
+                {
+                    "GITHUB_ACTIONS": "true",
+                    "GITHUB_REPOSITORY": CONTEXT["repository"],
+                    "GITHUB_RUN_ID": "31",
+                    "GITHUB_RUN_ATTEMPT": "1",
+                    "GITHUB_REPOSITORY_ID": "123",
+                    "GITHUB_SHA": CONTEXT["sha"],
+                    "GITHUB_OUTPUT": str(self.output),
+                },
+            )
+        )
+        for target in (
+            "socket.getaddrinfo",
+            "socket.socket.connect",
+            "lidar_catalog.urlopen",
+            "lidar_catalog.download",
+            "lidar_catalog.stage",
+            "lidar_catalog.plausible_laz",
+        ):
+            self.enterContext(
+                patch(target, side_effect=AssertionError("Network forbidden"))
+            )
+        self.enterContext(
+            patch.object(cli.subprocess, "check_output", return_value=CONTEXT["sha"])
+        )
+        self.clock = self.enterContext(patch.object(cli.pf, "datetime", wraps=datetime))
+        self.clock.now.return_value = NOW
+        self.data = pages()
+        self.opener = self.enterContext(patch.object(cli, "build_opener"))
+        self.read = self.opener.return_value.open
+        self.read.side_effect = self.response
+
+    def response(self, url, timeout):
+        self.assertEqual(timeout, 18)
+        raw = encoded(self.data[url])
+        response = BytesIO(raw)
+        response.status = 200
+        response.geturl = lambda: url
+        response.headers = {"Content-Length": str(len(raw))}
+        return response
+
+    def capture(self):
+        cli.main(["capture", str(self.bundle)])
+        self.assertEqual([c.args[0] for c in self.read.call_args_list], list(self.data))
+        out = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+        self.meta = {
+            "id": 77,
+            "name": out["artifact_name"],
+            "expired": False,
+            "workflow_run": {"id": 31, "repository_id": 123},
+        }
+        self.metadata.write_bytes(encoded(self.meta))
+        self.env.update(INDEX_ARTIFACT_ID="77", INDEX_SHA256=out["manifest_sha256"])
+        self.needs = {
+            job: {"result": "success"}
+            for job in ("unit", "municipal-index", "build-region")
+        }
+        self.needs["municipal-index"]["outputs"] = {**out, "artifact_id": "77"}
+
+    def consume(self, region="buceo"):
+        cli.main(["consume", *self.args, region, str(self.results / region)])
+
+    def check(self):
+        self.env["NEEDS_JSON"] = json.dumps(self.needs)
+        cli.main(["check", *self.args, str(self.results)])
+
+    def test_complete_matrix_and_mixed_receipt(self):
+        self.capture()
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        self.check()
+        self.assertEqual(self.read.call_count, 4)
+        for status in ("failure", "skipped", "cancelled"):
+            self.needs["build-region"]["result"] = status
+            with self.assertRaisesRegex(ValueError, "upstream"):
+                self.check()
+        self.needs["build-region"]["result"] = "success"
+        receipt = self.results / "centro" / "preflight.json"
+        old = json.loads(receipt.read_bytes())
+        old["context"]["attempt"] = 2
+        receipt.write_bytes(encoded(old))
+        with self.assertRaisesRegex(ValueError, "Mixed"):
+            self.check()
+
+    def test_no_second_capture_and_no_receipt_substitution(self):
+        self.capture()
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            self.capture()
+        self.assertEqual(self.read.call_count, 4)
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        self.needs["municipal-index"]["outputs"]["artifact_id"] = "88"
+        with self.assertRaisesRegex(ValueError, "Producer output"):
+            self.check()
+        self.needs["municipal-index"]["outputs"]["artifact_id"] = "77"
+        path = self.results / "buceo" / "region-plan.json"
+        plan = json.loads(path.read_bytes())
+        plan["sources"][0]["cacheStatus"] = "cached"
+        path.write_bytes(encoded(plan))
+        with self.assertRaisesRegex(ValueError, "Mixed or changed"):
+            self.check()
+
+    def test_missing_region_and_partial_rerun(self):
+        self.capture()
+        self.consume()
+        with self.assertRaisesRegex(ValueError, "region set"):
+            self.check()
+        self.env["GITHUB_RUN_ATTEMPT"] = "2"
+        with self.assertRaisesRegex(ValueError, "artifact identity"):
+            self.consume("centro")
+        self.meta["name"] = self.meta["name"].replace("-31-1-", "-31-2-")
+        self.metadata.write_bytes(encoded(self.meta))
+        with self.assertRaisesRegex(ValueError, "CI execution"):
+            self.consume("centro")
+        self.assertFalse((self.results / "centro").exists())
+
+    def test_untrusted_inputs(self):
+        self.capture()
+        for changes in (
+            {"id": 78},
+            {"expired": True},
+            {"name": "other"},
+            {"workflow_run": {"id": 32, "repository_id": 123}},
+            {"workflow_run": {"id": 31, "repository_id": 456}},
+        ):
+            self.metadata.write_bytes(encoded({**self.meta, **changes}))
+            with self.assertRaisesRegex(ValueError, "artifact identity"):
+                self.consume()
+        self.metadata.write_bytes(encoded(self.meta))
+        with (
+            patch.dict(self.env, INDEX_SHA256="0" * 64),
+            self.assertRaisesRegex(ValueError, "digest"),
+        ):
+            self.consume()
+        self.clock.now.return_value = NOW + timedelta(seconds=1801)
+        with self.assertRaisesRegex(ValueError, "timestamp"):
+            self.consume()
+        self.assertEqual(list(self.results.iterdir()), [])
+
+    def test_redirect_and_oversize(self):
+        first = next(iter(self.data))
+
+        def reject(url, timeout):
+            response = self.response(url, timeout)
+            response.geturl = lambda: "https://other.invalid/"
+            return response
+
+        self.read.side_effect = reject
+        with self.assertRaisesRegex(ValueError, "HTTP"):
+            self.capture()
+        handler = self.opener.call_args.args[0]
+        for target in ("https://other.invalid/", "http://montevideo.gub.uy/", first):
+            self.assertIsNone(
+                handler.redirect_request(
+                    Request(first), None, 302, "redirect", {}, target
+                )
+            )
+        with patch.object(cli, "LIMIT", 16), self.assertRaisesRegex(ValueError, "size"):
+            self.read.side_effect = self.response
+            self.capture()
+        self.assertFalse(self.bundle.exists())
+        self.assertEqual(self.output.read_bytes(), b"")
+
+    def test_no_retry_or_partial_output(self):
+        first = next(iter(self.data))
+        self.read.side_effect = [
+            self.response(first, 18),
+            HTTPError(first, 503, "error", {}, None),
+        ]
+        with self.assertRaises(HTTPError):
+            self.capture()
+        self.assertEqual(self.read.call_count, 2)
+        self.assertFalse(self.bundle.exists())
+        self.assertEqual(self.output.read_bytes(), b"")
+
+    def test_wrong_checkout_or_existing_capture(self):
+        with (
+            patch.dict(self.env, GITHUB_SHA="b" * 40),
+            self.assertRaisesRegex(ValueError, "Checkout"),
+        ):
+            self.capture()
+        self.bundle.mkdir()
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            self.capture()
+        self.read.assert_not_called()
