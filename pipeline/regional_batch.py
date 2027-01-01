@@ -46,13 +46,20 @@ def main():
     parser.add_argument("--catalog", type=Path, default=lc.DEFAULT_CATALOG)
     parser.add_argument("--cache-dir", type=Path, default=lc.DEFAULT_CACHE)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--source-epoch", help="Reviewed LAZ snapshot label (default: catalog digest)")
+    parser.add_argument("--receipts-sha256", help="Trusted receipt set digest, mandatory for cache reuse")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     selection = select_region(args.region)
-    plan = lc.source_plan(lc.read_catalog(args.catalog), indices=selection["indices"])
+    catalog = lc.read_catalog(args.catalog)
+    plan = lc.source_plan(catalog, indices=selection["indices"])
     plan["region"] = selection
     if args.action == "download":
-        plan = lc.stage(plan, args.cache_dir)
+        from regional_batch_laz import stage
+
+        if args.out.exists() or args.out.is_symlink() or args.out.resolve().is_relative_to(args.cache_dir.resolve()):
+            parser.error("Choose a fresh staged plan output")
+        plan = stage(plan, catalog, args.cache_dir, args.source_epoch, args.receipts_sha256)
     lc.write_json(args.out, plan)
     print(json.dumps({"region": selection, "sourceSheets": [s["id"] for s in plan["sources"]],
                       "sectors": [{"id": t["id"], "status": t["status"]} for t in plan["tiles"]]}, indent=2))

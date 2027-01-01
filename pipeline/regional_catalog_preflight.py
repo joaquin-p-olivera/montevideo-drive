@@ -120,6 +120,18 @@ def _plans(catalog):
     return plans
 
 
+def validate_sheet_url(sid, link):
+    require(
+        isinstance(link, str)
+        and re.fullmatch(
+            r"https://imnube\.montevideo\.gub\.uy/share/s/[A-Za-z0-9_-]+/content/"
+            + re.escape(lc.filename(sid)),
+            link,
+        ),
+        "Unauthorized sheet URL",
+    )
+
+
 def _validate_geometry(geometry):
     """Reject malformed rings before GEOS can implicitly close or omit them."""
     kind = geometry["type"]
@@ -204,16 +216,7 @@ def _build(read_page, context, now):
                 "Duplicate or unordered HOJA",
             )
             previous = sid
-            link = props.get("enlace_lid")
-            require(
-                isinstance(link, str)
-                and re.fullmatch(
-                    r"https://imnube\.montevideo\.gub\.uy/share/s/[A-Za-z0-9_-]+/content/"
-                    + re.escape(lc.filename(sid)),
-                    link,
-                ),
-                "Unauthorized sheet URL",
-            )
+            validate_sheet_url(sid, props.get("enlace_lid"))
         records.append(
             {
                 "start": start,
