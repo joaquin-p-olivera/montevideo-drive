@@ -1,12 +1,20 @@
 """Synthetic planning only. Never stage these sheets or certify municipal coverage."""
 
+import json
 import unittest
+from contextlib import redirect_stdout
 from importlib import import_module
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import lidar_catalog as lc
+import regional_batch
+import regional_source_pool as pool
 from regional_batch import select_region
+from regional_municipal_sources import checked
 from regional_world import digest, encoded
 from test_lidar_catalog import feature, page
 
@@ -104,6 +112,72 @@ class OfflineRegionalPlan(unittest.TestCase):
                     set(self.plan(catalog, region).values()),
                     {("sources-planned", "envelope-covered")},
                 )
+
+    def test_one_serialized_catalog_for_all_region_commands(self):
+        # Exercise the existing --catalog handoff, not a substitute for live WFS.
+        fetch = Mock(side_effect=lambda start: checked(self.pages[start]))
+        catalog = lc.fetch_catalog(fetch)
+        self.assertEqual([c.args for c in fetch.call_args_list], [(0,), (2,)])
+        epoch = digest(encoded(catalog))
+        keys = {}
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            path = Path(tmp) / "catalog.json"
+            lc.write_json(path, catalog)
+            for region, expected in EXPECTED.items():
+                out = Path(tmp) / f"{region}.json"
+                args = [
+                    "regional_batch.py",
+                    "plan",
+                    "--region",
+                    region,
+                    "--catalog",
+                    str(path),
+                    "--out",
+                    str(out),
+                ]
+                with (
+                    patch("sys.argv", args),
+                    patch.object(
+                        lc,
+                        "fetch_catalog",
+                        side_effect=AssertionError("Unexpected refetch"),
+                    ),
+                ):
+                    regional_batch.main()
+                self.assertEqual(digest(encoded(lc.read_catalog(path))), epoch)
+                plan = json.loads(out.read_bytes())
+                self.assertEqual(plan["region"]["id"], region)
+                self.assertEqual(plan["coverage"], "sheet-envelope-overlap-only")
+                self.assertEqual(
+                    {t["id"]: t["sourceSheets"] for t in plan["tiles"]}, expected
+                )
+                self.assertTrue(
+                    all(t["status"] == "sources-planned" for t in plan["tiles"])
+                )
+                # Two workers selecting a shared sheet must compute the same
+                # descriptor key, including URL, bounds, filename and epoch.
+                batch = {"batches": [{"params": {"epoch": epoch}}]}
+                jobs = pool.jobs(batch, plan["sources"])
+                self.assertEqual(
+                    [j["id"] for j in jobs], sorted(set().union(*expected.values()))
+                )
+                for job in jobs:
+                    sheet = job["sheet"]
+                    original = next(
+                        s for s in catalog["sheets"] if s["id"] == job["id"]
+                    )
+                    self.assertEqual(
+                        sheet, dict(original, filename=lc.filename(job["id"]))
+                    )
+                    self.assertEqual(keys.setdefault(job["id"], job["key"]), job["key"])
+            self.assertEqual(len(keys), 3)
+            # A matching HOJA alone cannot authorize a cached file.
+            original = jobs[0]["sheet"]
+            sid = original["id"]
+            changed = dict(original, url="https://fixture.invalid/changed.laz")
+            self.assertNotEqual(pool.jobs(batch, [changed])[0]["key"], keys[sid])
+            other = {"batches": [{"params": {"epoch": "another-snapshot"}}]}
+            self.assertNotEqual(pool.jobs(other, [original])[0]["key"], keys[sid])
 
     def test_second_page_integrity(self):
         a = self.pages[0]["features"][0]
