@@ -1,13 +1,17 @@
-"""Receipt-bound staging for regional_batch download only.
+"""Receipt-bound staging and terrain input snapshots for regional_batch.
 
 First acquisition in an empty cache records an observation, not a municipal
 signature. Preserve receiptsSHA256 outside the cache in a trusted output.
 Use that pin on every reuse and on cold recovery of an approved snapshot.
 A changed source needs a reviewed new epoch in a fresh cache. Never repair
-or replace an inconsistent cache in place.
+or replace an inconsistent cache in place. If killed during publication,
+discard the incomplete run and use a fresh cache and output. Local rollback
+does not make an external pin durable or authenticate the first observation.
 """
 
+import json
 import os
+import stat
 from contextlib import ExitStack
 from copy import deepcopy
 from pathlib import Path
@@ -75,7 +79,66 @@ def _publish(pending):
         rollback.pop_all()
 
 
-def stage(plan, catalog, cache, epoch=None, pin=None):
+def _identity(revision, epoch, sheets):
+    scope = {"revision": revision, "batches": [{"params": {"epoch": epoch}}]}
+    layout = {"revision": fingerprint({"catalog": revision, "epoch": epoch})}
+    return scope, layout, pool.jobs(scope, sheets)
+
+
+def _regular(path):
+    # Open once without following the leaf. A replaced cache path cannot
+    # redirect the subsequent read, and a FIFO must not block this process.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise ValueError("Expected regular LAZ cache file")
+    return os.fdopen(fd, "rb")
+
+
+def snapshot(plan, sources, cache, target, pin):
+    """Copy into the private run directory and authenticate that exact copy.
+
+    Call only after check_plan has validated IDs and canonical filenames.
+    Neither the plan nor a sidecar is a trusted source of the external pin.
+    """
+    records = plan.get("sourceReceipts")
+    epoch = plan.get("sourceEpoch")
+    require(isinstance(pin, str) and HASH.fullmatch(pin), "Missing or invalid external receipt pin")
+    require(isinstance(records, dict) and records.keys() == sources.keys()
+            and pin == plan.get("receiptsSHA256") == fingerprint(records),
+            "Receipt set differs from trusted pin")
+    require(isinstance(epoch, str) and epoch.strip()
+            and all(t["status"] == "inputs-staged" for t in plan["tiles"]),
+            "Expected a staged source epoch")
+    revision = next(iter(records.values()))["planRevision"]
+    sheets = [{k: v for k, v in src.items() if k != "cacheStatus"} for src in sources.values()]
+    scope, layout, jobs = _identity(revision, epoch, sheets)
+    require(not cache.is_symlink(), "Linked LAZ cache")
+    target.mkdir(mode=0o700)
+    for job in jobs:
+        sid = job["id"]
+        record = pool.validate_receipt(scope, layout, job, records[sid])
+        src = cache / record["filename"]
+        marker = cache / (src.name + ".receipt.json")
+        require(not src.is_symlink() and not marker.is_symlink() and marker.is_file(),
+                "Missing or linked LAZ receipt pair")
+        with _regular(marker) as stream:
+            require(json.load(stream) == record, "Inconsistent LAZ receipt")
+        dest = target / src.name
+        with _regular(src) as stream, dest.open("xb") as copy:
+            require(os.fstat(stream.fileno()).st_size == record["bytes"], "LAZ size mismatch")
+            remaining = record["bytes"]
+            while remaining:
+                chunk = stream.read(min(remaining, 1 << 20))
+                require(chunk, "Truncated LAZ during snapshot")
+                copy.write(chunk)
+                remaining -= len(chunk)
+            require(not stream.read(1), "LAZ grew during snapshot")
+        require(pool.check_bytes(dest, record), f"LAZ size or digest mismatch for {sid}")
+    return target
+
+
+def stage(plan, catalog, cache, epoch=None, pin=None, *, output=None):
     require(
         catalog["source"] == SOURCE and catalog["crs"] == lc.CRS,
         "Wrong municipal source",
@@ -101,11 +164,10 @@ def stage(plan, catalog, cache, epoch=None, pin=None):
         lc.check_bounds(sheet["bounds"])
         validate_sheet_url(sheet["id"], sheet["url"])
 
-    scope = {"revision": revision, "batches": [{"params": {"epoch": epoch}}]}
-    jobs = pool.jobs(scope, expected)
-    # The same municipal sheet can belong to Centro and Centro Este. Scope
-    # schedule identity to this catalog and epoch, not the requesting subset.
-    layout = {"revision": fingerprint({"catalog": revision, "epoch": epoch})}
+    # Catalog and epoch, not the region requesting a subset, identify each job.
+    scope, layout, jobs = _identity(revision, epoch, expected)
+    if output is not None:
+        require(not output.resolve().is_relative_to(cache.resolve()), "Plan inside LAZ cache")
     require(
         not cache.is_symlink()
         and cache.resolve() != lc.config.LIDAR_DIR.resolve()
@@ -150,14 +212,23 @@ def stage(plan, catalog, cache, epoch=None, pin=None):
         for source in sources.values():
             if source["cacheStatus"] == "cached":
                 _validate_stream(cache / source["filename"], cached=True)
-        _publish(pending)
-
-    for tile in staged["tiles"]:
-        tile["status"] = "inputs-staged"
-    staged.update(
-        cacheDirectory=str(cache.resolve()),
-        sourceEpoch=epoch,
-        sourceReceipts=receipts,
-        receiptsSHA256=sha,
-    )
+        for tile in staged["tiles"]:
+            tile["status"] = "inputs-staged"
+        staged.update(
+            cacheDirectory=str(cache.resolve()),
+            sourceEpoch=epoch,
+            sourceReceipts=receipts,
+            receiptsSHA256=sha,
+        )
+        if output is None:
+            _publish(pending)
+        else:
+            # Stage on each destination filesystem. Link the plan last,
+            # without replacing a concurrent producer's output. Roll back
+            # only the new links of this invocation on ordinary failure.
+            output.parent.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=output.parent) as folder:
+                prepared = Path(folder) / "plan.json"
+                lc.write_json(prepared, staged)
+                _publish([*pending, (prepared, output)])
     return staged

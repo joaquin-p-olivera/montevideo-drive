@@ -13,6 +13,7 @@ from unittest.mock import patch
 import laspy
 import lidar_catalog as lc
 import numpy as np
+import regional_area as area
 import regional_batch
 import regional_batch_laz as batch
 from pyproj import CRS
@@ -263,3 +264,147 @@ class BatchReceipts(unittest.TestCase):
         with self.assertRaises((ValueError, laspy.errors.LaspyException)):
             self.stage()
         self.assertEqual(self.snapshot(), {})
+
+    def test_bound_terrain_rejects_replacement_before_reuse(self):
+        staged = self.stage()
+        pin = staged["receiptsSHA256"]
+        target = self.root / "terrain"
+        terrain_cache = self.root / "terrain-cache"
+        self.raw.write_bytes(self.data[:-1] + bytes([self.data[-1] ^ 1]))
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            area.run(staged, self.cache, target, receipts_sha256=pin)
+        self.raw.write_bytes(cloud(11.0))  # Valid CRS and points, native Z changed by +9 m.
+        with (
+            patch.object(area, "terrain_keys") as keys,
+            patch.object(area, "scan_sources") as scan,
+            self.assertRaisesRegex(ValueError, "LAZ size"),
+        ):
+            area.run(staged, self.cache, target, terrain_cache=terrain_cache, receipts_sha256=pin)
+        keys.assert_not_called()
+        scan.assert_not_called()
+        self.assertFalse(target.exists())
+        self.assertFalse(terrain_cache.exists())
+        # Even a matching rewritten sidecar and in-plan digest do not change the trusted pin.
+        record = staged["sourceReceipts"]["A"]
+        raw = self.raw.read_bytes()
+        record.update(bytes=len(raw), sha256=digest(raw))
+        self.receipt.write_bytes(encoded(record))
+        staged["receiptsSHA256"] = digest(encoded(staged["sourceReceipts"]))
+        with self.assertRaisesRegex(ValueError, "trusted pin"):
+            area.run(staged, self.cache, target, receipts_sha256=pin)
+
+    def test_bound_terrain_requires_independent_pin_and_receipts(self):
+        staged = self.stage()
+        pin = staged["receiptsSHA256"]
+        target = self.root / "terrain"
+        for bad in (None, "", "0" * 64):
+            with self.subTest(pin=bad), self.assertRaises(ValueError):
+                area.run(staged, self.cache, target, receipts_sha256=bad)
+        for key in ("sourceReceipts", "receiptsSHA256", "sourceEpoch"):
+            broken = deepcopy(staged)
+            del broken[key]
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                area.run(broken, self.cache, target, receipts_sha256=pin)
+        with patch.dict(staged, sourceEpoch="changed"), self.assertRaises(ValueError):
+            area.run(staged, self.cache, target, receipts_sha256=pin)
+        with patch.dict(staged["sources"][0], bounds=[1, 2, 3, 4]), self.assertRaises(ValueError):
+            area.run(staged, self.cache, target, receipts_sha256=pin)
+        with self.assertRaises(ValueError):
+            area.run(self.plan, self.cache, target)  # Stripped plan, sidecar still present.
+        self.receipt.unlink()
+        with self.assertRaises(ValueError):
+            area.run(staged, self.cache, target, receipts_sha256=pin)
+        self.receipt.write_bytes(encoded({}))
+        with self.assertRaises(ValueError):
+            area.run(staged, self.cache, target, receipts_sha256=pin)
+        self.receipt.write_bytes(encoded(staged["sourceReceipts"]["A"]))
+        for path in (self.receipt, self.raw):
+            original = path.read_bytes()
+            path.unlink()
+            path.symlink_to(self.root / "missing")
+            with self.assertRaises(ValueError):
+                area.run(staged, self.cache, target, receipts_sha256=pin)
+            path.unlink()
+            path.write_bytes(original)
+        self.assertFalse(target.exists())
+
+    def test_area_cli_reads_verified_snapshot_after_cache_change(self):
+        staged = self.stage()
+        plan = self.root / "plan.json"
+        lc.write_json(plan, staged)
+        target = self.root / "terrain"
+        argv = [
+            "regional_area.py", "--plan", str(plan), "--cache-dir", str(self.cache),
+            "--out", str(target), "--write-cloud",
+        ]
+        with patch("sys.argv", argv), self.assertRaisesRegex(ValueError, "external receipt"):
+            area.main()
+        scan = area.scan_sources
+
+        def replace(sectors, sources, cache, *args):
+            self.assertNotEqual(cache, self.cache)
+            self.raw.write_bytes(cloud(11.0))
+            self.assertEqual((cache / self.raw.name).read_bytes(), self.data)
+            return scan(sectors, sources, cache, *args)
+
+        with (
+            patch("sys.argv", argv + ["--receipts-sha256", staged["receiptsSHA256"]]),
+            patch.object(area, "scan_sources", side_effect=replace) as invoked,
+            redirect_stdout(StringIO()),
+        ):
+            area.main()
+        invoked.assert_called_once()
+        self.assertFalse(invoked.call_args.args[2].exists())
+        cloud_path = target / staged["tiles"][0]["id"] / "context.laz"
+        self.assertEqual(list(laspy.read(cloud_path).z), [2.0, 3.0])
+
+    def test_plan_failure_rolls_back_new_pairs_and_allows_safe_retry(self):
+        plan = self.root / "plans" / "out.json"
+
+        def run():
+            return batch.stage(self.plan, self.catalog, self.cache, output=plan)
+
+        write = lc.write_json
+        link = os.link
+
+        def fail_write(path, value):
+            if "sourceReceipts" in value:
+                raise OSError("plan write")
+            write(path, value)
+
+        def fail_link(src, dst):
+            if dst == plan:
+                raise OSError("plan link")
+            link(src, dst)
+
+        for failure in (patch.object(lc, "write_json", fail_write), patch.object(os, "link", fail_link)):
+            with failure, self.assertRaisesRegex(OSError, "plan "):
+                run()
+            self.assertFalse(plan.exists())
+            self.assertEqual(self.snapshot(), {})
+        staged = run()
+        self.assertEqual(json.loads(plan.read_bytes()), staged)
+        before = self.snapshot()
+        with self.assertRaises(FileExistsError):
+            batch.stage(self.plan, self.catalog, self.cache, pin=staged["receiptsSHA256"], output=plan)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(json.loads(plan.read_bytes()), staged)
+
+    def test_failed_plan_link_preserves_existing_cache_subset(self):
+        catalog_ab = catalog(sheet("A"), sheet("B"))
+        plan = lc.source_plan(catalog_ab, indices=[[0, -9], [1, -9]])
+        staged = batch.stage(plan, catalog_ab, self.cache)
+        pin = staged["receiptsSHA256"]
+        second = self.cache / lc.filename("B")
+        second.unlink()
+        (self.cache / (second.name + ".receipt.json")).unlink()
+        before = self.snapshot()
+        output = self.root / "plan.json"
+        output.write_bytes(b"existing")
+        with self.assertRaises(FileExistsError):
+            batch.stage(plan, catalog_ab, self.cache, pin=pin, output=output)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(output.read_bytes(), b"existing")
+        fresh = self.root / "fresh.json"
+        batch.stage(plan, catalog_ab, self.cache, pin=pin, output=fresh)
+        self.assertEqual(json.loads(fresh.read_bytes())["receiptsSHA256"], pin)
