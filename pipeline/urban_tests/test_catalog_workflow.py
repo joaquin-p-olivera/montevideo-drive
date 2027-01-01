@@ -3,11 +3,9 @@
 import json
 import os
 import subprocess
-import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import test_catalog_cli as fixture
@@ -61,7 +59,7 @@ esac
         t.capture()
         t.env["RUNNER_TEMP"] = str(t.results.parent)
         stage = Mock(return_value={"receiptsSHA256": "c" * 64})
-        with patch.dict(sys.modules, regional_batch_laz=SimpleNamespace(stage=stage)):
+        with patch("regional_batch_laz.stage", stage):
             for region in fixture.cli.pf.REGIONS:
                 t.consume(region)
                 folder = t.results / region
@@ -71,7 +69,10 @@ esac
                 report = json.loads(area.read_bytes())
                 area.unlink()
                 t.env["ADMITTED_PLAN_SHA256"] = report["admittedPlanSHA256"]
-                stage.return_value = {"receiptsSHA256": report["receiptsSHA256"]}
+                records = folder / "receipts.json"
+                stage.return_value = {"receiptsSHA256": report["receiptsSHA256"],
+                                      "sourceReceipts": json.loads(records.read_bytes())}
+                records.unlink()
                 tmp = t.bundle.parent / ("runner-" + region)
                 tmp.mkdir()
                 t.env["RUNNER_TEMP"] = str(tmp)

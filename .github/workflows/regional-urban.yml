@@ -78,7 +78,7 @@ jobs:
           echo "::error::Regional admission candidate disabled before WFS acquisition"
           exit 1
       - name: Require receipt-bound terrain dependency before acquisition
-        run: python -c "from regional_batch_laz import stage, snapshot"
+        run: PYTHONPATH=pipeline python -c "from regional_batch_laz import stage, snapshot"
       - id: capture
         run: python pipeline/regional_catalog_cli.py capture "$RUNNER_TEMP/municipal"
       - id: upload
@@ -226,7 +226,7 @@ jobs:
           dest="data/world/${{ matrix.region }}-batch/admission"
           mkdir "$dest"
           cp "data/regional/${{ matrix.region }}-batch/report.json" "$dest/area.json"
-          cp "$RUNNER_TEMP/admitted/preflight.json" "$RUNNER_TEMP/admitted/region-plan.json" "$dest/"
+          cp "$RUNNER_TEMP/admitted/preflight.json" "$RUNNER_TEMP/admitted/region-plan.json" "$RUNNER_TEMP/admitted/receipts.json" "$dest/"
       - uses: actions/upload-artifact@v4
         with:
           if-no-files-found: error
@@ -289,7 +289,7 @@ jobs:
           for region in buceo centro centro-east; do
             mv "data/packages/$region/admission" "$RUNNER_TEMP/results/$region"
           done
-          python pipeline/regional_catalog_cli.py check "$dir/index.zip" "$dir/meta.json" "$RUNNER_TEMP/results"
+          python pipeline/regional_catalog_cli.py check "$dir/index.zip" "$dir/meta.json" "$RUNNER_TEMP/results" --packages data/packages
       - name: Compose and certify independent shared boundaries
         run: |
           python pipeline/regional_compose.py --region buceo data/packages/buceo --region centro data/packages/centro --region centro-east data/packages/centro-east --out data/city --audit data/cross-batch-audit.json

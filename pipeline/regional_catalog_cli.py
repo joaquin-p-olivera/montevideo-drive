@@ -14,7 +14,7 @@ authorized admission step, never to a value recomputed in a subsequent step.
 The CLI cannot prove admission time if both receipt and output are replaced.
 Publish OUT only after that region's required gates have all passed.
 
-check ZIP METADATA RESULTS: same inputs plus NEEDS_JSON (toJSON(needs)).
+check ZIP METADATA RESULTS --packages PACKAGES: same inputs plus NEEDS_JSON (toJSON(needs)).
 RESULTS contains one directory per region. This extra consistency check
 cannot replace unit, build-region, disjoint-city or authenticated LAZ staging.
 """
@@ -163,6 +163,56 @@ def _archive(path, meta):
         return {m.filename: archive.read(m) for m in members}
 
 
+def _verify_area(package, area, plan, catalog, receipts, pin, shared):
+    """Bind an admission to the packaged report and cold LAZ observations."""
+    from regional_area import SEAM_TOLERANCE, STEP
+    from regional_batch_laz import _identity, pool
+
+    blob = encoded(area)
+    sha = digest(blob)
+    relative = f"metadata/{sha}.json"
+    world = package / "world.json"
+    report = package / relative
+    require(
+        not package.is_symlink() and not world.is_symlink()
+        and not report.parent.is_symlink() and not report.is_symlink()
+        and json.loads(world.read_bytes())["reports"]["area"]
+        == {"path": relative, "bytes": len(blob), "sha256": sha}
+        and report.read_bytes() == blob,
+        "Packaged terrain report mismatch",
+    )
+    tiles = {t["id"]: t["index"] for t in plan["tiles"]}
+    expected = {
+        (a, b) for a, (x, y) in tiles.items() for b, (i, j) in tiles.items()
+        if (i - x, j - y) in ((1, 0), (0, 1))
+    }
+    seams = area["seams"]
+    samples = round(pf.grid.SIZE / STEP) + 1
+    require(
+        area["schemaVersion"] == 1
+        and len(seams) == len(expected)
+        and {tuple(e["tiles"]) for e in seams} == expected
+        and all(
+            e["samples"] == samples and e["missingMismatch"] == 0
+            and 0 < e["compared"] <= samples and e["missingBoth"] == samples - e["compared"]
+            and e["toleranceM"] == SEAM_TOLERANCE
+            and 0 <= e["maxDifferenceM"] <= SEAM_TOLERANCE
+            for e in seams
+        ),
+        "Incorrect terrain seam set or metrics",
+    )
+    require(digest(encoded(receipts)) == pin, "LAZ receipt set mismatch")
+    revision = digest(encoded(catalog))
+    # The cold producer uses the catalog digest as its source epoch.
+    scope, layout, jobs = _identity(revision, revision, plan["sources"])
+    require(set(receipts) == {job["id"] for job in jobs}, "Wrong receipt inventory")
+    for job in jobs:
+        sid = job["id"]
+        record = pool.validate_receipt(scope, layout, job, receipts[sid])
+        identity = (record["key"], record["bytes"], record["sha256"])
+        require(shared.setdefault(sid, identity) == identity, "Inconsistent shared LAZ sheet")
+
+
 def _consume(args, context):
     expected = os.environ["INDEX_SHA256"]
     artifact = _positive(os.environ["INDEX_ARTIFACT_ID"])
@@ -260,10 +310,12 @@ def _consume(args, context):
         and set(proofs) == {key(r) for r in pf.REGIONS} | set(pins.values()),
         "Unexpected admission outputs",
     )
+    shared = {}
     for region in pf.REGIONS:
         actual = _read_set(
-            args.results / region, ["preflight.json", "region-plan.json", "area.json"]
+            args.results / region, ["preflight.json", "region-plan.json", "area.json", "receipts.json"]
         )
+        receipts = json.loads(actual.pop("receipts.json"))
         area = json.loads(actual.pop("area.json"))
         raw = actual["preflight.json"]
         require(digest(raw) == proofs.get(key(region)), "Mixed or missing admission")
@@ -290,6 +342,7 @@ def _consume(args, context):
             and area["seams"] and all(edge["passed"] is True for edge in area["seams"]),
             "Terrain binding or gate mismatch",
         )
+        _verify_area(args.packages / region, area, plans[region], catalog, receipts, pin, shared)
     print("Three consistent regional reports. Reconstruction checks remain mandatory.")
 
 
@@ -326,6 +379,10 @@ def _stage(args, context):
     )
     pin = staged["receiptsSHA256"]
     require(re.fullmatch("[a-f0-9]{64}", pin), "Invalid receipt digest")
+    records = encoded(staged["sourceReceipts"])
+    require(digest(records) == pin, "Staged receipt digest mismatch")
+    with (args.admission / "receipts.json").open("xb") as stream:
+        stream.write(records)
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf8") as stream:
         stream.write(f"receipts_sha256={pin}\n")
         stream.write(f"receipts_{args.region.replace('-', '_')}={pin}\n")
@@ -348,6 +405,7 @@ def main(argv=None):
             sub.add_argument("out", type=Path)
         else:
             sub.add_argument("results", type=Path)
+            sub.add_argument("--packages", type=Path, required=True)
     args = parser.parse_args(argv)
     context = _context()
     if args.command == "capture":

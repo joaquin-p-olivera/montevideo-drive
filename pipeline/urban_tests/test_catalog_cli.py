@@ -114,7 +114,17 @@ class CatalogCLI(unittest.TestCase):
                 outputs[key] = value
 
         plan = (self.results / region / "region-plan.json").read_bytes()
-        pin = cli.digest(region.encode())
+        from regional_batch_laz import _identity, pool
+
+        revision = cli.digest((self.bundle.parent / f"{region}.catalog").read_bytes())
+        scope, layout, jobs = _identity(revision, revision, json.loads(plan)["sources"])
+        records = {
+            job["id"]: pool.receipt(scope, layout, job, "downloaded", cli.digest(job["id"].encode()), 1024)
+            for job in jobs
+        }
+        (self.results / region / "receipts.json").write_bytes(encoded(records))
+        pin = cli.digest(encoded(records))
+        tiles = json.loads(plan)["tiles"]
         outputs["receipts_" + region.replace("-", "_")] = pin
         report = {
             "kind": "regional-area-report",
@@ -122,13 +132,29 @@ class CatalogCLI(unittest.TestCase):
             "receiptsSHA256": pin,
             "sectors": [{"id": t["id"], "status": "terrain-prepared"}
                         for t in json.loads(plan)["tiles"]],
-            "seams": [{"passed": True}],
+            "schemaVersion": 1,
+            "seams": [
+                {"tiles": [a["id"], b["id"]], "passed": True, "samples": 129, "compared": 129,
+                 "missingMismatch": 0, "missingBoth": 0, "toleranceM": .005, "maxDifferenceM": 0}
+                for a in tiles for b in tiles
+                if [y - x for x, y in zip(a["index"], b["index"])] in ([1, 0], [0, 1])
+            ],
         }
-        (self.results / region / "area.json").write_bytes(encoded(report))
+        self.package(region, report)
+
+    def package(self, region, report):
+        blob = encoded(report)
+        (self.results / region / "area.json").write_bytes(blob)
+        root = self.bundle.parent / "packages" / region
+        (root / "metadata").mkdir(parents=True, exist_ok=True)
+        sha = cli.digest(blob)
+        ref = {"path": f"metadata/{sha}.json", "sha256": sha, "bytes": len(blob)}
+        (root / ref["path"]).write_bytes(blob)
+        (root / "world.json").write_bytes(encoded({"reports": {"area": ref}}))
 
     def check(self):
         self.env["NEEDS_JSON"] = json.dumps(self.needs)
-        cli.main(["check", *self.args, str(self.results)])
+        cli.main(["check", *self.args, str(self.results), "--packages", str(self.bundle.parent / "packages")])
 
     def test_complete_matrix_and_mixed_receipt(self):
         self.capture()
@@ -423,4 +449,37 @@ class CatalogCLI(unittest.TestCase):
         path.write_bytes(encoded(report))
         self.needs["build-region"]["outputs"].pop("receipts_centro")
         with self.assertRaisesRegex(ValueError, "admission outputs"):
+            self.check()
+
+    def test_packaged_area_and_exact_neighbors(self):
+        self.capture()
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        area = self.results / "centro" / "area.json"
+        report = json.loads(area.read_bytes())
+        area.write_bytes(encoded(dict(report, extra=True)))
+        with self.assertRaisesRegex(ValueError, "Packaged terrain"):
+            self.check()
+        seams = report["seams"]
+        for bad in (seams[:1] * 4, seams[:-1], [dict(seams[0], tiles=["x0_y0", "x1_y0"]), *seams[1:]]):
+            self.package("centro", dict(report, seams=bad))
+            with self.assertRaisesRegex(ValueError, "seam set"):
+                self.check()
+
+    def test_cross_region_sheet_even_with_matching_individual_digests(self):
+        self.capture()
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        folder = self.results / "centro-east"
+        path = folder / "receipts.json"
+        records = json.loads(path.read_bytes())
+        records["B"]["sha256"] = "e" * 64
+        path.write_bytes(encoded(records))
+        with self.assertRaisesRegex(ValueError, "receipt set"):
+            self.check()
+        pin = cli.digest(encoded(records))
+        self.needs["build-region"]["outputs"]["receipts_centro_east"] = pin
+        report = json.loads((folder / "area.json").read_bytes())
+        self.package("centro-east", dict(report, receiptsSHA256=pin))
+        with self.assertRaisesRegex(ValueError, "shared LAZ"):
             self.check()
