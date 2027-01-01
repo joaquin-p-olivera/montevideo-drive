@@ -33,6 +33,29 @@ const pilotVehicles = [4, 8, 14],
 const range = ([x, y]) => Math.hypot(x + 108, y - 191);
 const rivera = 'AV GRAL RIVERA';
 
+export function pavedWalkway(pts, pavement) {
+  const result = [];
+  function append(x, y, z) {
+    const surface = pavement(x, y);
+    result.push([x, y, Math.abs(surface - z) < 0.9 ? surface : z]);
+  }
+  for (let i = 1; i < pts.length; i++) {
+    const [x, y, z] = pts[i - 1],
+      [dx, dy, dz] = pts[i].map((v, k) => v - pts[i - 1][k]);
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 1.5));
+    for (let j = 0; j < count; j++) {
+      const t = j / count,
+        u = x + t * dx,
+        v = y + t * dy,
+        h = z + t * dz;
+      append(u, v, h);
+    }
+  }
+  // The half-open intervals above omit the pivot at the end of the path.
+  append(...pts.at(-1));
+  return result;
+}
+
 // Keep an extra road beyond the pilot so the routes can turn back out of
 // view. Only use directed routes supported by the current street survey.
 function population(props, models, signals, ground, arrays, integral, shape, urban) {
@@ -70,23 +93,7 @@ function population(props, models, signals, ground, arrays, integral, shape, urb
   // Registered walkways can span a whole block with just two samples.
   // Densify against the repaired pavement once. Reject residual roof hits.
   const pavement = roadSampler({ road_pos: arrays.sidewalk_pos, road_idx: arrays.sidewalk_idx });
-  const detailed = paths.map((pts) => {
-    const result = [];
-    for (let i = 1; i < pts.length; i++) {
-      const [x, y, z] = pts[i - 1],
-        [dx, dy, dz] = pts[i].map((v, k) => v - pts[i - 1][k]);
-      const count = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 1.5));
-      for (let j = 0; j < count; j++) {
-        const t = j / count,
-          u = x + t * dx,
-          v = y + t * dy,
-          h = z + t * dz;
-        const surface = pavement(u, v);
-        result.push([u, v, Math.abs(surface - h) < 0.9 ? surface : h]);
-      }
-    }
-    return [...result, pts.at(-1)];
-  });
+  const detailed = paths.map((pts) => pavedWalkway(pts, pavement));
   const people = new Pedestrians(
     detailed,
     Math.max(...walkers),
