@@ -276,7 +276,45 @@ def _consume(args, context):
     def key(region):
         return "admission_" + region.replace("-", "_")
 
-    if args.command == "consume":
+    if args.command in ("probe-admit", "probe-audit"):
+        require(
+            os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" and context["attempt"] == 1
+            and os.environ["GITHUB_REF"] == "refs/heads/review/dot-preflight-only-bbf088ef",
+            "Expected isolated first dispatch",
+        )
+    if args.command == "probe-audit":
+        needs = json.loads(os.environ["PROBE_NEEDS"])
+        require(
+            set(needs) == {"probe-index", "probe-admit"}
+            and all(job["result"] == "success" for job in needs.values())
+            and needs["probe-index"]["outputs"] == {
+                "artifact_id": str(artifact), "archive_sha256": archive_pin, "manifest_sha256": expected,
+            },
+            "Incomplete or mixed probe outputs",
+        )
+        proofs = needs["probe-admit"]["outputs"]
+        require(
+            set(proofs) == {
+                prefix + region.replace("-", "_")
+                for region in pf.REGIONS for prefix in ("admission_", "plan_", "stamp_")
+            },
+            "Unexpected probe keys",
+        )
+        now = pf.datetime.now(pf.UTC)
+        for region in pf.REGIONS:
+            suffix = region.replace("-", "_")
+            stamp = proofs["stamp_" + suffix]
+            admitted = pf._utc(stamp, now)
+            catalog, plans = pf._replay_at(files["manifest.json"], expected, pages, context, admitted)
+            original = result(region, plans[region], stamp, catalog)
+            require(
+                digest(original["preflight.json"]) == proofs[key(region)]
+                and digest(original["region-plan.json"]) == proofs["plan_" + suffix],
+                "Mixed admission or plan",
+            )
+        print("Index probe only. Three admissions verified. No terrain certification.")
+        return
+    if args.command in ("consume", "probe-admit"):
         output = Path(os.environ["GITHUB_OUTPUT"])
         require(output.is_file(), "Missing Actions output")
         # Sample before validation. Issue a receipt only after a successful live check.
@@ -289,6 +327,8 @@ def _consume(args, context):
         _publish(args.out, {**admitted, "catalog.json": encoded(catalog)})
         proof = digest(admitted["preflight.json"])
         with output.open("a", encoding="utf8") as stream:
+            if args.command == "probe-admit":
+                stream.write(f"admitted_at={stamp}\n")
             stream.write(f"{key(args.region)}={proof}\n")
             stream.write(f"plan_sha256={digest(admitted['region-plan.json'])}\n")
         return
@@ -411,14 +451,14 @@ def main(argv=None):
     stage.add_argument("admission", type=Path)
     stage.add_argument("region", choices=pf.REGIONS)
     stage.add_argument("out", type=Path)
-    for name in ("consume", "check"):
+    for name in ("consume", "check", "probe-admit", "probe-audit"):
         sub = commands.add_parser(name)
         sub.add_argument("bundle", type=Path)
         sub.add_argument("metadata", type=Path)
-        if name == "consume":
+        if name in ("consume", "probe-admit"):
             sub.add_argument("region", choices=pf.REGIONS)
             sub.add_argument("out", type=Path)
-        else:
+        elif name == "check":
             sub.add_argument("results", type=Path)
             sub.add_argument("--packages", type=Path, required=True)
     args = parser.parse_args(argv)
