@@ -3,32 +3,19 @@
 import json
 import unittest
 from contextlib import redirect_stdout
-from importlib import import_module
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import lidar_catalog as lc
 import regional_batch
 import regional_source_pool as pool
 from regional_batch import select_region
+from regional_lidar_evidence import lidar_evidence
 from regional_municipal_sources import checked
 from regional_world import digest, encoded
 from test_lidar_catalog import feature, page
-
-# Keep native modules loaded when patch.dict restores the import cache.
-import_module("shapely.geometry")
-# The campaign import pulls in Mapillary/Pillow, absent from the urban CI job.
-# Isolate only the unused campaign hook. Exercise the real halo computation.
-with patch.dict(
-    "sys.modules",
-    regional_campaign=SimpleNamespace(
-        seal=Mock(side_effect=AssertionError("Offline planning cannot seal a campaign"))
-    ),
-):
-    from regional_territory import lidar_evidence
 
 # Fixed EPSG:5382 envelopes. A and B meet on the Centro / Centro Este seam.
 EXPECTED = {

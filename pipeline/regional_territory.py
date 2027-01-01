@@ -16,6 +16,7 @@ import regional_neighborhood_map as neighborhoods
 import regional_territory_sources as sources
 import world_grid as grid
 from regional_campaign import seal
+from regional_lidar_evidence import lidar_evidence
 from regional_pbr_context import verify
 from regional_world import GRID, index_of, read, require
 
@@ -150,27 +151,6 @@ def partition(land, zones, districts, raw):
             require(abs(sum(item["zonesM2"].values())-item["areaM2"]) <= .00011,
                     f"Zone clipping mismatch at {item['id']}")
             yield item
-
-
-def lidar_evidence(tiles, sheets):
-    """Envelope coverage can rule out full support but cannot establish point density."""
-    boxes = [geo.box(*s["bounds"]) for s in sheets]
-    tree = geo.STRtree(boxes)
-    for tile in tiles:
-        halo = geo.box(*tile["processingBounds"])
-        hits = sorted(tree.query(halo, predicate="intersects"))
-        tile["sourceSheets"] = sorted(sheets[i]["id"] for i in hits)
-        if any(not sheets[i]["available"] for i in hits):
-            tile["missingUrls"] = sorted(sheets[i]["id"] for i in hits if not sheets[i]["available"])
-        if not hits:
-            status = "no-index-overlap"
-        elif "missingUrls" in tile:
-            status = "source-url-missing"
-        elif not geo.union_all([boxes[i] for i in hits]).covers(halo):
-            status = "partial-envelope"
-        else:
-            status = "envelope-covered"
-        tile["lidar"] = status
 
 
 def survey_evidence(tiles, surveys):
