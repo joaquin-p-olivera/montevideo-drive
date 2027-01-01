@@ -4,14 +4,17 @@ capture OUT: upload OUT only after success, using the emitted artifact_name.
 Expose manifest_sha256 and upload-artifact's artifact-id as job outputs
 manifest_sha256 and artifact_id on municipal-index. Never read them from OUT.
 
-consume BUNDLE METADATA REGION OUT: download by that exact ID from this run.
+consume ZIP METADATA REGION OUT: use the original archive downloaded by ID.
+The producer uploads the five flat files from OUT. Do not extract or repack.
 METADATA is the GitHub REST artifact record for the same ID, independently
 obtained by the trusted download step, never a member of the artifact.
 Pass the producer's outputs as INDEX_SHA256 and INDEX_ARTIFACT_ID.
-Keep the region-specific admission digest as an independent job output.
+Bind each regional admission digest directly to the immutable output of its
+authorized admission step, never to a value recomputed in a subsequent step.
+The CLI cannot prove admission time if both receipt and output are replaced.
 Publish OUT only after that region's required gates have all passed.
 
-check BUNDLE METADATA RESULTS: same inputs plus NEEDS_JSON (toJSON(needs)).
+check ZIP METADATA RESULTS: same inputs plus NEEDS_JSON (toJSON(needs)).
 RESULTS contains one directory per region. This extra consistency check
 cannot replace unit, build-region, disjoint-city or authenticated LAZ staging.
 """
@@ -20,10 +23,13 @@ import argparse
 import json
 import os
 import re
+import stat
 import subprocess
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import build_opener
+from zipfile import ZipFile
 
 import regional_catalog_preflight as pf
 from regional_municipal_sources import NoRedirect
@@ -114,12 +120,57 @@ def _read_set(folder, names):
     return data
 
 
+def _event_head(context):
+    """PR runs check out the merge SHA. REST identifies the submitted head."""
+    event = os.environ["GITHUB_EVENT_NAME"]
+    if event == "workflow_dispatch":
+        return context["sha"]
+    require(event == "pull_request", "Unsupported Actions event")
+    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    head = payload["pull_request"]["head"]["sha"]
+    require(
+        isinstance(head, str) and re.fullmatch("[0-9a-f]{40}", head), "Invalid PR head"
+    )
+    return head
+
+
+def _archive(path, meta):
+    """Hash and read the same bounded bytes, never an unbound extracted copy."""
+    names = {"manifest.json", *(f"{i}.json" for i in OFFSETS)}
+    limit = (len(names) + 1) * LIMIT
+    require(path.is_file() and not path.is_symlink(), "Expected regular artifact ZIP")
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    require(
+        0 < len(raw) <= limit
+        and len(raw) == meta.get("size_in_bytes")
+        and meta.get("digest") == "sha256:" + digest(raw),
+        "Artifact ZIP size or digest mismatch",
+    )
+    with ZipFile(BytesIO(raw)) as archive:
+        members = archive.infolist()
+        require(
+            len(members) == len(names) and {m.filename for m in members} == names,
+            "Unexpected ZIP members",
+        )
+        for m in members:
+            require(
+                m.orig_filename == m.filename
+                and 0 < m.file_size <= LIMIT
+                and stat.S_IFMT(m.external_attr >> 16) in (0, stat.S_IFREG),
+                "Invalid ZIP member",
+            )
+        return {m.filename: archive.read(m) for m in members}
+
+
 def _consume(args, context):
     expected = os.environ["INDEX_SHA256"]
     artifact = _positive(os.environ["INDEX_ARTIFACT_ID"])
     require(re.fullmatch("[0-9a-f]{64}", expected), "Invalid external digest")
     require(
-        not args.metadata.resolve().is_relative_to(args.bundle.resolve()),
+        args.metadata.is_file()
+        and not args.metadata.is_symlink()
+        and not args.metadata.samefile(args.bundle),
         "Embedded metadata",
     )
     meta = json.loads(args.metadata.read_bytes())
@@ -135,13 +186,16 @@ def _consume(args, context):
         and run["repository_id"] == _positive(os.environ["GITHUB_REPOSITORY_ID"]),
         "Wrong artifact identity",
     )
-    files = _read_set(args.bundle, ["manifest.json", *[f"{i}.json" for i in OFFSETS]])
+    require(run.get("head_sha") == _event_head(context), "Wrong artifact workflow head")
+    files = _archive(args.bundle, meta)
     pages = {pf.lc.page_url(i): files[f"{i}.json"] for i in OFFSETS}
 
     def result(region, plan, stamp):
         receipt = {
             "schemaVersion": 2,
             "artifactId": artifact,
+            "archiveDigest": meta["digest"],
+            "workflowHeadSHA": run["head_sha"],
             "manifestSHA256": expected,
             "context": context,
             "region": region,
@@ -160,8 +214,11 @@ def _consume(args, context):
         output = Path(os.environ["GITHUB_OUTPUT"])
         require(output.is_file(), "Missing Actions output")
         # Sample before validation. Issue a receipt only after a successful live check.
-        stamp = pf.datetime.now(pf.UTC).isoformat().replace("+00:00", "Z")
-        _, plans = pf.consume(files["manifest.json"], expected, pages, context)
+        admitted_at = pf.datetime.now(pf.UTC)
+        _, plans = pf._replay_at(
+            files["manifest.json"], expected, pages, context, admitted_at
+        )
+        stamp = admitted_at.isoformat().replace("+00:00", "Z")
         admitted = result(args.region, plans[args.region], stamp)
         _publish(args.out, admitted)
         proof = digest(admitted["preflight.json"])
@@ -189,15 +246,23 @@ def _consume(args, context):
     )
     # Only audit historical admissions. No plan is released for staging here.
     proofs = needs["build-region"]["outputs"]
+    require(
+        isinstance(proofs, dict) and set(proofs) == {key(r) for r in pf.REGIONS},
+        "Unexpected admission outputs",
+    )
     for region in pf.REGIONS:
-        actual = _read_set(args.results / region, ["preflight.json", "region-plan.json"])
+        actual = _read_set(
+            args.results / region, ["preflight.json", "region-plan.json"]
+        )
         raw = actual["preflight.json"]
         require(digest(raw) == proofs.get(key(region)), "Mixed or missing admission")
         stamp = json.loads(raw)["admittedAt"]
         admitted = pf.datetime.fromisoformat(stamp)
         require(admitted <= pf.datetime.now(pf.UTC), "Future admission")
         pf._utc(stamp, admitted)
-        _, plans = pf._replay_at(files["manifest.json"], expected, pages, context, admitted)
+        _, plans = pf._replay_at(
+            files["manifest.json"], expected, pages, context, admitted
+        )
         require(
             actual == result(region, plans[region], stamp),
             "Mixed or changed regional plan",

@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request
+from zipfile import ZipFile
 
 import regional_catalog_cli as cli
 from regional_world import encoded
@@ -25,12 +26,14 @@ class CatalogCLI(unittest.TestCase):
         self.output = root / "outputs"
         self.output.touch()
         self.metadata = root / "github.json"
-        self.args = [str(self.bundle), str(self.metadata)]
+        self.archive = root / "index.zip"
+        self.args = [str(self.archive), str(self.metadata)]
         self.env = self.enterContext(
             patch.dict(
                 os.environ,
                 {
                     "GITHUB_ACTIONS": "true",
+                    "GITHUB_EVENT_NAME": "workflow_dispatch",
                     "GITHUB_REPOSITORY": CONTEXT["repository"],
                     "GITHUB_RUN_ID": "31",
                     "GITHUB_RUN_ATTEMPT": "1",
@@ -74,11 +77,20 @@ class CatalogCLI(unittest.TestCase):
         cli.main(["capture", str(self.bundle)])
         self.assertEqual([c.args[0] for c in self.read.call_args_list], list(self.data))
         out = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+        with ZipFile(self.archive, "w") as archive:
+            for item in self.bundle.iterdir():
+                archive.write(item, item.name)
         self.meta = {
+            "digest": "sha256:" + cli.digest(self.archive.read_bytes()),
+            "size_in_bytes": self.archive.stat().st_size,
             "id": 77,
             "name": out["artifact_name"],
             "expired": False,
-            "workflow_run": {"id": 31, "repository_id": 123},
+            "workflow_run": {
+                "id": 31,
+                "repository_id": 123,
+                "head_sha": CONTEXT["sha"],
+            },
         }
         self.metadata.write_bytes(encoded(self.meta))
         self.env.update(INDEX_ARTIFACT_ID="77", INDEX_SHA256=out["manifest_sha256"])
@@ -230,9 +242,11 @@ class CatalogCLI(unittest.TestCase):
         self.check()
         self.assertEqual(self.read.call_count, 4)
         proofs = self.needs["build-region"]["outputs"]
-        with patch.dict(proofs, admission_centro=proofs["admission_buceo"]):
-            with self.assertRaisesRegex(ValueError, "admission"):
-                self.check()
+        with (
+            patch.dict(proofs, admission_centro=proofs["admission_buceo"]),
+            self.assertRaisesRegex(ValueError, "admission"),
+        ):
+            self.check()
         path = self.results / "buceo" / "preflight.json"
         data = json.loads(path.read_bytes())
         for minute, reason in ((-1, "timestamp"), (31, "timestamp"), (70, "Future")):
@@ -240,9 +254,11 @@ class CatalogCLI(unittest.TestCase):
             path.write_bytes(encoded(dict(data, admittedAt=stamp)))
             with self.assertRaisesRegex(ValueError, "admission"):
                 self.check()
-            with patch.dict(proofs, admission_buceo=cli.digest(path.read_bytes())):
-                with self.assertRaisesRegex(ValueError, reason):
-                    self.check()
+            with (
+                patch.dict(proofs, admission_buceo=cli.digest(path.read_bytes())),
+                self.assertRaisesRegex(ValueError, reason),
+            ):
+                self.check()
 
     def test_oldest_page_limits_admission_and_replay(self):
         self.data[next(iter(self.data))]["timeStamp"] = "2026-12-31T23:55:00Z"
@@ -260,7 +276,9 @@ class CatalogCLI(unittest.TestCase):
         path = self.results / "buceo" / "preflight.json"
         data = json.loads(path.read_bytes())
         path.write_bytes(encoded(dict(data, admittedAt="2027-01-01T00:25:00.000001Z")))
-        self.needs["build-region"]["outputs"]["admission_buceo"] = cli.digest(path.read_bytes())
+        self.needs["build-region"]["outputs"]["admission_buceo"] = cli.digest(
+            path.read_bytes()
+        )
         with self.assertRaisesRegex(ValueError, "timestamp"):
             self.check()
 
@@ -273,3 +291,93 @@ class CatalogCLI(unittest.TestCase):
             self.metadata.write_bytes(encoded(self.meta))
             with self.assertRaisesRegex(ValueError, "CI execution"):
                 self.check()
+
+    def test_one_clock_sample_on_inclusive_boundary(self):
+        self.capture()
+        end = NOW + timedelta(minutes=30)
+        self.clock.now.reset_mock()
+        self.clock.now.side_effect = [end, end + timedelta(microseconds=1)]
+        self.consume()
+        self.clock.now.assert_called_once_with(cli.pf.UTC)
+        receipt = json.loads((self.results / "buceo" / "preflight.json").read_bytes())
+        self.assertEqual(receipt["admittedAt"], "2027-01-01T00:30:00Z")
+        with self.assertRaisesRegex(ValueError, "timestamp"):
+            self.consume("centro")
+
+    def test_exact_admission_outputs(self):
+        self.capture()
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        outputs = self.needs["build-region"]["outputs"]
+        for bad in (
+            {**outputs, "admission_backup": outputs["admission_buceo"]},
+            {k: v for k, v in outputs.items() if k != "admission_centro"},
+        ):
+            with (
+                patch.dict(outputs, bad, clear=True),
+                self.assertRaisesRegex(ValueError, "admission outputs"),
+            ):
+                self.check()
+
+    def test_pr_head_and_merge_checkout_are_distinct(self):
+        head = "b" * 40
+        event = self.metadata.with_name("event.json")
+        event.write_bytes(encoded({"pull_request": {"head": {"sha": head}}}))
+        self.env.update(GITHUB_EVENT_NAME="pull_request", GITHUB_EVENT_PATH=str(event))
+        self.capture()
+        with self.assertRaisesRegex(ValueError, "workflow head"):
+            self.consume()
+        self.meta["workflow_run"]["head_sha"] = head
+        self.metadata.write_bytes(encoded(self.meta))
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        self.check()
+        with (
+            patch.dict(self.env, GITHUB_SHA=head),
+            self.assertRaisesRegex(ValueError, "Checkout"),
+        ):
+            self.check()
+        with (
+            patch.dict(self.env, GITHUB_EVENT_NAME="workflow_dispatch"),
+            self.assertRaisesRegex(ValueError, "workflow head"),
+        ):
+            self.check()
+
+    def test_zip_bound_to_independent_metadata(self):
+        self.capture()
+        for field, value in (
+            ("digest", "sha256:" + "0" * 64),
+            ("digest", None),
+            ("size_in_bytes", 1),
+        ):
+            self.metadata.write_bytes(encoded({**self.meta, field: value}))
+            with self.assertRaisesRegex(ValueError, "ZIP size or digest"):
+                self.consume()
+        self.metadata.write_bytes(encoded(self.meta))
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        # The payload remains readable, but changing the ZIP comment changes its digest.
+        with ZipFile(self.archive, "a") as archive:
+            archive.comment = b"changed"
+        with self.assertRaisesRegex(ValueError, "ZIP size or digest"):
+            self.check()
+        self.meta.update(
+            digest="sha256:" + cli.digest(self.archive.read_bytes()),
+            size_in_bytes=self.archive.stat().st_size,
+        )
+        self.metadata.write_bytes(encoded(self.meta))
+        with self.assertRaisesRegex(ValueError, "Mixed or changed"):
+            self.check()
+
+    def test_zip_rejects_extra_paths_even_with_matching_metadata(self):
+        self.capture()
+        with ZipFile(self.archive, "a") as archive:
+            archive.writestr("../unused", b"extra")
+        self.meta.update(
+            digest="sha256:" + cli.digest(self.archive.read_bytes()),
+            size_in_bytes=self.archive.stat().st_size,
+        )
+        self.metadata.write_bytes(encoded(self.meta))
+        with self.assertRaisesRegex(ValueError, "ZIP members"):
+            self.consume()
+        self.assertFalse(list(self.results.iterdir()))
