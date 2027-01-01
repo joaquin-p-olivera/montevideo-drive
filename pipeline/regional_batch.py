@@ -59,8 +59,9 @@ def main():
 
         if args.out.exists() or args.out.is_symlink() or args.out.resolve().is_relative_to(args.cache_dir.resolve()):
             parser.error("Choose a fresh staged plan output")
-        plan = stage(plan, catalog, args.cache_dir, args.source_epoch, args.receipts_sha256)
-    lc.write_json(args.out, plan)
+        plan = stage(plan, catalog, args.cache_dir, args.source_epoch, args.receipts_sha256, output=args.out)
+    else:
+        lc.write_json(args.out, plan)
     print(json.dumps({"region": selection, "sourceSheets": [s["id"] for s in plan["sources"]],
                       "sectors": [{"id": t["id"], "status": t["status"]} for t in plan["tiles"]]}, indent=2))
 
