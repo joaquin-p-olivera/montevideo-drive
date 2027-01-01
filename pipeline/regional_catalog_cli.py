@@ -163,10 +163,9 @@ def _archive(path, meta):
         return {m.filename: archive.read(m) for m in members}
 
 
-def _verify_area(package, area, plan, catalog, receipts, pin, shared):
-    """Bind an admission to the packaged report and cold LAZ observations."""
+def _verify_area(package, area, plan):
+    """Bind an admission to the packaged report and expected seams."""
     from regional_area import SEAM_TOLERANCE, STEP
-    from regional_batch_laz import _identity, pool
 
     blob = encoded(area)
     sha = digest(blob)
@@ -201,16 +200,6 @@ def _verify_area(package, area, plan, catalog, receipts, pin, shared):
         ),
         "Incorrect terrain seam set or metrics",
     )
-    require(digest(encoded(receipts)) == pin, "LAZ receipt set mismatch")
-    revision = digest(encoded(catalog))
-    # The cold producer uses the catalog digest as its source epoch.
-    scope, layout, jobs = _identity(revision, revision, plan["sources"])
-    require(set(receipts) == {job["id"] for job in jobs}, "Wrong receipt inventory")
-    for job in jobs:
-        sid = job["id"]
-        record = pool.validate_receipt(scope, layout, job, receipts[sid])
-        identity = (record["key"], record["bytes"], record["sha256"])
-        require(shared.setdefault(sid, identity) == identity, "Inconsistent shared LAZ sheet")
 
 
 def _consume(args, context):
@@ -303,19 +292,22 @@ def _consume(args, context):
         "Incomplete region set",
     )
     # Only audit historical admissions. No plan is released for staging here.
+    from regional_shared_laz import verify_shared_receipts
+
     proofs = needs["build-region"]["outputs"]
-    pins = {r: "receipts_" + r.replace("-", "_") for r in pf.REGIONS}
+    pin_keys = {r: "receipts_" + r.replace("-", "_") for r in pf.REGIONS}
     require(
         isinstance(proofs, dict)
-        and set(proofs) == {key(r) for r in pf.REGIONS} | set(pins.values()),
+        and set(proofs) == {key(r) for r in pf.REGIONS} | set(pin_keys.values()),
         "Unexpected admission outputs",
     )
-    shared = {}
+    pins = {region: proofs[name] for region, name in pin_keys.items()}
+    raw_by_region = {}
     for region in pf.REGIONS:
         actual = _read_set(
             args.results / region, ["preflight.json", "region-plan.json", "area.json", "receipts.json"]
         )
-        receipts = json.loads(actual.pop("receipts.json"))
+        raw_by_region[region] = actual.pop("receipts.json")
         area = json.loads(actual.pop("area.json"))
         raw = actual["preflight.json"]
         require(digest(raw) == proofs.get(key(region)), "Mixed or missing admission")
@@ -330,7 +322,7 @@ def _consume(args, context):
             actual == result(region, plans[region], stamp, catalog),
             "Mixed or changed regional plan",
         )
-        pin = proofs[pins[region]]
+        pin = pins[region]
         sectors = area["sectors"]
         require(
             area["kind"] == "regional-area-report"
@@ -342,7 +334,9 @@ def _consume(args, context):
             and area["seams"] and all(edge["passed"] is True for edge in area["seams"]),
             "Terrain binding or gate mismatch",
         )
-        _verify_area(args.packages / region, area, plans[region], catalog, receipts, pin, shared)
+        _verify_area(args.packages / region, area, plans[region])
+    # Every replay above is bound to the same authenticated manifest and page bytes.
+    verify_shared_receipts(catalog, plans, raw_by_region, pins)
     print("Three consistent regional reports. Reconstruction checks remain mandatory.")
 
 

@@ -475,7 +475,7 @@ class CatalogCLI(unittest.TestCase):
         records = json.loads(path.read_bytes())
         records["B"]["sha256"] = "e" * 64
         path.write_bytes(encoded(records))
-        with self.assertRaisesRegex(ValueError, "receipt set"):
+        with self.assertRaisesRegex(ValueError, "Untrusted receipt digest"):
             self.check()
         pin = cli.digest(encoded(records))
         self.needs["build-region"]["outputs"]["receipts_centro_east"] = pin
@@ -483,3 +483,43 @@ class CatalogCLI(unittest.TestCase):
         self.package("centro-east", dict(report, receiptsSHA256=pin))
         with self.assertRaisesRegex(ValueError, "shared LAZ"):
             self.check()
+
+    def test_raw_receipts_and_cross_region_consistency(self):
+        self.capture()
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        folder = self.results / "centro-east"
+        path = folder / "receipts.json"
+        raw = path.read_bytes()
+        report = json.loads((folder / "area.json").read_bytes())
+        outputs = self.needs["build-region"]["outputs"]
+
+        def check_rebound(payload, reason):
+            path.write_bytes(payload)
+            pin = cli.digest(payload)
+            outputs["receipts_centro_east"] = pin
+            self.package("centro-east", dict(report, receiptsSHA256=pin))
+            with self.assertRaisesRegex(ValueError, reason):
+                self.check()
+
+        for key in (b'"B":', b'"bytes":'):
+            duplicate = raw.replace(key, key + b'0,' + key, 1)
+            self.assertNotEqual(raw, duplicate)
+            self.assertEqual(json.loads(raw), json.loads(duplicate))
+            path.write_bytes(duplicate)
+            with self.assertRaisesRegex(ValueError, "Untrusted receipt digest"):
+                self.check()
+            check_rebound(duplicate, "Noncanonical")
+            outputs["receipts_centro_east"] = cli.digest(raw)
+            self.package("centro-east", report)
+        for field, value, reason in (
+            ("schemaVersion", True, "Malformed"),
+            ("status", "cached", "Conflicting shared"),
+            ("status", "prior-artifact", "Conflicting shared"),
+            ("bytes", 1025, "Conflicting shared"),
+            ("sha256", "f" * 64, "Conflicting shared"),
+        ):
+            with self.subTest(field=field, value=value):
+                records = json.loads(raw)
+                records["B"][field] = value
+                check_rebound(encoded(records), reason)
