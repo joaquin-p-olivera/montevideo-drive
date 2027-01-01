@@ -258,6 +258,7 @@ export function rig(scene, pilot, texture) {
     const refresh =
       above !== highView || lastLevel !== level || (observer.x - lastX) ** 2 + (observer.y - lastY) ** 2 >= 9;
     if (refresh) {
+      const deferFar = pilot.deferStatic && pilot.actors && lastLevel !== undefined;
       highView = above;
       lastX = observer.x;
       lastY = observer.y;
@@ -269,7 +270,8 @@ export function rig(scene, pilot, texture) {
       near = pilot.riveraModels?.select(observer.x, observer.y) ?? 0;
       far = 0;
       for (const p of plants) {
-        const count = p.select(observer.x, observer.y, [100, 148, 204, 245, 148][level]);
+        const select = deferFar && p.countFar ? p.countFar : p.select;
+        const count = select(observer.x, observer.y, [100, 148, 204, 245, 148][level]);
         if (p.leaves) {
           if (p.near) near += count;
           else far += count;

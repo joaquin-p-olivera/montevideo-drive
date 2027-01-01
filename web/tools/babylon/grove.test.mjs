@@ -106,3 +106,71 @@ test('Wind bends near leaves and palm tips while stems, origins and LOD ownershi
   const far = groups.find((g) => !g.near && g.mesh.name === 'palm-crowns');
   assert.ok(far.mesh.getTotalIndices() < near.mesh.getTotalIndices() / 2);
 });
+
+test('Far trees keep the final camera buffers until submission, including turns and re-entry', async (t) => {
+  const { rig } = await import('../../src/babylon/blocks.js');
+  function setup(deferStatic, actors) {
+    const engine = new NullEngine(),
+      scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const pilot = {
+      instances: plants(),
+      palms: [],
+      ground: {},
+      start: { axles: [1.4, 0.85], radius: 0.34 },
+      integral: true,
+      trackStatic: true,
+      deferStatic,
+      actors,
+    };
+    const model = rig(scene, pilot, () => ({}));
+    const trunks = scene.meshes
+      .filter((m) => m.name === 'tree-trunks')
+      .sort((a, b) => a.getTotalIndices() - b.getTotalIndices());
+    const far = trunks[0];
+    const updates = [];
+    const update = far.thinInstanceBufferUpdated.bind(far);
+    far.thinInstanceBufferUpdated = (k) => {
+      updates.push(k);
+      update(k);
+    };
+    function place(x) {
+      updates.length = 0;
+      model.place({ x, y: 188, z: 15, roll: 0, heading: 0, pitch: 0, steer: 0, distance: 0, speed: 0 }, 0, 3);
+      return updates.slice();
+    }
+    function state() {
+      return [
+        model.stats(),
+        ...scene.meshes
+          .filter((m) => m.name.startsWith('tree-'))
+          .map((m) => {
+            if (!m.isEnabled()) return null;
+            const s = m._thinInstanceDataStorage;
+            return [
+              m.thinInstanceCount,
+              ...[s.matrixData, s.previousMatrixData].map((a) => a.slice(0, m.thinInstanceCount * 16)),
+              m.getBoundingInfo().boundingBox.minimum.asArray(),
+              m.getBoundingInfo().boundingBox.maximum.asArray(),
+            ];
+          }),
+      ];
+    }
+    return { place, state, model, updates };
+  }
+  const control = setup(false, {}),
+    candidate = setup(true, {}),
+    withoutActors = setup(true, null);
+  const both = ['matrix', 'previousMatrix'];
+  const hide = { skip: () => true };
+  for (const x of [-215, -210, -210, 500, -209, -206]) {
+    const base = control.place(x);
+    assert.deepEqual(withoutActors.place(x), base);
+    assert.deepEqual(candidate.place(x), x === -215 ? both : []);
+    assert.deepEqual(candidate.model.stats(), control.model.stats());
+    const view = x === -215 || x === -209 ? hide : undefined;
+    for (const test of [control, candidate, withoutActors]) test.model.submitStatic(view);
+    assert.deepEqual(candidate.state(), control.state());
+    if (x === -210 && base.length) assert.deepEqual(candidate.updates, both);
+  }
+});
