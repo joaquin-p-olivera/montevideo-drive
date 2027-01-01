@@ -8,6 +8,7 @@ Neither entry point stages LAZ or provides evidence of point density.
 """
 
 import json
+import math
 import re
 from datetime import UTC, datetime, timedelta
 
@@ -17,6 +18,7 @@ from regional_batch import select_region
 from regional_lidar_evidence import lidar_evidence
 from regional_municipal_sources import checked
 from regional_world import digest, encoded, require
+from shapely.geometry import shape
 
 # Renew only by reviewed code change after confirming an IM revision, comparing
 # full ordered ID/URL/bounds diffs and rechecking every halo. Never auto-learn
@@ -118,6 +120,33 @@ def _plans(catalog):
     return plans
 
 
+def _validate_geometry(geometry):
+    """Reject malformed rings before GEOS can implicitly close or omit them."""
+    kind = geometry["type"]
+    require(kind in ("Polygon", "MultiPolygon"), "Expected polygon topology")
+    coordinates = geometry["coordinates"]
+    polygons = [coordinates] if kind == "Polygon" else coordinates
+    require(isinstance(polygons, list) and polygons, "Missing polygon topology")
+    for polygon in polygons:
+        require(isinstance(polygon, list) and polygon, "Missing exterior ring")
+        for ring in polygon:
+            require(
+                isinstance(ring, list)
+                and len(ring) >= 4
+                and ring[0] == ring[-1]
+                and all(
+                    isinstance(point, list)
+                    and len(point) == 2
+                    and all(type(v) in (int, float) and math.isfinite(v) for v in point)
+                    for point in ring
+                ),
+                "Expected a closed finite XY ring",
+            )
+    # Validate the whole feature, including holes and overlapping components.
+    geom = shape(geometry)
+    require(geom.is_valid and geom.area > 0, "Invalid sheet topology")
+
+
 def _build(read_page, context, now):
     _validate_context(context)
     records = []
@@ -131,12 +160,15 @@ def _build(read_page, context, now):
             "Unexpected page offset",
         )
         url = lc.page_url(start)
-        require(
-            url.startswith(
-                "https://montevideo.gub.uy/app/geoserver/mapstore-tematicas/ows?"
-            ),
-            "Unexpected WFS endpoint",
+        # Pin the complete wire request independently of the URL generator.
+        expected = (
+            "https://montevideo.gub.uy/app/geoserver/mapstore-tematicas/ows?"
+            "service=WFS&version=2.0.0&request=GetFeature&"
+            "typeNames=mapstore-tematicas%3Afa_sig_lidar2024_v4&"
+            "outputFormat=application%2Fjson&srsName=EPSG%3A5382&"
+            f"sortBy=HOJA&count=250&startIndex={start}"
         )
+        require(url == expected, "Unexpected WFS query")
         raw = read_page(url)
         data = checked(json.loads(raw))
         size = min(250, TOTAL - start)
@@ -159,6 +191,7 @@ def _build(read_page, context, now):
             )
             fids.add(fid)
             require(feature["type"] == "Feature", "Unexpected feature type")
+            _validate_geometry(feature["geometry"])
             if "bbox" in feature:
                 require(
                     feature["bbox"] == lc.geometry_bounds(feature["geometry"]),

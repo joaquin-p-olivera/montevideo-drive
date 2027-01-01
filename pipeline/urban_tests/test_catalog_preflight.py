@@ -128,6 +128,66 @@ class Preflight(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timestamp"):
             pf.consume(altered, digest(altered), self.raw, CONTEXT)
 
+    def test_invalid_topology_with_unchanged_envelope(self):
+        original, _ = self.capture()
+        first = self.data[pf.lc.page_url(0)]["features"][0]
+        geometry = first["geometry"]
+        bounds = pf.lc.geometry_bounds(geometry)
+        a, b, c, d, _ = geometry["coordinates"][0]
+        ring = [a, b, c, d, a]
+        for kind, coordinates in (
+            ("Polygon", [[a, c]]),
+            ("Polygon", [[a, b, d, c, a]]),
+            ("Polygon", [[a, b, c, d]]),
+            ("Polygon", [[a, b, c, d, [a[0], a[1] + 1]]]),
+            ("Polygon", [ring, ring]),
+            ("MultiPolygon", [[ring], [ring]]),
+            ("MultiPolygon", [[ring], [[]]]),
+        ):
+            with self.subTest(kind=kind, coordinates=coordinates):
+                geometry.update(type=kind, coordinates=coordinates)
+                self.assertEqual(pf.lc.geometry_bounds(geometry), bounds)
+                with self.assertRaisesRegex(ValueError, "ring|topology"):
+                    self.capture()
+                # Even a matching receipt for the altered page cannot legitimize
+                # invalid topology. The normalized envelope is unchanged.
+                manifest = json.loads(original)
+                manifest["pages"][0]["sha256"] = digest(self.raw[pf.lc.page_url(0)])
+                raw = encoded(manifest)
+                with self.assertRaisesRegex(ValueError, "ring|topology"):
+                    pf.consume(raw, digest(raw), self.raw, CONTEXT)
+
+    def test_query_before_read_and_on_replay(self):
+        manifest, sha = self.capture()
+        page_url = pf.lc.page_url
+        good = page_url(250)
+        for part, replacement in (
+            ("fa_sig_lidar2024_v4", "another_layer"),
+            ("5382", "4326"),
+            ("sortBy=HOJA", "sortBy=fid"),
+            ("count=250", "count=100"),
+            ("startIndex=250", "startIndex=251"),
+            ("service=WFS", "service=WFS&service=other"),
+            ("GetFeature", "GetCapabilities"),
+            ("2.0.0", "1.1.0"),
+            ("application%2Fjson", "text%2Fxml"),
+        ):
+            bad = good.replace(part, replacement)
+            self.assertNotEqual(good, bad)
+
+            def altered(offset, url=bad):
+                return url if offset == 250 else page_url(offset)
+
+            pages = {**self.raw, bad: self.raw[good]}
+            read = Mock(side_effect=pages.__getitem__)
+            with self.subTest(part=part), patch.object(pf.lc, "page_url", altered):
+                with self.assertRaisesRegex(ValueError, "query"):
+                    pf.capture(read, CONTEXT)
+                self.assertEqual(read.call_count, 1)
+                del pages[good]
+                with self.assertRaisesRegex(ValueError, "query"):
+                    pf.consume(manifest, sha, pages, CONTEXT)
+
     def test_links(self):
         props = self.data[pf.lc.page_url(0)]["features"][0]["properties"]
         link = props["enlace_lid"]
