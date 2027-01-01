@@ -486,7 +486,7 @@ function playerBytes(pilot) {
   return assetBytes('./models/buceo/' + vehicleShape(pilot?.vehicle) + '-player.glb');
 }
 
-async function car(add, ground, enhanced, pilot, bytes) {
+export async function playerGeometry(add, ground, enhanced, pilot, bytes) {
   const shape = vehicleShape(pilot?.vehicle);
   bytes ??= await playerBytes(pilot);
   const model = playerModel(bytes, shape, !!pilot);
@@ -499,9 +499,13 @@ async function car(add, ground, enhanced, pilot, bytes) {
   const worldPose = Matrix.Compose(Vector3.One(), q, new Vector3(x, z, -y));
   const down = Vector3.TransformNormal(Vector3.Down(), worldPose).normalize().asArray();
   const m = pilot ? Matrix.Translation(...origin) : worldPose;
+  // Detailed Play installs the GT before the first render. assembleHero
+  // keeps only contact and plate. Traffic still uses the decoded sedan.
+  const concept =
+    pilot?.integral && pilot.stablePlay && pilot.riveraTrial && pilot.riveraDetail && pilot.vehicle === 'gt';
   if (pilot) {
     if (pilot.integral) pilot.detailBody = model;
-    add('wheel', model.running.wheel, m);
+    if (!concept) add('wheel', model.running.wheel, m);
     pilot.start = {
       shape,
       model: pilot.vehicle,
@@ -512,10 +516,12 @@ async function car(add, ground, enhanced, pilot, bytes) {
       radius: model.running.radius,
     };
   }
-  for (const key of ['paint', 'body', 'front', 'rear', 'glass']) add('car-' + key, model[key], m);
-  for (const wheel of model.fixedWheels ?? []) add('car-body', wheel, m);
+  if (!concept) {
+    for (const key of ['paint', 'body', 'front', 'rear', 'glass']) add('car-' + key, model[key], m);
+    for (const wheel of model.fixedWheels ?? []) add('car-body', wheel, m);
+  }
   add('contact', model.contact, m, white, contactMask(model));
-  if (enhanced) sedan(model, add, m, !!pilot, shape);
+  if (enhanced && !concept) sedan(model, add, m, !!pilot, shape);
   const atlas = {};
   preparePlates(atlas);
   if (pilot?.riveraTrial && pilot.vehicle === 'gt') {
@@ -702,7 +708,7 @@ export async function district(enhanced = false, pilot = null) {
     add('wire', rod, segmentMatrix(a, b));
   }
   const vehicle = pilot ? batcher() : { add };
-  const { center, down } = await car(vehicle.add, ground, enhanced, pilot, body);
+  const { center, down } = await playerGeometry(vehicle.add, ground, enhanced, pilot, body);
   if (pilot?.integral) distantCity(city, ground, add, pilot.volume);
   add(
     'sky',

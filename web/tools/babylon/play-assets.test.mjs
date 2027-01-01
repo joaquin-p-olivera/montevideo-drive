@@ -82,3 +82,65 @@ test('detailed Play preloads only the selected asphalt and pavement resolutions'
     assert.ok(!created.includes('asphalt_02_diff_1k.jpg'));
   }
 });
+
+test('detailed Play skips the disposable sedan shell but keeps GT support and traffic geometry', async (t) => {
+  const { readFile } = await import('node:fs/promises');
+  const { playerGeometry } = await import('../../src/babylon/district.js');
+  const data = await readFile(new URL('../../public/models/buceo/sedan-player.glb', import.meta.url));
+  const bytes = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+  const saved = globalThis.document;
+  t.after(() => {
+    if (saved) globalThis.document = saved;
+    else delete globalThis.document;
+  });
+  globalThis.document = {
+    createElement: () => ({
+      getContext: () => ({
+        createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) }),
+        putImageData() {},
+        fillRect() {},
+        fillText() {},
+      }),
+    }),
+  };
+  async function build(overrides) {
+    const pilot = {
+      integral: true,
+      stablePlay: true,
+      riveraTrial: true,
+      riveraDetail: true,
+      vehicle: 'gt',
+      ...overrides,
+    };
+    const kinds = new Set();
+    const pose = await playerGeometry(
+      (k) => kinds.add(k),
+      { heightAt: (x) => 15 + x * 0.02 },
+      true,
+      pilot,
+      bytes
+    );
+    return { pilot, kinds, pose };
+  }
+  const gt = await build({});
+  assert.deepEqual([...gt.kinds], ['contact', 'car-plate']);
+  const control = await build({ stablePlay: false });
+  assert.deepEqual(gt.pose, control.pose);
+  assert.deepEqual(gt.pilot.start, control.pilot.start);
+  for (const key of ['paint', 'body', 'glass', 'plate', 'wheel']) {
+    const before = control.pilot.detailBody[key].attributes;
+    const after = gt.pilot.detailBody[key].attributes;
+    assert.deepEqual(after.position.array, before.position.array);
+    if (key === 'plate') assert.deepEqual(after.uv.array, before.uv.array);
+  }
+  for (const overrides of [
+    { stablePlay: false },
+    { riveraTrial: false, riveraDetail: false },
+    { integral: false },
+    { vehicle: 'sedan' },
+    { vehicle: 'taxi' },
+  ]) {
+    assert.deepEqual((await build(overrides)).kinds, control.kinds);
+  }
+  for (const key of ['car-paint', 'wheel', 'cabin', 'seals', 'hub']) assert.ok(control.kinds.has(key));
+});
