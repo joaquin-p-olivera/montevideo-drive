@@ -47,9 +47,12 @@ def main():
     parser.add_argument("--cache-dir", type=Path, default=lc.DEFAULT_CACHE)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--source-epoch", help="Reviewed LAZ snapshot label (default: catalog digest)")
+    parser.add_argument("--admitted-plan-sha256", help="Verify trusted preflight planSHA256 before download")
     parser.add_argument("--receipts-sha256", help="Trusted receipt set digest, mandatory for cache reuse")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    if args.admitted_plan_sha256 is not None and args.action != "download":
+        parser.error("--admitted-plan-sha256 requires download")
     selection = select_region(args.region)
     catalog = lc.read_catalog(args.catalog)
     plan = lc.source_plan(catalog, indices=selection["indices"])
@@ -59,7 +62,8 @@ def main():
 
         if args.out.exists() or args.out.is_symlink() or args.out.resolve().is_relative_to(args.cache_dir.resolve()):
             parser.error("Choose a fresh staged plan output")
-        plan = stage(plan, catalog, args.cache_dir, args.source_epoch, args.receipts_sha256, output=args.out)
+        plan = stage(plan, catalog, args.cache_dir, args.source_epoch, args.receipts_sha256, output=args.out,
+                     admitted_plan_sha256=args.admitted_plan_sha256)
     else:
         lc.write_json(args.out, plan)
     print(json.dumps({"region": selection, "sourceSheets": [s["id"] for s in plan["sources"]],

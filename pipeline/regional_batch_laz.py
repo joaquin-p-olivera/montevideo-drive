@@ -7,10 +7,24 @@ A changed source needs a reviewed new epoch in a fresh cache. Never repair
 or replace an inconsistent cache in place. If killed during publication,
 discard the incomplete run and use a fresh cache and output. Local rollback
 does not make an external pin durable or authenticate the first observation.
+
+PE integration: pass --admitted-plan-sha256 to regional_batch.py download
+and regional_area.py from the authorized admission step's planSHA256 for
+this region (canonical encoded region-plan.json). Authenticate that receipt
+against its immutable output first. Pass --receipts-sha256 independently
+to regional_area.py and on reuse to download. Never derive either expected
+value from mutable staged files. Require both matching hashes in report.json
+in addition to all existing gates. Unnamed legacy jobs cannot attest admission.
+
+Snapshot space is checked on the output filesystem before copying. Budget
+terrain/cloud products separately. A concurrent allocation may still fail.
+TemporaryDirectory cleans only job scratch on normal exit or exception.
+SIGKILL can strand scratch, so isolate each run and discard its scratch only.
 """
 
 import json
 import os
+import shutil
 import stat
 from contextlib import ExitStack
 from copy import deepcopy
@@ -95,7 +109,48 @@ def _regular(path):
     return os.fdopen(fd, "rb")
 
 
-def snapshot(plan, sources, cache, target, pin):
+# Headroom for filesystem overhead and concurrent activity. This is not a
+# reservation or an estimate for the subsequent terrain and cloud outputs.
+SNAPSHOT_RESERVE = 256 * 1024 * 1024
+
+
+def _check_assignment(plan, admitted):
+    """Undo only staging annotations, then verify the exact admission encoding."""
+    original = deepcopy(plan)
+    for key in ("sourceReceipts", "receiptsSHA256", "sourceEpoch", "cacheDirectory"):
+        original.pop(key, None)
+    original.pop("admittedPlanSHA256", None)
+    for tile in original["tiles"]:
+        tile["status"] = "sources-planned"
+    for source in original["sources"]:
+        require(
+            source.pop("cacheStatus", None) in ("cached", "downloaded"),
+            "Bad cache status",
+        )
+    if "region" in original or "admittedPlanSHA256" in plan or admitted is not None:
+        require(
+            isinstance(admitted, str)
+            and HASH.fullmatch(admitted)
+            and "region" in original
+            and admitted == fingerprint(original)
+            and plan.get("admittedPlanSHA256", admitted) == admitted,
+            "Missing or inconsistent external admitted plan digest",
+        )
+
+    # Also protect unnamed receipt-based jobs. Every sheet intersecting a
+    # tile's halo must occur exactly once in the canonical sorted order.
+    for tile in original["tiles"]:
+        expected = sorted(
+            s["id"]
+            for s in original["sources"]
+            if lc.overlaps(s["bounds"], tile["processingBounds"])
+        )
+        require(
+            tile["sourceSheets"] == expected, "Incorrect per-sector sheet assignment"
+        )
+
+
+def snapshot(plan, sources, cache, target, pin, admitted_plan_sha256=None):
     """Copy into the private run directory and authenticate that exact copy.
 
     Call only after check_plan has validated IDs and canonical filenames.
@@ -110,14 +165,18 @@ def snapshot(plan, sources, cache, target, pin):
     require(isinstance(epoch, str) and epoch.strip()
             and all(t["status"] == "inputs-staged" for t in plan["tiles"]),
             "Expected a staged source epoch")
+    _check_assignment(plan, admitted_plan_sha256)
     revision = next(iter(records.values()))["planRevision"]
     sheets = [{k: v for k, v in src.items() if k != "cacheStatus"} for src in sources.values()]
     scope, layout, jobs = _identity(revision, epoch, sheets)
     require(not cache.is_symlink(), "Linked LAZ cache")
+    verified = [pool.validate_receipt(scope, layout, j, records[j["id"]]) for j in jobs]
+    required = sum(record["bytes"] for record in verified) + SNAPSHOT_RESERVE
+    require(shutil.disk_usage(target.parent).free >= required,
+            f"Insufficient scratch space for LAZ snapshot: need {required} bytes")
     target.mkdir(mode=0o700)
-    for job in jobs:
-        sid = job["id"]
-        record = pool.validate_receipt(scope, layout, job, records[sid])
+    for record in verified:
+        sid = record["id"]
         src = cache / record["filename"]
         marker = cache / (src.name + ".receipt.json")
         require(not src.is_symlink() and not marker.is_symlink() and marker.is_file(),
@@ -138,7 +197,7 @@ def snapshot(plan, sources, cache, target, pin):
     return target
 
 
-def stage(plan, catalog, cache, epoch=None, pin=None, *, output=None):
+def stage(plan, catalog, cache, epoch=None, pin=None, *, output=None, admitted_plan_sha256=None):
     require(
         catalog["source"] == SOURCE and catalog["crs"] == lc.CRS,
         "Wrong municipal source",
@@ -150,6 +209,10 @@ def stage(plan, catalog, cache, epoch=None, pin=None, *, output=None):
     require(isinstance(epoch, str) and epoch.strip(), "Missing source epoch")
     staged = deepcopy(plan)
     _, sources = check_plan(staged)
+    if admitted_plan_sha256 is not None:
+        require("region" in staged and admitted_plan_sha256 == fingerprint(staged),
+                "Download differs from admitted plan")
+        staged["admittedPlanSHA256"] = admitted_plan_sha256
     require(
         all(t["status"] == "sources-planned" for t in staged["tiles"]),
         "Unresolved sources",
