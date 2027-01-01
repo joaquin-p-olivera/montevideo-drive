@@ -165,7 +165,7 @@ def _archive(path, meta):
 
 def _verify_area(package, area, plan):
     """Bind an admission to the packaged report and expected seams."""
-    from regional_area import SEAM_TOLERANCE, STEP
+    from regional_area import SEAM_TOLERANCE, STEP, VERSION
 
     blob = encoded(area)
     sha = digest(blob)
@@ -187,13 +187,34 @@ def _verify_area(package, area, plan):
     }
     seams = area["seams"]
     samples = round(pf.grid.SIZE / STEP) + 1
+    total = samples ** 2
+    faces = 2 * (samples - 1) ** 2
+    known = {}
+    for sector in area["sectors"]:
+        vertices = sector["knownVertices"]
+        triangles = sector["meshTriangles"]
+        # Each face has three vertices. A grid vertex touches one to six faces.
+        # Every missing vertex loses all its faces, each lost face has a missing vertex.
+        require(
+            all(type(sector[k]) is int for k in ("points", "meshTriangles", "knownVertices", "totalVertices"))
+            and sector["points"] > 0 and sector["totalVertices"] == total
+            and 3 <= vertices <= total
+            and 0 < triangles <= min(faces, 2 * vertices)
+            and total - vertices <= 3 * (faces - triangles)
+            and faces - triangles <= 6 * (total - vertices),
+            "Incorrect terrain sector counts",
+        )
+        known[sector["id"]] = vertices
     require(
-        area["schemaVersion"] == 1
+        type(area["schemaVersion"]) is int and area["schemaVersion"] == VERSION
         and len(seams) == len(expected)
         and {tuple(e["tiles"]) for e in seams} == expected
         and all(
-            e["samples"] == samples and e["missingMismatch"] == 0
+            all(type(e[k]) is int for k in ("samples", "compared", "missingBoth", "missingMismatch"))
+            and e["samples"] == samples and e["missingMismatch"] == 0
             and 0 < e["compared"] <= samples and e["missingBoth"] == samples - e["compared"]
+            and all(e["compared"] <= known[t] <= total - e["missingBoth"] for t in e["tiles"])
+            and type(e["maxDifferenceM"]) in (int, float)
             and e["toleranceM"] == SEAM_TOLERANCE
             and 0 <= e["maxDifferenceM"] <= SEAM_TOLERANCE
             for e in seams

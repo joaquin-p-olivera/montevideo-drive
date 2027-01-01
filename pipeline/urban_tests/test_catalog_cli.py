@@ -130,7 +130,8 @@ class CatalogCLI(unittest.TestCase):
             "kind": "regional-area-report",
             "admittedPlanSHA256": cli.digest(plan),
             "receiptsSHA256": pin,
-            "sectors": [{"id": t["id"], "status": "terrain-prepared"}
+            "sectors": [{"id": t["id"], "status": "terrain-prepared", "points": 8836,
+                         "knownVertices": 16641, "totalVertices": 16641, "meshTriangles": 32768}
                         for t in json.loads(plan)["tiles"]],
             "schemaVersion": 1,
             "seams": [
@@ -465,6 +466,49 @@ class CatalogCLI(unittest.TestCase):
             self.package("centro", dict(report, seams=bad))
             with self.assertRaisesRegex(ValueError, "seam set"):
                 self.check()
+
+    def test_strict_area_counts(self):
+        self.capture()
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        folder = self.results / "buceo"
+        report = json.loads((folder / "area.json").read_bytes())
+        edge = report["seams"][0]
+        # Rebind the package too, so only the metrics can reject the report.
+        for change in (dict(schemaVersion=True), dict(seams=[dict(edge, compared=True, missingBoth=128)])):
+            self.package("buceo", dict(report, **change))
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "seam set"):
+                self.check()
+
+        plan = json.loads((folder / "region-plan.json").read_bytes())
+        package = self.bundle.parent / "packages" / "buceo"
+
+        def verify(candidate):
+            self.package("buceo", candidate)
+            cli._verify_area(package, candidate, plan)
+
+        for changes in (
+            dict(samples=129.0), dict(compared=129.0), dict(missingBoth=False),
+            dict(missingMismatch=False), dict(compared=130, missingBoth=-1),
+            dict(compared=0, missingBoth=129), dict(compared=128, missingBoth=0),
+            dict(compared=128, missingBoth=1), dict(missingMismatch=1),
+            dict(maxDifferenceM=False), dict(maxDifferenceM=.005001), dict(maxDifferenceM=-1),
+        ):
+            with self.subTest(edge=changes), self.assertRaises(ValueError):
+                verify(dict(report, seams=[dict(edge, **changes)]))
+        a, b = report["sectors"]
+        for changes in (
+            dict(points=True), dict(points=0), dict(meshTriangles=True), dict(meshTriangles=0),
+            dict(meshTriangles=32769), dict(knownVertices=16642), dict(totalVertices=16641.0),
+            dict(knownVertices=2), dict(meshTriangles=32767),
+            dict(knownVertices=150, meshTriangles=320),
+            dict(knownVertices=16637, meshTriangles=32767),
+        ):
+            with self.subTest(sector=changes), self.assertRaises(ValueError):
+                verify(dict(report, sectors=[dict(a, **changes), b]))
+        # One real comparison still passes at the existing tolerance with partial coverage.
+        partial = [dict(t, knownVertices=16513, meshTriangles=32513) for t in (a, b)]
+        verify(dict(report, sectors=partial, seams=[dict(edge, compared=1, missingBoth=128, maxDifferenceM=.005)]))
 
     def test_cross_region_sheet_even_with_matching_individual_digests(self):
         self.capture()
