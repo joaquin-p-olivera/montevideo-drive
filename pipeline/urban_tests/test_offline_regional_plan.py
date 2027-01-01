@@ -148,6 +148,7 @@ class OfflineRegionalPlan(unittest.TestCase):
                 plan = json.loads(out.read_bytes())
                 self.assertEqual(plan["region"]["id"], region)
                 self.assertEqual(plan["coverage"], "sheet-envelope-overlap-only")
+                self.assertCountEqual([t["id"] for t in plan["tiles"]], expected.keys())
                 self.assertEqual(
                     {t["id"]: t["sourceSheets"] for t in plan["tiles"]}, expected
                 )
@@ -174,8 +175,17 @@ class OfflineRegionalPlan(unittest.TestCase):
             # A matching HOJA alone cannot authorize a cached file.
             original = jobs[0]["sheet"]
             sid = original["id"]
-            changed = dict(original, url="https://fixture.invalid/changed.laz")
-            self.assertNotEqual(pool.jobs(batch, [changed])[0]["key"], keys[sid])
+            west, south, east, north = original["bounds"]
+            for field, value in (
+                ("url", "https://fixture.invalid/changed.laz"),
+                ("bounds", [west + 1, south, east, north]),
+                ("filename", "changed.laz"),
+            ):
+                with self.subTest(field=field):
+                    changed = {**original, field: value}
+                    self.assertNotEqual(
+                        pool.jobs(batch, [changed])[0]["key"], keys[sid]
+                    )
             other = {"batches": [{"params": {"epoch": "another-snapshot"}}]}
             self.assertNotEqual(pool.jobs(other, [original])[0]["key"], keys[sid])
 
