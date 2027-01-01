@@ -415,13 +415,17 @@ function batch(
   const replaced = !palm && source.name.startsWith('tree-') && models?.replaced(src);
   const selected = new Uint32Array(source.count);
   let previousCount = -1;
-  function select(x, y, reach, view) {
+  function select(x, y, reach, view, countOnly = false) {
     let changed = false;
     let count = 0;
     for (let j = 0, i = 0; j < src.length; j += 16, i++) {
       const d2 = (src[j + 12] - x) ** 2 + (src[j + 14] + y) ** 2;
       if (replaced && replaced(i)) continue;
       if (d2 > reach * reach || (split !== null && d2 < split * split !== near)) continue;
+      if (countOnly) {
+        count++;
+        continue;
+      }
       if (bounds && view?.skip(asymmetric, j, bounds, true)) continue;
       if (count < previousCount && selected[count] === i) {
         count++;
@@ -453,7 +457,7 @@ function batch(
       }
       count++;
     }
-    if (!changed && count === previousCount) return count;
+    if (countOnly || (!changed && count === previousCount)) return count;
     previousCount = count;
     // Keep Babylon's instance defines when an off-screen batch empties.
     mesh.setEnabled(count > 0);
@@ -466,7 +470,10 @@ function batch(
     }
     return count;
   }
-  return { mesh, leaves, near, sway, select, clip: !!bounds };
+  // Far prototypes have no wind updates. The camera pass can compact
+  // them once, while the LOD pass still reports the full radial count.
+  const countFar = !near && bounds ? (x, y, reach) => select(x, y, reach, undefined, true) : null;
+  return { mesh, leaves, near, sway, select, countFar, clip: !!bounds };
 }
 
 export function grove(scene, pilot, texture) {
