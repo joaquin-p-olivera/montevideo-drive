@@ -2,6 +2,13 @@ name: Regional urban reconstruction
 on:
   pull_request:
     paths:
+      - 'pipeline/regional_catalog_*.py'
+      - 'pipeline/regional_index_fetch.sh'
+      - 'pipeline/regional_lidar_evidence.py'
+      - 'pipeline/regional_batch_laz.py'
+      - 'pipeline/lidar_catalog.py'
+      - 'pipeline/urban_tests/test_catalog_*.py'
+      - 'pipeline/urban_tests/test_batch_laz.py'
       - 'pipeline/regional_urban.py'
       - 'pipeline/regional_world.py'
       - 'pipeline/regional_batch.py'
@@ -50,14 +57,63 @@ jobs:
         with:
           node-version: '22'
       - run: node --test web/tools/test-regional-streaming.mjs
+  municipal-index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      manifest_sha256: ${{ steps.capture.outputs.manifest_sha256 }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      archive_sha256: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install GIS dependencies
+        run: python -m pip install 'numpy>=1.26' 'scipy>=1.14' 'laspy[lazrs]>=2.5' 'pyproj>=3.6' 'shapely>=2.0' 'geopandas>=0.14' 'rasterio>=1.3' 'mapbox_earcut>=1.0'
+      - name: HOLD pending reviewed per-sector binding and disk guard
+        run: |
+          echo "::error::Regional admission candidate disabled before WFS acquisition"
+          exit 1
+      - name: Require receipt-bound terrain dependency before acquisition
+        run: python -c "from regional_batch_laz import stage, snapshot"
+      - id: capture
+        run: python pipeline/regional_catalog_cli.py capture "$RUNNER_TEMP/municipal"
+      - id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.capture.outputs.artifact_name }}
+          path: ${{ runner.temp }}/municipal/
+          if-no-files-found: error
+          retention-days: 1
   build-region:
+    needs: [municipal-index]
+    permissions:
+      contents: read
+      actions: read
+    env:
+      INDEX_ARTIFACT_ID: ${{ needs.municipal-index.outputs.artifact_id }}
+      INDEX_SHA256: ${{ needs.municipal-index.outputs.manifest_sha256 }}
+      INDEX_ARCHIVE_SHA256: ${{ needs.municipal-index.outputs.archive_sha256 }}
+    outputs:
+      admission_buceo: ${{ steps.admit.outputs.admission_buceo }}
+      admission_centro: ${{ steps.admit.outputs.admission_centro }}
+      admission_centro_east: ${{ steps.admit.outputs.admission_centro_east }}
+      receipts_buceo: ${{ steps.stage.outputs.receipts_buceo }}
+      receipts_centro: ${{ steps.stage.outputs.receipts_centro }}
+      receipts_centro_east: ${{ steps.stage.outputs.receipts_centro_east }}
     name: Build region (${{ matrix.region }})
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        region: [buceo, centro, centro-east]
+        include:
+          - {region: buceo, key: admission_buceo}
+          - {region: centro, key: admission_centro}
+          - {region: centro-east, key: admission_centro_east}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,21 +136,31 @@ jobs:
           SH
           chmod +x "$RUNNER_TEMP/roofer-launch"
           "$RUNNER_TEMP/roofer-launch" --version
-      - name: Plan the named region's municipal source sheets
+      - name: Fetch original municipal ZIP and independent metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash pipeline/regional_index_fetch.sh
+      - id: admit
         run: |
-          python pipeline/lidar_catalog.py catalog
-          python pipeline/regional_batch.py plan --region ${{ matrix.region }} --out data/catalog/region-plan.json
-      - uses: actions/cache@v4
-        with:
-          path: data/lidar-cache/2024
-          key: municipal-lidar-2024-${{ matrix.region }}-${{ hashFiles('data/catalog/region-plan.json') }}
-          restore-keys: |
-            municipal-lidar-2024-${{ matrix.region }}-
-            municipal-lidar-2024-
+          dir="$RUNNER_TEMP/municipal-input"
+          python pipeline/regional_catalog_cli.py consume "$dir/index.zip" "$dir/meta.json" "${{ matrix.region }}" "$RUNNER_TEMP/admitted"
+      - id: stage
+        env:
+          ADMITTED_PLAN_SHA256: ${{ steps.admit.outputs.plan_sha256 }}
+          ADMISSION_SHA256: ${{ steps.admit.outputs[matrix.key] }}
+        run: python pipeline/regional_catalog_cli.py stage "$RUNNER_TEMP/admitted" "${{ matrix.region }}" data/catalog/region-staged.json
+      - name: HOLD until independent sector binding QA
+        run: |
+          echo "::error::Missing reviewed sector/source/halo binding"
+          exit 1
       - name: Build terrain and contextual LAZ
+        env:
+          ADMITTED_PLAN_SHA256: ${{ steps.admit.outputs.plan_sha256 }}
+          RECEIPTS_SHA256: ${{ steps.stage.outputs.receipts_sha256 }}
         run: |
-          python pipeline/regional_batch.py download --region ${{ matrix.region }} --out data/catalog/region-staged.json
-          python pipeline/regional_area.py --plan data/catalog/region-staged.json --out data/regional/${{ matrix.region }}-batch --write-cloud --require-seams
+          test -n "$ADMITTED_PLAN_SHA256" && test -n "$RECEIPTS_SHA256" || exit 1
+          python pipeline/regional_area.py --plan data/catalog/region-staged.json --cache-dir "$RUNNER_TEMP/municipal-laz" --admitted-plan-sha256 "$ADMITTED_PLAN_SHA256" --receipts-sha256 "$RECEIPTS_SHA256" --out data/regional/${{ matrix.region }}-batch --write-cloud --require-seams
+      - run: install -D "$RUNNER_TEMP/admitted/region-plan.json" data/catalog/region-plan.json
       - name: Reconstruct and validate urban geometry
         run: |
           python pipeline/regional_urban.py --area data/regional/${{ matrix.region }}-batch --out data/urban/${{ matrix.region }}-batch --roofer "$RUNNER_TEMP/roofer-launch" --jobs 2 --require-validation
@@ -155,10 +221,16 @@ jobs:
       - name: Check real browser loading, boundary references and resource release
         run: |
           python web/tools/smoke-regional-lab.py --world data/world/${{ matrix.region }}-batch --screenshots data/world-smoke
+      - name: Bind admission to the successful regional package
+        run: |
+          dest="data/world/${{ matrix.region }}-batch/admission"
+          mkdir "$dest"
+          cp "data/regional/${{ matrix.region }}-batch/report.json" "$dest/area.json"
+          cp "$RUNNER_TEMP/admitted/preflight.json" "$RUNNER_TEMP/admitted/region-plan.json" "$dest/"
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: ${{ matrix.region }}-regional-world-lab
+          if-no-files-found: error
+          name: ${{ matrix.region }}-regional-world-lab-${{ github.run_id }}-${{ github.run_attempt }}
           path: data/world/${{ matrix.region }}-batch/
           retention-days: 14
       - uses: actions/upload-artifact@v4
@@ -170,7 +242,14 @@ jobs:
 
   disjoint-city:
     name: Validate Centro expansion and Buceo
-    needs: [unit, build-region]
+    needs: [unit, municipal-index, build-region]
+    permissions:
+      contents: read
+      actions: read
+    env:
+      INDEX_ARTIFACT_ID: ${{ needs.municipal-index.outputs.artifact_id }}
+      INDEX_SHA256: ${{ needs.municipal-index.outputs.manifest_sha256 }}
+      INDEX_ARCHIVE_SHA256: ${{ needs.municipal-index.outputs.archive_sha256 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -185,17 +264,32 @@ jobs:
           node-version: '22'
       - uses: actions/download-artifact@v4
         with:
-          name: buceo-regional-world-lab
+          name: buceo-regional-world-lab-${{ github.run_id }}-${{ github.run_attempt }}
           path: data/packages/buceo
       - uses: actions/download-artifact@v4
         with:
-          name: centro-regional-world-lab
+          name: centro-regional-world-lab-${{ github.run_id }}-${{ github.run_attempt }}
           path: data/packages/centro
       - uses: actions/download-artifact@v4
         with:
-          name: centro-east-regional-world-lab
+          name: centro-east-regional-world-lab-${{ github.run_id }}-${{ github.run_attempt }}
           path: data/packages/centro-east
-      - run: python -m pip install 'numpy>=1.26' 'shapely>=2.0'
+      - name: Install GIS dependencies
+        run: python -m pip install 'numpy>=1.26' 'scipy>=1.14' 'laspy[lazrs]>=2.5' 'pyproj>=3.6' 'shapely>=2.0' 'geopandas>=0.14' 'rasterio>=1.3' 'mapbox_earcut>=1.0'
+      - name: Fetch original municipal ZIP and independent metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash pipeline/regional_index_fetch.sh
+      - name: Audit three original admissions before composition
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          dir="$RUNNER_TEMP/municipal-input"
+          mkdir "$RUNNER_TEMP/results"
+          for region in buceo centro centro-east; do
+            mv "data/packages/$region/admission" "$RUNNER_TEMP/results/$region"
+          done
+          python pipeline/regional_catalog_cli.py check "$dir/index.zip" "$dir/meta.json" "$RUNNER_TEMP/results"
       - name: Compose and certify independent shared boundaries
         run: |
           python pipeline/regional_compose.py --region buceo data/packages/buceo --region centro data/packages/centro --region centro-east data/packages/centro-east --out data/city --audit data/cross-batch-audit.json

@@ -93,6 +93,8 @@ class CatalogCLI(unittest.TestCase):
             },
         }
         self.metadata.write_bytes(encoded(self.meta))
+        out["archive_sha256"] = self.meta["digest"].removeprefix("sha256:")
+        self.env.update(INDEX_ARCHIVE_SHA256=out["archive_sha256"])
         self.env.update(INDEX_ARTIFACT_ID="77", INDEX_SHA256=out["manifest_sha256"])
         self.needs = {
             job: {"result": "success"}
@@ -103,11 +105,26 @@ class CatalogCLI(unittest.TestCase):
     def consume(self, region="buceo"):
         cli.main(["consume", *self.args, region, str(self.results / region)])
 
+        # The catalog is staging-only and never travels in a world package.
+        (self.results / region / "catalog.json").rename(self.bundle.parent / f"{region}.catalog")
         outputs = self.needs["build-region"].setdefault("outputs", {})
         for line in self.output.read_text().splitlines():
             if line.startswith("admission_"):
                 key, value = line.split("=", 1)
                 outputs[key] = value
+
+        plan = (self.results / region / "region-plan.json").read_bytes()
+        pin = cli.digest(region.encode())
+        outputs["receipts_" + region.replace("-", "_")] = pin
+        report = {
+            "kind": "regional-area-report",
+            "admittedPlanSHA256": cli.digest(plan),
+            "receiptsSHA256": pin,
+            "sectors": [{"id": t["id"], "status": "terrain-prepared"}
+                        for t in json.loads(plan)["tiles"]],
+            "seams": [{"passed": True}],
+        }
+        (self.results / region / "area.json").write_bytes(encoded(report))
 
     def check(self):
         self.env["NEEDS_JSON"] = json.dumps(self.needs)
@@ -366,6 +383,10 @@ class CatalogCLI(unittest.TestCase):
             size_in_bytes=self.archive.stat().st_size,
         )
         self.metadata.write_bytes(encoded(self.meta))
+        with self.assertRaisesRegex(ValueError, "Producer ZIP"):
+            self.check()
+        self.env["INDEX_ARCHIVE_SHA256"] = self.meta["digest"]
+        self.needs["municipal-index"]["outputs"]["archive_sha256"] = self.meta["digest"]
         with self.assertRaisesRegex(ValueError, "Mixed or changed"):
             self.check()
 
@@ -378,6 +399,28 @@ class CatalogCLI(unittest.TestCase):
             size_in_bytes=self.archive.stat().st_size,
         )
         self.metadata.write_bytes(encoded(self.meta))
+        self.env["INDEX_ARCHIVE_SHA256"] = self.meta["digest"]
         with self.assertRaisesRegex(ValueError, "ZIP members"):
             self.consume()
         self.assertFalse(list(self.results.iterdir()))
+
+    def test_reject_wrong_report_bindings(self):
+        self.capture()
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        path = self.results / "buceo" / "area.json"
+        report = json.loads(path.read_bytes())
+        for field, value in (
+            ("admittedPlanSHA256", "0" * 64),
+            ("receiptsSHA256", cli.digest(b"centro")),
+            ("sectors", report["sectors"][:1]),
+            ("seams", []),
+            ("seams", [{"passed": False}]),
+        ):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "Terrain binding"):
+                path.write_bytes(encoded({**report, field: value}))
+                self.check()
+        path.write_bytes(encoded(report))
+        self.needs["build-region"]["outputs"].pop("receipts_centro")
+        with self.assertRaisesRegex(ValueError, "admission outputs"):
+            self.check()

@@ -187,10 +187,15 @@ def _consume(args, context):
         "Wrong artifact identity",
     )
     require(run.get("head_sha") == _event_head(context), "Wrong artifact workflow head")
+    archive_pin = os.environ["INDEX_ARCHIVE_SHA256"]
+    require(
+        meta.get("digest") == "sha256:" + archive_pin.removeprefix("sha256:"),
+        "Producer ZIP size or digest mismatch",
+    )
     files = _archive(args.bundle, meta)
     pages = {pf.lc.page_url(i): files[f"{i}.json"] for i in OFFSETS}
 
-    def result(region, plan, stamp):
+    def result(region, plan, stamp, catalog):
         receipt = {
             "schemaVersion": 2,
             "artifactId": artifact,
@@ -200,6 +205,7 @@ def _consume(args, context):
             "context": context,
             "region": region,
             "admittedAt": stamp,
+            "catalogSHA256": digest(encoded(catalog)),
             "planSHA256": digest(encoded(plan)),
         }
         return {
@@ -215,15 +221,16 @@ def _consume(args, context):
         require(output.is_file(), "Missing Actions output")
         # Sample before validation. Issue a receipt only after a successful live check.
         admitted_at = pf.datetime.now(pf.UTC)
-        _, plans = pf._replay_at(
+        catalog, plans = pf._replay_at(
             files["manifest.json"], expected, pages, context, admitted_at
         )
         stamp = admitted_at.isoformat().replace("+00:00", "Z")
-        admitted = result(args.region, plans[args.region], stamp)
-        _publish(args.out, admitted)
+        admitted = result(args.region, plans[args.region], stamp, catalog)
+        _publish(args.out, {**admitted, "catalog.json": encoded(catalog)})
         proof = digest(admitted["preflight.json"])
         with output.open("a", encoding="utf8") as stream:
             stream.write(f"{key(args.region)}={proof}\n")
+            stream.write(f"plan_sha256={digest(admitted['region-plan.json'])}\n")
         return
     needs = json.loads(os.environ["NEEDS_JSON"])
     require(
@@ -236,7 +243,8 @@ def _consume(args, context):
     outputs = needs["municipal-index"]["outputs"]
     require(
         outputs["artifact_id"] == str(artifact)
-        and outputs["manifest_sha256"] == expected,
+        and outputs["manifest_sha256"] == expected
+        and outputs["archive_sha256"] == archive_pin,
         "Producer output mismatch",
     )
     require(
@@ -246,34 +254,91 @@ def _consume(args, context):
     )
     # Only audit historical admissions. No plan is released for staging here.
     proofs = needs["build-region"]["outputs"]
+    pins = {r: "receipts_" + r.replace("-", "_") for r in pf.REGIONS}
     require(
-        isinstance(proofs, dict) and set(proofs) == {key(r) for r in pf.REGIONS},
+        isinstance(proofs, dict)
+        and set(proofs) == {key(r) for r in pf.REGIONS} | set(pins.values()),
         "Unexpected admission outputs",
     )
     for region in pf.REGIONS:
         actual = _read_set(
-            args.results / region, ["preflight.json", "region-plan.json"]
+            args.results / region, ["preflight.json", "region-plan.json", "area.json"]
         )
+        area = json.loads(actual.pop("area.json"))
         raw = actual["preflight.json"]
         require(digest(raw) == proofs.get(key(region)), "Mixed or missing admission")
         stamp = json.loads(raw)["admittedAt"]
         admitted = pf.datetime.fromisoformat(stamp)
         require(admitted <= pf.datetime.now(pf.UTC), "Future admission")
         pf._utc(stamp, admitted)
-        _, plans = pf._replay_at(
+        catalog, plans = pf._replay_at(
             files["manifest.json"], expected, pages, context, admitted
         )
         require(
-            actual == result(region, plans[region], stamp),
+            actual == result(region, plans[region], stamp, catalog),
             "Mixed or changed regional plan",
         )
-    print("Three consistent urban plans; LAZ and reconstruction gates still required.")
+        pin = proofs[pins[region]]
+        sectors = area["sectors"]
+        require(
+            area["kind"] == "regional-area-report"
+            and area["admittedPlanSHA256"] == digest(actual["region-plan.json"])
+            and re.fullmatch("[0-9a-f]{64}", pin)
+            and area["receiptsSHA256"] == pin
+            and sorted(t["id"] for t in sectors) == sorted(t["id"] for t in plans[region]["tiles"])
+            and all(t["status"] == "terrain-prepared" for t in sectors)
+            and area["seams"] and all(edge["passed"] is True for edge in area["seams"]),
+            "Terrain binding or gate mismatch",
+        )
+    print("Three consistent regional reports. Reconstruction checks remain mandatory.")
+
+
+def _stage(args, context):
+    """One admitted source snapshot, no catalog lookup or legacy cache fallback."""
+    data = _read_set(args.admission, ["preflight.json", "region-plan.json", "catalog.json"])
+    raw = data["preflight.json"]
+    require(digest(raw) == os.environ["ADMISSION_SHA256"], "Admission mismatch")
+    proof = json.loads(raw)
+    require(
+        proof["schemaVersion"] == 2
+        and proof["context"] == context
+        and proof["region"] == args.region
+        and proof["workflowHeadSHA"] == _event_head(context)
+        and proof["artifactId"] == _positive(os.environ["INDEX_ARTIFACT_ID"])
+        and proof["manifestSHA256"] == os.environ["INDEX_SHA256"]
+        and proof["planSHA256"] == os.environ["ADMITTED_PLAN_SHA256"]
+        and proof["planSHA256"] == digest(data["region-plan.json"])
+        and proof["catalogSHA256"] == digest(data["catalog.json"]),
+        "Changed admitted input",
+    )
+    plan = json.loads(data["region-plan.json"])
+    catalog = json.loads(data["catalog.json"])
+    require(plan["region"]["id"] == args.region, "Wrong region")
+    # Deliberate hard dependency on the separately reviewed receipts implementation.
+    from regional_batch_laz import stage
+
+    # Cold cache only. The first observed digest is not a municipal signature.
+    cache = Path(os.environ["RUNNER_TEMP"]) / "municipal-laz"
+    cache.mkdir(mode=0o700)
+    staged = stage(
+        plan, catalog, cache, output=args.out,
+        admitted_plan_sha256=os.environ["ADMITTED_PLAN_SHA256"],
+    )
+    pin = staged["receiptsSHA256"]
+    require(re.fullmatch("[a-f0-9]{64}", pin), "Invalid receipt digest")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf8") as stream:
+        stream.write(f"receipts_sha256={pin}\n")
+        stream.write(f"receipts_{args.region.replace('-', '_')}={pin}\n")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("capture").add_argument("out", type=Path)
+    stage = commands.add_parser("stage")
+    stage.add_argument("admission", type=Path)
+    stage.add_argument("region", choices=pf.REGIONS)
+    stage.add_argument("out", type=Path)
     for name in ("consume", "check"):
         sub = commands.add_parser(name)
         sub.add_argument("bundle", type=Path)
@@ -287,6 +352,8 @@ def main(argv=None):
     context = _context()
     if args.command == "capture":
         _capture(context, args.out)
+    elif args.command == "stage":
+        _stage(args, context)
     else:
         _consume(args, context)
 
