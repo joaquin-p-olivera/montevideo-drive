@@ -408,3 +408,148 @@ class BatchReceipts(unittest.TestCase):
         fresh = self.root / "fresh.json"
         batch.stage(plan, catalog_ab, self.cache, pin=pin, output=fresh)
         self.assertEqual(json.loads(fresh.read_bytes())["receiptsSHA256"], pin)
+
+    def test_named_admission_cli_and_both_external_pins(self):
+        plan = dict(self.plan, region=regional_batch.select_region("buceo"))
+        admitted = digest(encoded(plan))
+        index = self.root / "catalog.json"
+        lc.write_json(index, self.catalog)
+        staged = self.root / "staged.json"
+        target = self.root / "terrain"
+        cache = ["--cache-dir", str(self.cache)]
+        download = [
+            "regional_batch.py",
+            "download",
+            "--region",
+            "buceo",
+            "--catalog",
+            str(index),
+            "--out",
+            str(staged),
+            *cache,
+            "--admitted-plan-sha256",
+        ]
+        with (
+            patch("sys.argv", [*download, "0" * 64]),
+            self.assertRaisesRegex(ValueError, "admitted"),
+        ):
+            regional_batch.main()
+        self.open.assert_not_called()
+        with patch("sys.argv", [*download, admitted]), redirect_stdout(StringIO()):
+            regional_batch.main()
+        data = json.loads(staged.read_bytes())
+        self.assertEqual(data["admittedPlanSHA256"], admitted)
+        pin = data["receiptsSHA256"]
+        consume = [
+            "regional_area.py",
+            "--plan",
+            str(staged),
+            "--out",
+            str(target),
+            *cache,
+        ]
+        receipt_args = ["--receipts-sha256", pin]
+        plan_args = ["--admitted-plan-sha256", admitted]
+        for flags in (
+            receipt_args,
+            plan_args,
+            [*receipt_args, "--admitted-plan-sha256", "e" * 64],
+        ):
+            with patch("sys.argv", consume + flags), self.assertRaises(ValueError):
+                area.main()
+            self.assertFalse(target.exists())
+        with (
+            patch("sys.argv", consume + receipt_args + plan_args),
+            redirect_stdout(StringIO()),
+        ):
+            area.main()
+        report = json.loads((target / "report.json").read_bytes())
+        self.assertEqual(
+            (report["admittedPlanSHA256"], report["receiptsSHA256"]), (admitted, pin)
+        )
+
+    def test_shared_sheet_removal_without_region_still_fails(self):
+        cat = catalog(sheet("A"), sheet("B"))
+        plan = lc.source_plan(cat, indices=[[0, -9], [1, -9]])
+        staged = batch.stage(plan, cat, self.cache)
+        pin = staged["receiptsSHA256"]
+        report = area.run(
+            staged, self.cache, self.root / "control", receipts_sha256=pin
+        )
+        self.assertEqual(report["sectors"][0]["points"], 4)
+        staged["tiles"][0]["sourceSheets"].remove("B")
+        with self.assertRaisesRegex(ValueError, "per-sector"):
+            area.run(staged, self.cache, self.root / "broken", receipts_sha256=pin)
+
+    def test_named_assignment_before_snapshot(self):
+        # A and B shared, C west only. Every mutation retains all sheet files.
+        west = feature(
+            "C",
+            [579900, 6137600, 580080, 6138050],
+            "https://imnube.montevideo.gub.uy/share/s/synthetic/content/"
+            + lc.filename("C"),
+        )
+        cat = catalog(sheet("A"), sheet("B"), west)
+        region = regional_batch.select_region("buceo")
+        plan = dict(lc.source_plan(cat, indices=region["indices"]), region=region)
+        admitted = digest(encoded(plan))
+        staged = batch.stage(plan, cat, self.cache, admitted_plan_sha256=admitted)
+        pin = staged["receiptsSHA256"]
+        target = self.root / "terrain"
+        before = self.snapshot()
+        for field, mutate in {
+            "remove": lambda p: p["tiles"][0]["sourceSheets"].remove("B"),
+            "add": lambda p: p["tiles"][1]["sourceSheets"].append("C"),
+            "move": lambda p: p["tiles"][1]["sourceSheets"].append(
+                p["tiles"][0]["sourceSheets"].pop()
+            ),
+            "order": lambda p: p["tiles"][0]["sourceSheets"].reverse(),
+            "sectors": lambda p: p["tiles"].pop(),
+            "region": lambda p: p["region"].update(id="centro"),
+            "strip": lambda p: p.pop("region"),
+            "halo": lambda p: p["tiles"][0]["processingBounds"].reverse(),
+            "bounds": lambda p: p["tiles"][0]["bounds"].reverse(),
+            "coverage": lambda p: p.update(coverage="certified"),
+            "marker": lambda p: p.update(admittedPlanSHA256="0" * 64),
+        }.items():
+            broken = deepcopy(staged)
+            mutate(broken)
+            with (
+                self.subTest(field=field),
+                patch.object(batch, "_regular") as opened,
+                self.assertRaises(ValueError),
+            ):
+                area.run(
+                    broken,
+                    self.cache,
+                    target,
+                    receipts_sha256=pin,
+                    admitted_plan_sha256=admitted,
+                )
+            opened.assert_not_called()
+            self.assertFalse(target.exists())
+        self.assertEqual(self.snapshot(), before)
+
+    def test_snapshot_budget_on_output_volume_and_cleanup(self):
+        staged = self.stage()
+        target = self.root / "scratch" / "terrain"
+        before = self.snapshot()
+        needed = len(self.data) + batch.SNAPSHOT_RESERVE
+        with patch.object(batch.shutil, "disk_usage") as usage:
+            usage.return_value.free = needed - 1
+            with (
+                patch.object(batch, "_regular") as opened,
+                self.assertRaisesRegex(ValueError, "scratch space"),
+            ):
+                area.run(
+                    staged, self.cache, target, receipts_sha256=staged["receiptsSHA256"]
+                )
+            opened.assert_not_called()
+            self.assertEqual(usage.call_args.args[0].parent, target.parent)
+            self.assertEqual(list(target.parent.iterdir()), [])
+            usage.return_value.free = needed
+            area.run(
+                staged, self.cache, target, receipts_sha256=staged["receiptsSHA256"]
+            )
+            self.assertEqual(list(target.parent.iterdir()), [target])
+        self.assertEqual(self.snapshot(), before)

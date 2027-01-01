@@ -341,7 +341,7 @@ def save_terrain(cache, key, sector, source):
         lc.write_json(dest/"receipt.json", {"key": key, "files": files})
 
 
-def run(plan, cache_dir, out, write_cloud=False, assume_missing=False, *, terrain_cache=None, receipts_sha256=None):
+def run(plan, cache_dir, out, write_cloud=False, assume_missing=False, *, terrain_cache=None, receipts_sha256=None, admitted_plan_sha256=None):
     sectors, sources = check_plan(plan)
     # Publish a whole run only after successful processing; no stale mesh from
     # a failed run. Existing output is never overwritten implicitly.
@@ -352,12 +352,12 @@ def run(plan, cache_dir, out, write_cloud=False, assume_missing=False, *, terrai
         temp = Path(tmpdir)
         # Named batches and receipt-bearing caches cannot silently fall
         # back to the older, separately managed inputs of other producers.
-        if (receipts_sha256 is not None
-                or any(k in plan for k in ("sourceReceipts", "sourceEpoch", "receiptsSHA256", "region"))
+        if (receipts_sha256 is not None or admitted_plan_sha256 is not None
+                or any(k in plan for k in ("sourceReceipts", "sourceEpoch", "receiptsSHA256", "region", "admittedPlanSHA256"))
                 or any(os.path.lexists(cache_dir / (s["filename"] + ".receipt.json"))
                        for s in sources.values())):
             from regional_batch_laz import snapshot
-            cache_dir = snapshot(plan, sources, cache_dir, temp / "inputs", receipts_sha256)
+            cache_dir = snapshot(plan, sources, cache_dir, temp / "inputs", receipts_sha256, admitted_plan_sha256)
         batch = temp/"batch"
         batch.mkdir()
         for s in sectors:
@@ -388,6 +388,9 @@ def run(plan, cache_dir, out, write_cloud=False, assume_missing=False, *, terrai
                                "meshTriangles":m["terrain"]["triangles"],"knownVertices":m["terrain"]["knownVertices"],
                                "totalVertices":m["terrain"]["totalVertices"]} for m in reports],
                    "seams":seams}
+        if admitted_plan_sha256 is not None:
+            summary["admittedPlanSHA256"] = admitted_plan_sha256
+            summary["receiptsSHA256"] = receipts_sha256
         if terrain_cache and all(edge["passed"] for edge in seams):
             for s in pending:
                 if manifests[s.id]["status"] == "terrain-prepared":
@@ -403,6 +406,7 @@ def main():
     parser.add_argument("--plan",type=Path,required=True)
     parser.add_argument("--cache-dir",type=Path,default=lc.DEFAULT_CACHE)
     parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--admitted-plan-sha256", help="Trusted preflight planSHA256 required for named batches")
     parser.add_argument("--receipts-sha256", help="Independent trusted digest required for regional_batch inputs")
     parser.add_argument("--terrain-cache", type=Path, default=os.getenv("REGIONAL_TERRAIN_CACHE"),
                         help="Dedicated directory for reusable, per-sector terrain and context clouds")
@@ -414,7 +418,8 @@ def main():
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
     report = run(plan,args.cache_dir,args.out,args.write_cloud,args.assume_missing_crs,
-                 terrain_cache=args.terrain_cache, receipts_sha256=args.receipts_sha256)
+                 terrain_cache=args.terrain_cache, receipts_sha256=args.receipts_sha256,
+                 admitted_plan_sha256=args.admitted_plan_sha256)
     print(json.dumps(report,indent=2))
     if args.require_seams and (not report["seams"] or not all(s["passed"] for s in report["seams"])):
         raise SystemExit("Adjacent terrain seam validation failed")
