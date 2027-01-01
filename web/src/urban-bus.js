@@ -390,6 +390,13 @@ export function busModel(near, variant) {
     }
     box(5.37, 1.15, -0.38, 0.52, 0.18, 1.36, trim);
     box(4.51, 1.37, -0.65, 0.17, 0.89, 0.55, trim);
+    if (electric) {
+      // The low floor stops at the driver's raised footwell. Fixed seat
+      // and plinth stay visible when the occupant hides in first person.
+      box(4.98, 0.443, -0.65, 1.24, 0.3, 0.92, 0x3b4143);
+      box(4.68, 0.79, -0.65, 0.31, 0.394, 0.36, trim);
+      box(4.71, 1.044, -0.65, 0.48, 0.114, 0.53, 0x283441);
+    }
     // Separate the occupant from the cab for first-person inspection.
     sections.driver = [];
     const driverPart = (g, tint) => add(g, tint, 'driver');
@@ -405,6 +412,16 @@ export function busModel(near, variant) {
       trim
     );
     for (const side of [-1, 1]) {
+      if (electric) {
+        const z = -0.65 + 0.106 * side;
+        const trousers = 0x354254;
+        driverPart(Geo.cylinder(0.09, 0.073, 0.43, 6).rotateZ(1.68).translate(4.81, 1.16, z), trousers);
+        driverPart(
+          Geo.cylinder(0.069, 0.05, 0.47, 6, 1, true).rotateZ(0.22).translate(5.035, 0.898, z),
+          trousers
+        );
+        driverPart(Geo.box(0.239, 0.103, 0.118).translate(5.14, 0.6445, z), seal);
+      }
       driverPart(
         Geo.cylinder(0.059, 0.047, 0.305, 6, 1, true)
           .rotateZ(0.46)
