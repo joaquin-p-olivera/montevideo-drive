@@ -253,11 +253,15 @@ def capture(read_page, context):
 
 def consume(raw, expected_digest, pages, context):
     """pages maps canonical request URLs to raw bytes from this run, never a network callback."""
+    return _replay_at(raw, expected_digest, pages, context, datetime.now(UTC))
+
+
+def _replay_at(raw, expected_digest, pages, context, now):
+    """Private replay. Never accept a user-supplied clock for live admission."""
     require(digest(raw) == expected_digest, "Manifest digest mismatch")
     manifest = json.loads(raw)
     _validate_context(context)
     require(manifest["context"] == context, "Different CI execution")
-    now = datetime.now(UTC)
     stamp = manifest.pop("capturedAt")
     captured = _utc(stamp, now)
     require(

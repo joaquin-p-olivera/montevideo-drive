@@ -8,6 +8,7 @@ consume BUNDLE METADATA REGION OUT: download by that exact ID from this run.
 METADATA is the GitHub REST artifact record for the same ID, independently
 obtained by the trusted download step, never a member of the artifact.
 Pass the producer's outputs as INDEX_SHA256 and INDEX_ARTIFACT_ID.
+Keep the region-specific admission digest as an independent job output.
 Publish OUT only after that region's required gates have all passed.
 
 check BUNDLE METADATA RESULTS: same inputs plus NEEDS_JSON (toJSON(needs)).
@@ -26,7 +27,7 @@ from urllib.request import build_opener
 
 import regional_catalog_preflight as pf
 from regional_municipal_sources import NoRedirect
-from regional_world import encoded, require
+from regional_world import digest, encoded, require
 
 LIMIT = 2 * 1024 * 1024
 OFFSETS = range(0, pf.TOTAL, 250)
@@ -136,22 +137,36 @@ def _consume(args, context):
     )
     files = _read_set(args.bundle, ["manifest.json", *[f"{i}.json" for i in OFFSETS]])
     pages = {pf.lc.page_url(i): files[f"{i}.json"] for i in OFFSETS}
-    _, plans = pf.consume(files["manifest.json"], expected, pages, context)
 
-    def result(region):
+    def result(region, plan, stamp):
         receipt = {
+            "schemaVersion": 2,
             "artifactId": artifact,
             "manifestSHA256": expected,
             "context": context,
             "region": region,
+            "admittedAt": stamp,
+            "planSHA256": digest(encoded(plan)),
         }
         return {
             "preflight.json": encoded(receipt),
-            "region-plan.json": encoded(plans[region]),
+            "region-plan.json": encoded(plan),
         }
 
+    def key(region):
+        return "admission_" + region.replace("-", "_")
+
     if args.command == "consume":
-        _publish(args.out, result(args.region))
+        output = Path(os.environ["GITHUB_OUTPUT"])
+        require(output.is_file(), "Missing Actions output")
+        # Sample before validation. Issue a receipt only after a successful live check.
+        stamp = pf.datetime.now(pf.UTC).isoformat().replace("+00:00", "Z")
+        _, plans = pf.consume(files["manifest.json"], expected, pages, context)
+        admitted = result(args.region, plans[args.region], stamp)
+        _publish(args.out, admitted)
+        proof = digest(admitted["preflight.json"])
+        with output.open("a", encoding="utf8") as stream:
+            stream.write(f"{key(args.region)}={proof}\n")
         return
     needs = json.loads(os.environ["NEEDS_JSON"])
     require(
@@ -169,13 +184,22 @@ def _consume(args, context):
     )
     require(
         not args.results.is_symlink()
-        and {p.name for p in args.results.iterdir()} == set(plans),
+        and {p.name for p in args.results.iterdir()} == set(pf.REGIONS),
         "Incomplete region set",
     )
-    for region in plans:
-        correct = result(region)
+    # Only audit historical admissions. No plan is released for staging here.
+    proofs = needs["build-region"]["outputs"]
+    for region in pf.REGIONS:
+        actual = _read_set(args.results / region, ["preflight.json", "region-plan.json"])
+        raw = actual["preflight.json"]
+        require(digest(raw) == proofs.get(key(region)), "Mixed or missing admission")
+        stamp = json.loads(raw)["admittedAt"]
+        admitted = pf.datetime.fromisoformat(stamp)
+        require(admitted <= pf.datetime.now(pf.UTC), "Future admission")
+        pf._utc(stamp, admitted)
+        _, plans = pf._replay_at(files["manifest.json"], expected, pages, context, admitted)
         require(
-            _read_set(args.results / region, correct) == correct,
+            actual == result(region, plans[region], stamp),
             "Mixed or changed regional plan",
         )
     print("Three consistent urban plans; LAZ and reconstruction gates still required.")

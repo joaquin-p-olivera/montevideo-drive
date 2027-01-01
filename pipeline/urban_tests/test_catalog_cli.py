@@ -91,6 +91,12 @@ class CatalogCLI(unittest.TestCase):
     def consume(self, region="buceo"):
         cli.main(["consume", *self.args, region, str(self.results / region)])
 
+        outputs = self.needs["build-region"].setdefault("outputs", {})
+        for line in self.output.read_text().splitlines():
+            if line.startswith("admission_"):
+                key, value = line.split("=", 1)
+                outputs[key] = value
+
     def check(self):
         self.env["NEEDS_JSON"] = json.dumps(self.needs)
         cli.main(["check", *self.args, str(self.results)])
@@ -214,3 +220,56 @@ class CatalogCLI(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already exists"):
             self.capture()
         self.read.assert_not_called()
+
+    def test_queue_and_late_audit(self):
+        self.capture()
+        for region, minute in zip(cli.pf.REGIONS, (1, 15, 30), strict=True):
+            self.clock.now.return_value = NOW + timedelta(minutes=minute)
+            self.consume(region)
+        self.clock.now.return_value = NOW + timedelta(minutes=69)
+        self.check()
+        self.assertEqual(self.read.call_count, 4)
+        proofs = self.needs["build-region"]["outputs"]
+        with patch.dict(proofs, admission_centro=proofs["admission_buceo"]):
+            with self.assertRaisesRegex(ValueError, "admission"):
+                self.check()
+        path = self.results / "buceo" / "preflight.json"
+        data = json.loads(path.read_bytes())
+        for minute, reason in ((-1, "timestamp"), (31, "timestamp"), (70, "Future")):
+            stamp = (NOW + timedelta(minutes=minute)).isoformat().replace("+00:00", "Z")
+            path.write_bytes(encoded(dict(data, admittedAt=stamp)))
+            with self.assertRaisesRegex(ValueError, "admission"):
+                self.check()
+            with patch.dict(proofs, admission_buceo=cli.digest(path.read_bytes())):
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.check()
+
+    def test_oldest_page_limits_admission_and_replay(self):
+        self.data[next(iter(self.data))]["timeStamp"] = "2026-12-31T23:55:00Z"
+        self.capture()
+        self.clock.now.return_value = NOW + timedelta(minutes=25, microseconds=1)
+        with self.assertRaisesRegex(ValueError, "timestamp"):
+            self.consume()
+        self.assertFalse(list(self.results.iterdir()))
+        self.assertNotIn("admission_", self.output.read_text())
+        self.clock.now.return_value = NOW + timedelta(minutes=25)
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        self.clock.now.return_value = NOW + timedelta(minutes=65)
+        self.check()
+        path = self.results / "buceo" / "preflight.json"
+        data = json.loads(path.read_bytes())
+        path.write_bytes(encoded(dict(data, admittedAt="2027-01-01T00:25:00.000001Z")))
+        self.needs["build-region"]["outputs"]["admission_buceo"] = cli.digest(path.read_bytes())
+        with self.assertRaisesRegex(ValueError, "timestamp"):
+            self.check()
+
+    def test_partial_rerun_at_audit(self):
+        self.capture()
+        for region in cli.pf.REGIONS:
+            self.consume(region)
+        with patch.dict(self.env, GITHUB_RUN_ATTEMPT="2"):
+            self.meta["name"] = self.meta["name"].replace("-31-1-", "-31-2-")
+            self.metadata.write_bytes(encoded(self.meta))
+            with self.assertRaisesRegex(ValueError, "CI execution"):
+                self.check()
