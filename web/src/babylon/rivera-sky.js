@@ -10,15 +10,22 @@ export function cloudField(hdr) {
   const pixels = RGBE_ReadPixels(hdr, info);
   const data = new Uint8Array(width * height * 4);
   const clamp = (x) => Math.max(0, Math.min(1, x));
+  const last = Math.floor(height * 0.395);
   for (let y = 0; y < height; y++) {
-    const row = Math.min(Math.floor(height * 0.395), Math.round(y * 0.79));
+    // Interpolate in linear HDR before extracting cloud opacity. Keep both
+    // taps above the horizon crop, including the constant lower hemisphere.
+    const latitude = Math.min(last, y * 0.79);
+    const row = Math.floor(latitude);
+    const fraction = latitude - row;
+    const stride = row < last ? 3 * width : 0;
     for (let x = 0; x < width; x++) {
       // Face the broken cloud bank towards the eastbound avenue.
       const longitude = (x + Math.round(width * 0.21)) % width;
       const src = 3 * (row * width + longitude);
-      const r = pixels[src],
-        g = pixels[src + 1],
-        b = pixels[src + 2];
+      const next = src + stride;
+      const r = pixels[src] + fraction * (pixels[next] - pixels[src]),
+        g = pixels[src + 1] + fraction * (pixels[next + 1] - pixels[src + 1]),
+        b = pixels[src + 2] + fraction * (pixels[next + 2] - pixels[src + 2]);
       const cloud = clamp(1.65 * (r / Math.max(0.01, b) - 0.48) + 0.12 * (g - 0.38));
       const depth = clamp(1.28 - 0.92 * g);
       const target = 4 * ((height - 1 - y) * width + x);

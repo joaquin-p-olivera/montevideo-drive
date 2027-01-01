@@ -60,6 +60,24 @@ test('HDR sky has clear patches and cloud detail above the cropped horizon', asy
   assert.ok(Math.max(...row) > 220 && Math.min(...row) < 30);
 });
 
+test('Rivera HDR resampling avoids repeated sky rows and clamps below the horizon', async () => {
+  const input = await readFile(
+    new URL('../../public/textures/rivera/blouberg_sunrise_2_1k.hdr', import.meta.url)
+  );
+  const { data, width, height } = cloudField(input);
+  const row = (y) => data.subarray((height - y - 1) * width * 4, (height - y) * width * 4);
+  // This HDR has detail throughout the upper hemisphere. Nearest rounding
+  // repeats 54 entire scanlines when stretching its cropped latitude range.
+  for (let y = 1; y < height / 2; y++) {
+    assert.ok(
+      row(y).some((value, i) => value !== row(y - 1)[i]),
+      `repeated HDR row at ${y}`
+    );
+  }
+  const horizon = row(height / 2);
+  for (let y = height / 2 + 1; y < height; y++) assert.deepEqual(row(y), horizon);
+});
+
 test('Play concept apron keeps the canopy, sill and mesh intact through rear damage and repair', async (t) => {
   const bytes = gunzipSync(
     await readFile(new URL('../../public/models/buceo/concept.glb.gz', import.meta.url))
