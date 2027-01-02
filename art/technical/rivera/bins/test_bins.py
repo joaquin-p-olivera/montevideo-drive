@@ -84,3 +84,28 @@ class FixtureTest(unittest.TestCase):
                     self.assertGreater(2.4 - hi[2], 1.28 + 0.75)
                     self.assertLess(2.4 - lo[2], 3)
                     self.assertLess(1.27 + hi[0], 1.8)
+
+    def test_steel_atlas_and_budget(self):
+        for lod, limit in enumerate((1580, 884, 204)):
+            mesh = bins.Fixture(lod)
+            mesh.build("steel")
+            faces = np.array(mesh.parts[0]).reshape(-1, 4, 8)
+            self.assertLessEqual(2 * len(faces), limit)
+            uv = faces[:, :, -2:] * 1024
+            # Every face stays inside one atlas cell with the original gutter.
+            self.assertTrue(((uv >= 7) & (uv <= 1017)).all())
+            self.assertTrue((np.ptp(uv // 256, axis=1) == 0).all())
+            if lod == 2:
+                continue
+            shell = bins.Fixture(lod)
+            shell.folded_shell()
+            panels = np.array(shell.parts[0]).reshape(-1, 4, 8)
+            zinc = panels[:, :, -2:] * 1024
+            self.assertTrue(((zinc >= 7) & (zinc <= 249)).all())
+            nx, nz = np.abs(panels[:, 0, 3]), np.abs(panels[:, 0, 5])
+            corners = zinc[np.isclose(nx, nz)]
+            self.assertEqual(len(corners), 4)
+            for corner in corners:
+                np.testing.assert_array_equal(
+                    corner, [[7, 249], [249, 249], [249, 7], [7, 7]]
+                )

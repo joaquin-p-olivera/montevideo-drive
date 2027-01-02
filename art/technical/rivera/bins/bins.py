@@ -1,13 +1,15 @@
 """Curbside galvanized containers and post-mounted litter bins for Rivera."""
 
+import json
 import logging
 import math
 from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
-from art.technical.rivera.generate import Kit
 from PIL import Image, ImageDraw
+
+from art.technical.rivera.generate import Kit
 
 ROOT = Path(__file__).resolve().parent
 TYPES = ("clean", "steel", "marked", "basket", "worn")
@@ -120,6 +122,9 @@ def atlas():
         img.quantize(192, dither=Image.Dither.NONE).save(ROOT / f"{name}.png")
 
 
+PRESS = Path(__file__).with_name("press.json")
+
+
 class Fixture(Kit):
     output = ROOT
     rects: ClassVar = {
@@ -211,7 +216,28 @@ class Fixture(Kit):
             else:
                 self.face(metal, [lower[j], lower[i], upper[i], upper[j]])
 
+    def folded_shell(self):
+        vertices, faces = json.loads(PRESS.read_text())
+        for face in faces:
+            points = [vertices[i] for i in face]
+            self.face("zinc", points)
+            # Preserve the original zinc tile on each diagonal corner.
+            nx, _, nz = self.parts[0][-1][3:6]
+            if abs(abs(nx) - abs(nz)) < 0.01:
+                continue
+            # Full-width U on the four folded ribs, with a common texel
+            # grid for adjoining faces. Preserve the atlas gutter.
+            for i in range(-4, 0):
+                x, y, z, *_ = self.parts[0][i]
+                if abs(nz) > abs(nx):
+                    u = 249 if x * nz > 0 else 7
+                else:
+                    u = 128 - math.copysign(1, nx) * 8 * round(15 * z / 0.454)
+                v = 248 - 8 * round(30 * (y - 0.185) / 0.975)
+                self.parts[0][i] = (*self.parts[0][i][:6], u / 1024, v / 1024)
+
     def container(self, kind):
+        pressed = kind == "steel" and not self.far
         clean = kind == "clean"
         marked = kind == "marked"
         box = self.block
@@ -220,7 +246,10 @@ class Fixture(Kit):
             # Straight galvanized body and folded ribs from street-container.js.
             box("lid", -0.89, 0.89, 0.17, 1.19, -0.565, 0.565)
         else:
-            self.shell(marked)
+            if pressed:
+                self.folded_shell()
+            else:
+                self.shell(marked)
         box("frame", -0.92, 0.92, 0.11, 0.2, -0.59, 0.59)
         box("frame", -0.925, 0.925, 1.14, 1.21, -0.595, 0.595)
         self.cover(0, 1.81, 0.59, "scrape" if marked else "lid", True)
@@ -318,7 +347,7 @@ class Fixture(Kit):
                         )
                     z = side * 0.588
                     box("zinc", -0.905, 0.905, 1.194, 1.24, z - 0.0175, z + 0.0175)
-                else:
+                elif not pressed:
                     for i in range(1, 5):
                         y = 0.185 + 0.975 * i / 5
                         z = side * (0.522 + 0.042 * i / 5)
