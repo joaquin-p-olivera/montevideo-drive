@@ -22,12 +22,18 @@ const { metafile, outputFiles } = await build({ ...options, minify: true });
 // CDN imports can survive bundling with no input bytes. Inspect the path only,
 // and never include the external URL (possibly signed) in the report.
 function externalThree({ external, kind, path }) {
-  if (!external || kind !== 'dynamic-import' || !/^(?:https?:)?\/\//i.test(path)) return false;
+  if (
+    !external ||
+    (kind !== 'import-statement' && kind !== 'dynamic-import') ||
+    !/^(?:https?:)?\/\//i.test(path)
+  )
+    return false;
   const pathname = URL.parse(path, 'https://example.invalid')?.pathname;
-  if (!pathname || /\/@[^/]+\/three(?:@|\/|$)/.test(pathname)) return false;
+  if (!pathname || /\/@[^/]+\/three(?:\.js)?(?:@|\/|$)/.test(pathname)) return false;
   return (
-    /\/three(?:@[^/]+)?(?:\/?$|\/\+esm$|\/(?:build|examples\/jsm|addons|src)\/)/.test(pathname) ||
-    /\/three(?:\.(?:module|webgpu|core|tsl))?(?:\.min)?\.js$/.test(pathname)
+    /\/three(?:@[^/]+)?(?:\/?$|\/(?:\+esm|webgpu|tsl|es\d{4}\/three\.mjs)$|\/(?:build|examples\/jsm|addons|src)\/)/.test(
+      pathname
+    ) || /\/three(?:\.(?:module|webgpu|core|tsl))?(?:\.min)?\.js$/.test(pathname)
   );
 }
 
