@@ -90,6 +90,7 @@ test('published cast shares one atlas per group and keeps its animated rig throu
         assert.equal(p.detail(distance), lod);
         assert.equal(p.stats().triangles, entry.triangles[lod]);
         const packs = {
+          m09: [[7426, 3069, 850], 1.14126905, 0.01342617, -0.16439062, -0.351],
           m01: [[7440, 3125, 911], 1.1431334, 0.02608, -0.14381258, -0.351],
           f08: [[8276, 3523, 1053], 1.07342715, -0.013322, -0.18462214, -0.33968228],
           m05: [[7836, 3263, 934], 1.1379093, 0.01984465, -0.16410519, -0.36],
