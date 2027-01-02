@@ -67,3 +67,47 @@ test('the audit measures each shipped Babylon entry and rejects missing or stale
   assert.equal(failed.threeBytes, 0);
   assert.ok(failed.entries.find((item) => item.entry === entryPoints[1]).threeBytes > 0);
 });
+
+test('external dynamic Three.js imports are visible even with zero bundled bytes', async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'babylon-external-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const script = fileURLToPath(new URL('./bundle-report.mjs', import.meta.url));
+  const entryPoints = ['game', 'civilian-game', 'main', 'v3'].map((name) => 'src/babylon/' + name + '.js');
+  mkdirSync(join(cwd, 'src/babylon'), { recursive: true });
+  for (const entry of entryPoints) writeFileSync(join(cwd, entry), 'export const active = true');
+  async function audit(urls) {
+    const source = urls.map((url, i) => `export const load${i} = () => import(${JSON.stringify(url)});`);
+    writeFileSync(join(cwd, entryPoints[1]), source.join('\n'));
+    await build({
+      absWorkingDir: cwd,
+      entryPoints,
+      outdir: 'public/babylon',
+      bundle: true,
+      format: 'esm',
+      target: 'es2022',
+      minify: true,
+    });
+    return spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+  }
+  const clean = await audit([
+    'https://three.invalid/other.js?next=/three/build/three.module.js',
+    'https://cdn.invalid/npm/three-tools@1.2.3',
+    'https://cdn.invalid/three/helpers.js',
+    'https://cdn.invalid/npm/@studio/three@1.0.0',
+  ]);
+  assert.equal(clean.status, 0, clean.stderr);
+  for (const url of [
+    'https://example.invalid/three/build/three.module.js?token=private',
+    'https://cdn.invalid/npm/three@0.170.0/+esm',
+    'https://esm.invalid/three',
+    '//cdn.invalid/three@0.170.0/examples/jsm/loaders/GLTFLoader.js',
+  ]) {
+    const result = await audit([url]);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Unexpected legacy dependency in src\/babylon\/civilian-game\.js/);
+    assert.doesNotMatch(result.stdout + result.stderr, /token=private/);
+    const entry = JSON.parse(result.stdout).entries.find((item) => item.entry === entryPoints[1]);
+    assert.equal(entry.threeBytes, 0);
+    assert.equal(entry.externalThreeImports, 1);
+  }
+});
