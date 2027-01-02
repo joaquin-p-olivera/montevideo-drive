@@ -49,6 +49,34 @@ test('GT sedan fits the existing axles, casts and steers without extra v3 shells
     assert.ok(![...casters].some((m) => m.isDisposed()));
     const tyres = scene.meshes.filter((m) => m.name.startsWith('GT tyre'));
     assert.equal(tyres.length, 4);
+    const alloys = scene.meshes.filter((m) => m.name.startsWith('GT alloy'));
+    assert.equal(alloys.length, 4);
+    for (const tyre of tyres) {
+      const rim = alloys.find((m) => m.parent === tyre.parent);
+      assert.ok(rim);
+      assert.equal(rim.getTotalVertices(), 1722);
+      assert.equal(rim.getTotalIndices(), 1508 * 3);
+      assert.equal(rim.material, alloys[0].material);
+    }
+    const alloy = model.find((m) => m.name === 'alloy').geometry;
+    const { position, normal } = alloy.attributes;
+    for (let i = 0; i < position.count; i++) {
+      assert.ok(Math.hypot(position.getX(i), position.getY(i)) <= 0.236221);
+      assert.ok(position.getZ(i) >= 0.025 && position.getZ(i) <= 0.101501);
+      assert.ok(Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1) < 0.0001);
+    }
+    // At the throat of each fork both flanks must face out of the
+    // spoke. Inward-facing strips vanish on the near side at an angle.
+    for (let pair = 0; pair < 5; pair++) {
+      for (const offset of [922, 1022]) {
+        const a = offset + pair * 160 + 24;
+        const b = a + 20;
+        const dx = position.getX(a) - position.getX(b);
+        const dy = position.getY(a) - position.getY(b);
+        assert.ok(normal.getX(a) * dx + normal.getY(a) * dy > 0);
+        assert.ok(normal.getX(b) * dx + normal.getY(b) * dy < 0);
+      }
+    }
     const player = { x: -116, y: 188, z: 15, roll: 0, pitch: 0, steer: 0, heading: 0, distance: 0 };
     chassis.place(player, 0, 1);
     for (const tyre of tyres) {
