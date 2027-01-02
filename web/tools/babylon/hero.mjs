@@ -1,7 +1,8 @@
 import { encodeVehicle } from '../coachwork/glb.mjs';
 import * as Geo from '../../src/geometry/index.js';
 // Original Montevideo Drive body kit, built on the project's full-size sedan
-// loft. Rebuild from web/ with node tools/babylon/hero.mjs. Y up, +X forward.
+// loft. From web/ run node tools/babylon/hero.mjs, then the Blender finish
+// documented in gt_spokes.py for the paired spokes. Y up, +X forward.
 import { writeFile } from 'node:fs/promises';
 import { shell } from '../coachwork/shell.mjs';
 import { Workshop, vec, steps, mix, sin, cos, PI, dark, seal, chrome, satin } from '../coachwork/mesh.mjs';
