@@ -3,8 +3,10 @@ import { outsideSweep } from './instance-view.js';
 // Only opt in streams with world-space instance transforms. The bounds are
 // local to one prototype, before Babylon expands them over the whole batch.
 const batches = new WeakMap();
-export function shadowBatch(mesh, matrices, bounds) {
+const singleBatches = new WeakMap();
+export function shadowBatch(mesh, matrices, bounds, singleBounds = null) {
   if (bounds) batches.set(mesh, { matrices, bounds });
+  if (singleBounds) singleBatches.set(mesh, { matrices, bounds: singleBounds });
 }
 
 // Cut only a trailing run: no repacking, changes of order or buffer writes.
@@ -23,7 +25,11 @@ function casterCount(batch, count, m, limit, planes, light, mirrors) {
     const w = 2 + Math.abs(t[j]) * a + Math.abs(t[j + 4]) * b + Math.abs(t[j + 8]) * c;
     const h = 2 + Math.abs(t[j + 1]) * a + Math.abs(t[j + 5]) * b + Math.abs(t[j + 9]) * c;
     const d = 2 + Math.abs(t[j + 2]) * a + Math.abs(t[j + 6]) * b + Math.abs(t[j + 10]) * c;
-    if (!offMap(x, y, z, w, h, d, m, limit) && !outsideSweep(planes, light, x, y, z, w, h, d, mirrors)) break;
+    if (
+      !offMap(x, y, z, w, h, d, m, limit) &&
+      (!planes || !outsideSweep(planes, light, x, y, z, w, h, d, mirrors))
+    )
+      break;
   }
   return count;
 }
@@ -113,8 +119,15 @@ export function cascadeCulling(shadow, single = false) {
         pass.skippedIndices += mesh.getTotalIndices();
         continue;
       }
-      const batch = receivers && batches.get(mesh);
-      if (batch && mesh.isEnabled()) {
+      const batch = cascaded ? receivers && batches.get(mesh) : singleBatches.get(mesh);
+      // Single-map Play leaves shared buffers and instance counts intact.
+      // Stop at the first potential caster, including the full filter margin.
+      if (!cascaded && batch && mesh.isEnabled() && !casterCount(batch, mesh.thinInstanceCount, m, limit)) {
+        pass.rejected++;
+        pass.skippedIndices += mesh.thinInstanceCount * mesh.getTotalIndices();
+        continue;
+      }
+      if (cascaded && batch && mesh.isEnabled()) {
         const original = mesh.thinInstanceCount;
         const kept = casterCount(batch, original, m, limit, planes, shadow.getLight(), mirrors);
         if (kept < original) {

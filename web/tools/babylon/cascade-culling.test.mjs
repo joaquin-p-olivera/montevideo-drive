@@ -142,3 +142,31 @@ test('slice by receiver depth with overlap and keep off-camera casters for mirro
   filter.receivers(planes);
   assert.deepEqual(list(1), all);
 });
+
+test('single sun omits only wholly off-map far batches, without mutating color counts', () => {
+  const map = { getRenderWidth: () => 2048, onAfterUnbindObservable: new Observable() };
+  let transform = Matrix.Scaling(0.1, 0.1, 1);
+  const filter = cascadeCulling({ getShadowMap: () => map, getTransformMatrix: () => transform }, true);
+  const batch = () => ({ thinInstanceCount: 2, isEnabled: () => true, getTotalIndices: () => 60 });
+  const far = batch(),
+    other = batch();
+  const stream = new Float32Array(32);
+  Matrix.Translation(20, 0, 0).copyToArray(stream, 0);
+  Matrix.Translation(-20, 0, 0).copyToArray(stream, 16);
+  const box = { a: 1, b: 1, c: 1 };
+  shadowBatch(far, stream, null, box);
+  shadowBatch(other, stream, box);
+  const list = () => map.getCustomRenderList(0, [far, other], 2);
+  assert.deepEqual(list(), [other]);
+  assert.equal(filter.stats()[0].skippedIndices, 120);
+  assert.equal(far.thinInstanceCount, 2);
+  // A single caster touching the padded edge keeps the entire batch, even at extreme depth.
+  Matrix.Translation(13.02, 0, 500).copyToArray(stream, 0);
+  assert.deepEqual(list(), [far, other]);
+  assert.equal(far.thinInstanceCount, 2);
+  Matrix.Translation(20, 0, 0).copyToArray(stream, 0);
+  transform = Matrix.Scaling(0.04, 0.04, 1);
+  assert.deepEqual(list(), [far, other]);
+  transform = Matrix.PerspectiveFovLH(1, 1, 0.1, 100);
+  assert.equal(list(), null);
+});

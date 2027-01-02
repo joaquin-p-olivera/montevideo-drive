@@ -174,3 +174,29 @@ test('Far trees keep the final camera buffers until submission, including turns 
     if (x === -210 && base.length) assert.deepEqual(candidate.updates, both);
   }
 });
+
+test('only rigid far trees opt into whole-batch single sun rejection', async (t) => {
+  const { Matrix, Observable } = await import('@babylonjs/core');
+  const { cascadeCulling } = await import('../../src/babylon/cascade-culling.js');
+  const engine = new NullEngine();
+  t.after(() => engine.dispose());
+  for (const trackStatic of [false, true]) {
+    const scene = new Scene(engine);
+    const groups = grove(scene, { instances: plants(), palms: [], trackStatic }, () => ({}));
+    const trunks = groups.filter((g) => g.mesh.name === 'tree-trunks');
+    const far = trunks.find((g) => !g.near);
+    const near = trunks.find((g) => g.near);
+    assert.ok(far.select(-190, 188, 204));
+    assert.ok(near.select(-116, 188, 204));
+    const meshes = [near.mesh, far.mesh];
+    const counts = meshes.map((m) => m.thinInstanceCount);
+    const map = { getRenderWidth: () => 2048, onAfterUnbindObservable: new Observable() };
+    let transform = Matrix.Translation(1000, 0, 0);
+    cascadeCulling({ getShadowMap: () => map, getTransformMatrix: () => transform }, true);
+    const list = () => map.getCustomRenderList(0, meshes, 2).map((m) => m.uniqueId);
+    assert.deepEqual(list(), [near.mesh.uniqueId]);
+    transform = Matrix.Scaling(0.001, 0.001, 1);
+    assert.deepEqual(list(), meshes.map((m) => m.uniqueId));
+    assert.deepEqual(meshes.map((m) => m.thinInstanceCount), counts);
+  }
+});

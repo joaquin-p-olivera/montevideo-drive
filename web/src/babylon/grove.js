@@ -386,10 +386,12 @@ function batch(
   mesh.receiveShadows = true;
   const sway = leaves && near ? wind(mesh, data, palm, phase) : () => {};
   const bounds = trackStatic && localBox(mesh);
+  // Capture the rigid prototype before Babylon expands bounds over all instances.
+  const sunBounds = !near && source.name.startsWith('tree-') && (bounds || localBox(mesh));
   const matrices = new Float32Array(source.count * 16);
   const colors = source.instanceColor && new Float32Array(source.count * 4);
   mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
-  shadowBatch(mesh, matrices, bounds);
+  shadowBatch(mesh, matrices, bounds, sunBounds);
   // Compaction reassigns slots. Static instances need their own current
   // transform as history, never the previous occupant of that slot.
   if (trackStatic) mesh.thinInstanceSetBuffer('previousMatrix', matrices, 16, false);
