@@ -177,13 +177,12 @@ function shade(source, ao, actor) {
   if (Object.hasOwn(packBindings, actor.key)) bin = farPack(doc, bin, body, count, actor);
   const vertices = doc.accessors[body.attributes.POSITION].count;
   const colors = Buffer.alloc(vertices * 4, 255);
+  // Match the medium cloth in Play. M09's PBR atlas contributes light
+  // even at zero albedo. Only the added distant vertices use this tint.
+  const packTint = actor.key === 'm09' ? [0, 32, 119, 255] : [100, 165, 255, 255];
   for (let i = count; i < vertices; i++)
     colors.set(
-      actor.key === 'm05'
-        ? i < count + 8
-          ? [170, 152, 135, 255]
-          : [167, 213, 255, 255]
-        : [100, 165, 255, 255],
+      actor.key === 'm05' ? (i < count + 8 ? [170, 152, 135, 255] : [167, 213, 255, 255]) : packTint,
       i * 4
     );
   for (const [i, v] of ao.entries()) colors.fill(v, i * 4, i * 4 + 3);

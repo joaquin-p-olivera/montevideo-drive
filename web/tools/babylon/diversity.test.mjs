@@ -50,7 +50,11 @@ test('published cast shares one atlas per group and keeps its animated rig throu
       assert.equal(body.hasVertexAlpha, false, 'contact shadows keep body opaque');
       const colors = body.getVerticesData('color');
       assert.ok(colors && colors.length >= body.getTotalVertices() * 3);
-      assert.ok(colors.every((v) => v >= 0.37 && v <= 1) && colors.some((v) => v < 0.8));
+      // The original body stores baked occlusion. M09's eight distant
+      // vertices store RGB cloth tint instead, checked separately below.
+      const stride = colors.length / body.getTotalVertices();
+      const ao = entry.key === 'm09' ? colors.slice(0, 4252 * stride) : colors;
+      assert.ok(ao.every((v) => v >= 0.37 && v <= 1) && ao.some((v) => v < 0.8));
       const original = p.accessories.map((m) => Array.from(m.getIndices()));
       const rig = socialRig(p, p.motionKey);
       assert.ok(rig);
@@ -113,6 +117,14 @@ test('published cast shares one atlas per group and keeps its animated rig throu
           assert.equal(pack.length, lod === 2 ? (roll ? 96 : 36) : 0);
           if (lod === 2) {
             assert.equal(pack.filter((i) => i >= start + 8).length, roll ? 60 : 0);
+            if (entry.key === 'm09') {
+              assert.equal(start, 4252);
+              for (const id of new Set(pack)) {
+                const offset = id * stride;
+                const rgb = Array.from(colors.slice(offset, offset + 3), (v) => Math.round(v * 255));
+                assert.deepEqual(rgb, [0, 32, 119]);
+              }
+            }
             const positions = body.getPositionData(true);
             const joints = body.getVerticesData('matricesIndices');
             const weights = body.getVerticesData('matricesWeights');
