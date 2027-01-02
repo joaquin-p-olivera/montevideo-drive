@@ -140,7 +140,7 @@ function hinges(nodes) {
       yaw: axis(V.Up()),
     };
   }
-  return (name, w, p, r = 0, y = 0) => {
+  const rotate = (name, w, p, r = 0, y = 0) => {
     const { node, rest, pitch, roll, yaw } = joints[name];
     const q = Q.RotationAxis(yaw, y * radians)
       .multiply(Q.RotationAxis(roll, r * radians))
@@ -149,6 +149,7 @@ function hinges(nodes) {
     const current = node.rotationQuaternion;
     Q.SlerpToRef(current, q, w, current);
   };
+  return { joints, rotate };
 }
 
 // Clip the extra travel of the hips against the near plane of a box.
@@ -186,13 +187,14 @@ function limitCarry(center, goal, boxes) {
 
 export function bodyRig(actor) {
   const nodes = Object.fromEntries(actor.assets.transformNodes.map((n) => [n.name.slice(6), n]));
-  return { nodes, rotate: hinges(nodes) };
+  return { nodes, ...hinges(nodes) };
 }
 
-export function fallController(actor, { nodes, rotate } = bodyRig(actor)) {
+export function fallController(actor, { nodes, rotate: passive } = bodyRig(actor)) {
   const root = nodes.Pelvis;
   let event, body, tick, base, angle;
-  return (time, hit, sample, barriers = [], vehicles = []) => {
+  return (time, hit, sample, barriers = [], vehicles = [], motor) => {
+    const rotate = motor?.rotate ?? passive;
     if (!hit) {
       event = null;
       body = null;
@@ -261,8 +263,8 @@ export function fallController(actor, { nodes, rotate } = bodyRig(actor)) {
           (111 + sign * 6) * effort;
       const hip = light ? bend * 0.56 : bend * 0.53 + brace * (48 - sign * 6) + effort * 69;
       const spreadHip = -sign * (light ? 6 * recoil : 6 * down * (1 - stand) + 5 * effort);
-      hips.push({ side, hip, spreadHip });
-      rotate(side + 'Thigh', blend, hip, spreadHip);
+      const driven = rotate(side + 'Thigh', blend, hip, spreadHip);
+      hips.push({ side, hip: driven ?? hip, spreadHip });
       rotate(side + 'Calf', blend, -bend);
       rotate(side + 'Foot', blend, Math.max(-25, Math.min(24, bend - hip - pitch * (1 - down + sit))));
       rotate(side + 'Clavicle', blend, 0);
@@ -320,7 +322,7 @@ export function fallController(actor, { nodes, rotate } = bodyRig(actor)) {
         const ankle = world(nodes[side + 'Foot']).addInPlace(goal.subtract(standing));
         const error = ankle.y + lift - ground(ankle.x, ankle.z) - 0.097 * scale;
         const correction = Math.asin(Math.max(-0.25, Math.min(0.38, error / (0.76 * scale)))) / radians;
-        rotate(side + 'Thigh', 1, hip - drape * correction, spreadHip);
+        passive(side + 'Thigh', 1, hip - drape * correction, spreadHip);
       }
       support(side + 'Foot', 0.097);
       support(side + 'Toe0', 0.01);

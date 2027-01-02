@@ -2,7 +2,7 @@ import { streaming } from '../../src/babylon/streaming.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from '@babylonjs/core';
-import { roster, urbanLevel } from '../../src/babylon/urban-cast.js';
+import { ragdollTrial, roster, urbanLevel } from '../../src/babylon/urban-cast.js';
 
 function crowd(n) {
   return {
@@ -12,10 +12,10 @@ function crowd(n) {
     feet: { instanceMatrix: { array: new Float32Array(n * 32) } },
   };
 }
-function setup(n, broken = false) {
+function setup(n, broken = false, enableMotors = false) {
   const people = crowd(n);
   const actors = [];
-  const cast = roster(async (index) => {
+  const load = async (index) => {
     if (broken) throw Error('offline');
     const actor = {
       mesh: {
@@ -37,7 +37,8 @@ function setup(n, broken = false) {
     };
     actors.push(actor);
     return actor;
-  });
+  };
+  const cast = roster(load, undefined, undefined, enableMotors);
   cast.seed(people.people);
   let time = 0;
   const step = (x) => cast.update(people, { x, y: 0 }, (time += 0.1), 1);
@@ -186,4 +187,61 @@ test('a pivot follows the simulation even between distant pose updates', () => {
     cast.update(people, eye, 1 / 30, 1);
     assert.ok(Math.abs(actors[0].mesh.rotation.y - 0.18) < 1e-6);
   });
+});
+
+test('NPC motors require both Play test mode and an explicit trial', async () => {
+  for (const query of ['', 'test=1', 'ragdoll=1', 'test=0&ragdoll=1', 'test=1&ragdoll=0'])
+    assert.equal(ragdollTrial(new URLSearchParams(query)), false);
+  assert.equal(ragdollTrial(new URLSearchParams('test=1&ragdoll=1')), true);
+  const { people, actors, step, cast } = setup(1);
+  step(0);
+  await cast.ready();
+  const response = { encounter: { balance: { age: 0.1 } } };
+  people.reactions = new Map([[people.people[0], response]]);
+  actors[0].balance = () => {};
+  actors[0].motors = () => assert.fail('unexpected motor');
+  step(0);
+  assert.equal(response.ragdoll, false);
+});
+
+test('only four near NPCs get motors, vehicle first, with no carry across events or culling', async () => {
+  const { people, actors, step, cast } = setup(6, false, true);
+  for (let i = 0; i < 6; i++) people.torso.instanceMatrix.array[16 * i + 12] = i;
+  for (let i = 0; i < 2; i++) {
+    step(0);
+    await cast.ready();
+  }
+  const responses = people.people.map(() => ({ encounter: { balance: { age: 0.1 } } }));
+  people.reactions = new Map(people.people.map((w, i) => [w, responses[i]]));
+  const hit = { time: 0, speed: 1 };
+  responses[5].hit = hit;
+  const started = [];
+  for (const a of actors) {
+    a.balance = () => {};
+    a.motors = (event) => {
+      started.push(event);
+      return { event, begin() {}, finish() {} };
+    };
+  }
+  step(0);
+  step(0);
+  assert.deepEqual(
+    responses.map((r) => r.ragdoll),
+    [true, true, true, false, false, true]
+  );
+  assert.equal(started.length, 4);
+  assert.equal(started[0], hit);
+  responses[5].hit = null;
+  responses[0].encounter = null;
+  step(0);
+  assert.deepEqual(
+    responses.map((r) => r.ragdoll),
+    [false, true, true, true, true, false]
+  );
+  step(23);
+  assert.ok(responses.every((r) => !r.ragdoll));
+  step(0);
+  step(120);
+  step(0);
+  assert.equal(started.length, 14);
 });

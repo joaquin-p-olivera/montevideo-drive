@@ -28,7 +28,7 @@ const keys = new Map([
   [630, 'W'],
   [750, ''],
 ]);
-async function load(directory) {
+async function load(directory, trial = false) {
   const src = (path) => import(pathToFileURL(resolve(directory, 'src', path)));
   const { createActors } = await src('babylon/actors.js');
   const { playerAvatar } = await src('babylon/explore.js');
@@ -44,7 +44,7 @@ async function load(directory) {
   flattenSetbacks(city, ground);
   ground.sidewalkAt = roadSampler({ road_pos: city.arrays.sidewalk_pos, road_idx: city.arrays.sidewalk_idx });
   const signals = new TrafficLights(props.lights, city.arrays, ground);
-  const cast = await urbanCast(scene);
+  const cast = await urbanCast(scene, undefined, new URLSearchParams(trial ? 'test=1&ragdoll=1' : 'test=1'));
   const actors = await createActors(
     scene,
     city,
@@ -68,7 +68,8 @@ async function load(directory) {
   const avatar = playerAvatar(await cast.loadPlayer(), undefined, actors.awareness);
   avatar.mesh.visible = true;
   avatar.sync();
-  const cpu = [];
+  const cpu = [],
+    falling = [];
   let inputKeys;
   const input = {
     axis: (negative, positive) =>
@@ -88,9 +89,10 @@ async function load(directory) {
     await cast.ready();
     actors.update(0, car, 1, undefined, walker.pos, walker);
   }
-  let nearest, events;
+  let nearest, events, activeSteps;
   function replay(measure) {
     reset();
+    activeSteps = 0;
     nearest = Infinity;
     events = new Set();
     for (let i = 0; i < 810; i++) {
@@ -103,6 +105,8 @@ async function load(directory) {
       if (measure) cpu.push((performance.now() - start) * 1000);
       const target = reactionFrame(actors.traffic).find((r) => r.id === 0);
       if (target) {
+        if (target.ragdoll) activeSteps++;
+        if (measure && target.reason === 'fall-forward') falling.push(cpu.at(-1));
         nearest = Math.min(nearest, Math.hypot(target.x - walker.pos.x, target.y - walker.pos.y));
         if (target.actor === 'onFoot') events.add(target.reason);
       }
@@ -110,13 +114,24 @@ async function load(directory) {
   }
   function result() {
     cpu.sort((a, b) => a - b);
-    const percentile = (q) => Math.round(cpu[Math.floor(cpu.length * q)]);
+    falling.sort((a, b) => a - b);
+    const percentile = (q, values = cpu) => Math.round(values[Math.floor(values.length * q)]);
     const { people, cars } = actors.stats();
     walker.physics.dispose();
     return {
       people,
       cars,
       samples: cpu.length,
+      activeSteps,
+      ...(falling.length
+        ? {
+            fall: {
+              samples: falling.length,
+              medianUs: percentile(0.5, falling),
+              p95Us: percentile(0.95, falling),
+            },
+          }
+        : {}),
       medianUs: percentile(0.5),
       p95Us: percentile(0.95),
       nearestM: +nearest.toFixed(3),
@@ -126,7 +141,7 @@ async function load(directory) {
   return { replay, result, ready: cast.ready };
 }
 const before = await load(process.argv[2]);
-const after = await load('.');
+const after = await load('.', process.argv.includes('--active'));
 for (let i = 0; i < 8; i++) {
   for (const variant of i % 2 ? [after, before] : [before, after]) {
     variant.replay(i >= 2);
@@ -136,6 +151,12 @@ for (let i = 0; i < 8; i++) {
 const report = { before: before.result(), after: after.result() };
 assert.ok(report.before.events.includes('bump') && report.before.nearestM >= 0.55);
 assert.ok(report.after.events.includes('fall-forward') && report.after.nearestM >= 0.55);
+if (process.argv.includes('--active')) {
+  assert.ok(report.before.events.includes('fall-forward') && report.before.activeSteps === 0);
+  assert.ok(report.after.activeSteps >= 180);
+  assert.equal(report.before.fall.samples, report.after.fall.samples);
+  assert.equal(report.after.fall.samples, report.after.activeSteps * 6);
+} else assert.equal(report.after.activeSteps, 0);
 console.log(JSON.stringify(report));
 globalThis.fetch = saved;
 engine.dispose();
