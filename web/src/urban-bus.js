@@ -1,4 +1,5 @@
 import { cutcsaShell } from './cutcsa-shell.js';
+import { faces as seatFaces, points as seatPoints } from './electric-seat.js';
 import * as Geo from './geometry/index.js';
 import { RollingWheels } from './rolling-wheels.js';
 import { carMaterials } from './cars.js';
@@ -362,6 +363,23 @@ export function busModel(near, variant) {
     // Seats stand clear of the centre aisle and the three door wells.
     const rail = 0xe8ae30,
       seat = electric ? 0x265179 : 0x284675;
+    // Expand the offline shell directly into the body batch, keeping sharp
+    // edges at the lip, the back and the inside of the grip.
+    const seatTints = [0x193558, seat, rail].map((tint) => new Geo.Pigment(tint));
+    function passengerSeat(x, base, z) {
+      const { points, indices, colors } = grids.body;
+      for (const face of seatFaces) {
+        const tint = seatTints[face[0]];
+        for (let i = 1; i <= 3; i++) {
+          const [dx, dy, dz] = seatPoints[face[i]];
+          const y = base + dy / 1000;
+          const f = shade('body', y);
+          indices.push(points.length / 3);
+          points.push(x + dx / 1000, y, z + dz / 1000);
+          colors.push(tint.r * f, tint.g * f, tint.b * f);
+        }
+      }
+    }
     // Keep the full swept volume clear. The diesel aisle rises behind the
     // landing. The electric has a continuous low floor between wheel tubs.
     const floor = electric ? 0.293 : 0.728;
@@ -383,6 +401,10 @@ export function busModel(near, variant) {
           base = Math.abs(x) > 2.4 ? 1.29 : floor + 0.46;
         patch([-0.16, 0.16], [floor, base], (u, y) => [x + u, y, z], true, 0x232b31);
         patch([-0.12, 0.12], [floor, base], (u, y) => [x, y, z + u], true, 0x232b31);
+        if (electric) {
+          passengerSeat(x, base, z);
+          continue;
+        }
         box(x, base, z, 0.44, 0.11, 0.55, seat);
         box(x - 0.21, base + 0.275, z, 0.094, 0.59, 0.54, seat);
         patch([-0.17, 0.17], [0.56, 0.612], (u, v) => [x - 0.154, base + v, z + u], true, rail);
