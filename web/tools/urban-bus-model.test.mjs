@@ -184,3 +184,35 @@ test('Far bus entrances keep a glazed tint and the correct centre seal contrast'
     }
   }
 });
+
+test('The 19 electric passenger seats have a through-grip and stay clear of the door bays', () => {
+  const model = busModel(true, 'electric');
+  const p = model.getObjectByName('bus-body').geometry.attributes.position;
+  // Cast along +X through the seat back, ignoring the walls behind it.
+  function solid(x, y, z) {
+    for (let i = 0; i < p.count; i += 3) {
+      if (Math.abs(p.getX(i) - x) > 0.08) continue;
+      const edge = (a, b) => (p.getY(a) - y) * (p.getZ(b) - z) - (p.getZ(a) - z) * (p.getY(b) - y);
+      const a = edge(i, i + 1),
+        b = edge(i + 1, i + 2),
+        c = edge(i + 2, i);
+      if (a * b > 0 && a * c > 0) return true;
+    }
+    return false;
+  }
+  let count = 0;
+  for (const side of [-1, 1]) {
+    for (let i = -5; i <= 5; i++) {
+      const x = 0.84 * i,
+        z = side * 0.89 + 0.013;
+      const base = Math.abs(i) >= 3 ? 1.29 : 0.753;
+      const opening = side > 0 && entrances.electric.some(([a, b]) => x >= a - 0.22 && x <= b + 0.257);
+      assert.equal(solid(x - 0.21, base + 0.585, z), !opening, 'grip ' + [side, i]);
+      if (opening) continue;
+      assert.ok(!solid(x - 0.21, base + 0.51, z), 'slot ' + [side, i]);
+      assert.ok(solid(x - 0.21, base + 0.42, z), 'back ' + [side, i]);
+      count++;
+    }
+  }
+  assert.equal(count, 19);
+});
