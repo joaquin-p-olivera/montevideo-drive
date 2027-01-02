@@ -146,7 +146,7 @@ export async function buceo(canvas, settings, timeline) {
     return stats();
   }
   const saved = pilot.session?.save.saved;
-  if (saved && drive.restore(saved.car)) {
+  if (saved && drive.restore(saved.car, true)) {
     pilot.explore.restore(saved);
     pilot.update(0);
     await pilot.view.ready();

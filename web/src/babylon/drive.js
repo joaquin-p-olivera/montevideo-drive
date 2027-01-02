@@ -3,6 +3,7 @@ import { ImpactResponse } from '../impact-response.mjs';
 import { Automatic } from '../automatic.mjs';
 import { AxleLoad } from '../axle-load.mjs';
 import { VehicleLights } from '../vehicle-controls.mjs';
+import { carBlocked } from '../car-collision.mjs';
 import { splitterContact } from './pereyra-footprint.js';
 import { DrivingState, Input } from '../controllers.mjs';
 import { CAR_TYPES, carContact } from '../carmodels.js';
@@ -21,19 +22,21 @@ const local = (x, y, z) => [x + 116, z - 15, 188 - y];
 // projects into the setback. Its 1.08 m recessed door is narrower than any
 // vehicle, so stop at the sill and jambs across the full bay. Keep this
 // off the shared ground used for walking, camera clearance and traffic.
-function vehicleObstacles(anchor) {
-  if (!anchor) return splitterContact;
+function shopFootprint(anchor) {
   const { x, y, dx, dy } = anchor;
   const half = (bay.right - bay.left) / 2;
   const width = bay.depth / 2;
-  const shop = {
+  return {
     x: x + dy * width,
     y: y - dx * width,
     heading: Math.atan2(dy, dx),
     half,
     width,
   };
-  const radius = Math.hypot(half, width);
+}
+function vehicleObstacles(shop) {
+  if (!shop) return splitterContact;
+  const radius = Math.hypot(shop.half, shop.width);
   return (px, py, heading, shape) => {
     if ((px - shop.x) ** 2 + (py - shop.y) ** 2 <= (radius + (shape?.radius ?? 2.5)) ** 2) {
       const hit = vehicleContact(px, py, heading, shop, shape);
@@ -55,7 +58,8 @@ export function createDrive(city, ground, start, integral = false, shopAnchor) {
     ? (x, y, margin) =>
         Math.abs(x) < city.size[0] / 2 - 16 - margin && Math.abs(y) < city.size[1] / 2 - 16 - margin
     : (x, y, margin) => radius2(x, y) < (168 - margin) ** 2;
-  if (integral) bounded.staticContact = vehicleObstacles(shopAnchor);
+  const shop = integral && shopAnchor && shopFootprint(shopAnchor);
+  if (integral) bounded.staticContact = vehicleObstacles(shop);
   bounded.roofAt = (x, y) => (inside(x, y, 0) ? ground.roofAt(x, y) : Infinity);
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
   const shape = integral ? vehicleShape(start.shape) : 'sedan';
@@ -229,9 +233,27 @@ export function createDrive(city, ground, start, integral = false, shopAnchor) {
       fov: Math.PI / 3 + (car.automatic ? camera.pace * (2 - camera.pace) * 0.095 : 0),
     };
   }
-  function restore(p) {
+  // A v1 save could park in the fitted bay. Keep heading and frontage,
+  // clearing the sill by 5 cm. Check the entire retreat against the old
+  // obstacles before restore checks the new footprint at the destination.
+  function clearBay(p) {
+    const body = car.vehicleShape;
+    if (!shop || !vehicleContact(p.x, p.y, p.heading, shop, body)) return p;
+    const { x, y, dx, dy } = shopAnchor;
+    const angle = p.heading - shop.heading;
+    const reach = body.half * Math.abs(Math.sin(angle)) + body.width * Math.abs(Math.cos(angle));
+    const retreat = reach + 0.05 - ((p.y - y) * dx - (p.x - x) * dy);
+    const old = Object.create(bounded);
+    old.staticContact = splitterContact;
+    for (let d = 0; d < retreat; d += 0.2) {
+      if (carBlocked(old, p.x - dy * d, p.y + dx * d, p.heading, car.vehicles, body)) return p;
+    }
+    return { x: p.x - dy * retreat, y: p.y + dx * retreat, heading: p.heading };
+  }
+  function restore(p, fromSave = false) {
     if (!p || !inside(p.x, p.y, 0) || !Number.isFinite(p.heading)) return false;
     step(0, new Set());
+    if (fromSave) p = clearBay(p);
     const { x, y } = car.pos,
       heading = car.heading;
     car.place(p.x, p.y, p.heading);
