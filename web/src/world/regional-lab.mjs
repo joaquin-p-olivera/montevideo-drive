@@ -10,6 +10,7 @@ import {
   LoadAssetContainerAsync,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF/index.js';
+import { solanoLookup } from './regional-solano.mjs';
 import { labExit } from './regional-lab-exit.mjs';
 import { StreamManager } from './streaming.mjs';
 import { loadNearIndex, loadGroups } from './regional-near.mjs';
@@ -21,6 +22,7 @@ const buttons = document.querySelector('#tiles');
 const params = new URLSearchParams(location.search);
 const radius = params.has('radius') ? Number(params.get('radius')) : 80;
 const url = new URL('./world.json', location.href);
+let solano;
 let manager, renderer, scene, camera, origin, east, north, revision;
 let altitude = 75;
 let heading = 0; // north-facing
@@ -75,6 +77,7 @@ function show(s) {
     'GLB residentes/reservados: ' + (s.residentAndReservedBytes / 1048576).toFixed(2) + ' MiB',
     s.skipped.length ? 'Sectores fuera del presupuesto: ' + s.skipped.join(', ') : '',
     ...Object.entries(s.errors).map(([key, error]) => key + ': ' + error),
+    solano?.(s) ? 'Acceso de Solano · referencia 2D sin apoyo vertical verificado' : '',
     ready ? 'Carga finalizada' : '',
   ]
     .filter(Boolean)
@@ -88,6 +91,11 @@ async function start() {
   if (!res.ok) throw new Error('No se pudo leer el catálogo: HTTP ' + res.status);
   const catalog = await res.json();
   revision = catalog.revision;
+  if (params.get('solano') === '1') {
+    const packet = await fetch(new URL('./solano.json', url), { cache: 'no-cache' });
+    if (!packet.ok) throw new Error('Referencia de Solano no disponible');
+    solano = solanoLookup(catalog, await packet.json());
+  }
   const near = params.has('near') ? await loadNearIndex(url, catalog, params.get('near')) : null;
   if (!catalog.tiles?.length) throw new Error('No hay sectores disponibles');
   const canvas = document.createElement('canvas');
@@ -219,11 +227,16 @@ async function start() {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  function diagnostics() {
+    const snapshot = manager.snapshot();
+    if (solano) snapshot.solano = solano(snapshot);
+    return snapshot;
+  }
   if (params.has('test'))
     window.regionalLab = {
       move,
       snapshot: () => ({
-        ...manager.snapshot(),
+        ...diagnostics(),
         worldPosition: [east, north, altitude],
         renderOrigin: [...origin],
         cameraRenderPosition: camera.position.asArray(),
