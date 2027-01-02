@@ -176,8 +176,7 @@ test('muted events allocate no voices and the next audible event keeps its volum
   assert.equal(gains.length, before + 2);
 });
 
-test('Play restores wet road and brake ramps on the first tyre contact', async (t) => {
-  const { createDrive } = await import('../src/babylon/drive.js');
+function installAudioUI(t) {
   const ui = { addEventListener() {}, setAttribute() {} };
   const browser = {
     window: {},
@@ -190,11 +189,45 @@ test('Play restores wet road and brake ramps on the first tyre contact', async (
     t.after(() => (previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]));
   }
   Object.assign(globalThis, browser);
-  for (const model of ['gt', 'taxi', 'sedan']) {
-    const { ctx, filters, oscillators } = recordingContext();
+  return (ctx) => {
     globalThis.AudioContext = browser.window.AudioContext = function () {
       return ctx;
     };
+  };
+}
+
+test('walking traffic follows height above the street across exits, jumps and drone switches', (t) => {
+  const { ctx, filters } = recordingContext();
+  const install = installAudioUI(t);
+  install(ctx);
+  const car = { pos: { x: 0, y: 0 }, heading: 0, v: 0 };
+  const input = { axis: () => 0, down: () => false };
+  const sound = drivingAudio(car, input, { cars: [{ body: { x: 10, y: 0 }, v: 8 }] });
+  sound.start();
+  const street = filters.find((f) => f.frequency.value === 245).output.gain;
+  const level = (player) => {
+    ctx.currentTime += 1 / 30;
+    sound.update(player, 1 / 30);
+    return street.target[0];
+  };
+  const road = level(car);
+  const walker = { onFoot: true, grounded: true, speed: 0, verticalSpeed: 0, pos: { ...car.pos, z: 15 } };
+  assert.equal(level(walker), road);
+  walker.floorZ = 15;
+  assert.equal(level(walker), road);
+  walker.grounded = false;
+  walker.pos.z++;
+  const jump = level(walker);
+  assert.ok(jump < road && jump > level({ pos: walker.pos }));
+  assert.equal(level(car), road);
+});
+
+test('Play restores wet road and brake ramps on the first tyre contact', async (t) => {
+  const { createDrive } = await import('../src/babylon/drive.js');
+  const install = installAudioUI(t);
+  for (const model of ['gt', 'taxi', 'sedan']) {
+    const { ctx, filters, oscillators } = recordingContext();
+    install(ctx);
     // Lower the road, then restore only the front left patch before the rest.
     let roadAt = () => 10;
     const ground = { heightAt: () => 10, roofAt: () => 0, roadAt: (x, y) => roadAt(x, y) };

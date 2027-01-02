@@ -92,11 +92,12 @@ export class EngineResponse {
 }
 
 // A single street bed follows local traffic rather than allocating a voice per car.
-export function trafficLevel(pos, cars) {
+export function trafficLevel(pos, cars, floor = 0) {
+  const heightSq = ((pos.z ?? 0) - floor) ** 2;
   let level = 0;
   for (const { body, v, bus } of cars) {
     if (!body) continue;
-    const distanceSq = (pos.x - body.x) ** 2 + (pos.y - body.y) ** 2 + (pos.z ?? 0) ** 2;
+    const distanceSq = (pos.x - body.x) ** 2 + (pos.y - body.y) ** 2 + heightSq;
     level += ((0.12 + clip(v / 11)) * (bus ? 1.5 : 1)) / (1 + distanceSq / 140);
   }
   return clip(level);
@@ -450,7 +451,9 @@ export function drivingAudio(car, input, traffic) {
       if (strength && !settings.muted && settings.volume) {
         audio.footstep(stepSurface(car.ground, player.pos), strength);
       }
-      audio.mix(motor, trafficLevel(bus?.body ?? player.pos, traffic.cars), bus?.transmission);
+      // Walker z is survey elevation. Before the first walking tick the feet are on the street.
+      const floor = !bus && player.onFoot ? (player.floorZ ?? player.pos.z) : 0;
+      audio.mix(motor, trafficLevel(bus?.body ?? player.pos, traffic.cars, floor), bus?.transmission);
     },
   };
 }
