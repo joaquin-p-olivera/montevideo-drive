@@ -104,3 +104,30 @@ class InteriorTest(unittest.TestCase):
                     & (high[:, 2] > -2.1)
                 )
                 self.assertFalse(overlap.any(), shop)
+
+    def test_cafe_chair_contact_and_budget(self):
+        for lod, budget in enumerate((72, 72, 56)):
+            _, positions, _, indices = mesh("cafe", lod)
+            for x in (-0.929, 0.241, 0.969, 2.139):
+                local = positions[indices] - [x, 0.03, -1.35]
+                chair = local[
+                    (np.abs(local[:, :, [0, 2]]) < 0.201).all((1, 2))
+                    & (local[:, :, 1] < 0.91).all(1)
+                ]
+                self.assertEqual(len(chair), budget)
+                v = np.unique(chair.reshape(-1, 3), axis=0)
+                self.assertEqual(np.count_nonzero(np.isclose(v[:, 1], 0)), 16)
+                self.assertAlmostEqual(v[:, 1].min(), 0)
+                self.assertAlmostEqual(v[:, 1].max(), 0.907)
+                # Two uninterrupted posts behind the open grip. Check their
+                # four edges at the bottom of the crest and at the buried tip.
+                ends = v[np.isclose(v[:, 1], 0.855)]
+                feet = v[np.isclose(v[:, 1], 0) & (v[:, 2] < 0)]
+                self.assertEqual(len(ends), 8)
+                self.assertEqual(len(feet), 8)
+                for t in (0.64 / 0.855, 1):
+                    points = feet + t * (ends - feet)
+                    centre = np.full(8, -0.148)
+                    if lod < 2:
+                        centre -= 0.029 * (1 - np.abs(points[:, 0]) / 0.1835)
+                    self.assertTrue((np.abs(points[:, 2] - centre) < 0.022).all())

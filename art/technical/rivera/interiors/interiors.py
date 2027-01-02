@@ -1,5 +1,6 @@
 """Street-facing shop interiors for the Rivera shell, in metres."""
 
+import json
 import logging
 from pathlib import Path
 from typing import ClassVar
@@ -350,6 +351,10 @@ class Room(Kit):
         self.card("daily", 1.44, 0.2, -1.174, 1.26, 0.305)
 
     def cafe(self):
+        # Blender chair in local metres, packed into the single Shell primitive.
+        vertices, quads = json.loads((ROOT / "chair.json").read_text())[
+            int(self.lod == 2)
+        ]
         self.counter(0.53, -2.644, 3.315)
         self.card("menu", 0.53, 1.57, -3.28, 2.55, 0.602)
         self.box("steel", 1.42, 1.283, -2.647, 0.74, 0.434, 0.46)
@@ -372,16 +377,9 @@ class Room(Kit):
             )
             for s in (-1, 1):
                 a = x + s * 0.585
-                self.box("oak", a, 0.48, z, 0.36, 0.06, 0.384)
-                self.box("wine", a, 0.726, z - 0.17, 0.367, 0.422, 0.051)
-                for dx in (-0.145, 0.145):
-                    for dz in (-0.14, 0.14):
-                        self.beam(
-                            "iron",
-                            (a + dx, 0.03, z + dz),
-                            (a + dx, 0.45, z + dz),
-                            0.029,
-                        )
+                for key, *indices in quads:
+                    points = [vertices[i] for i in indices]
+                    self.face(key, [(a + u, 0.03 + v, z + d) for u, v, d in points])
                 if self.lod < 2:
                     self.vessel(
                         "white",
