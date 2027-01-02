@@ -30,6 +30,15 @@ function groom(doc, bin) {
   }
 }
 
+// Original body count, cloth UV in the actor's own tile, and skinned bind
+// minimum Z when float32 skinning differs from the position accessor.
+const packBindings = {
+  m01: [4261, 0.56984, 0.43674],
+  m09: [4252, 0.68359, 0.53385, -0.16439062356948853],
+  f08: [4656, 0.18373, 0.67869, -0.1846221387386322],
+  m05: [4550, 0.82431, 0.47679, -0.16410519182682037],
+};
+
 // The pack follows Spine2 just like the medium outfit. Coordinates
 // are in the GLB bind frame, with the pocket included in the rear contour.
 function farPack(doc, bin, body, count, actor) {
@@ -37,8 +46,8 @@ function farPack(doc, bin, body, count, actor) {
   const roll = actor.key === 'm05';
   const far = body.extras.lod[1];
   const spine = doc.skins[0].joints.findIndex((i) => doc.nodes[i].name === 'Bip01 Spine2');
-  if (spine < 0 || count !== (lucia ? 4656 : roll ? 4550 : 4261))
-    throw Error('Review the pack against the new rig');
+  const [expected, u, v, minZ] = packBindings[actor.key];
+  if (spine < 0 || count !== expected) throw Error('Review the pack against the new rig');
   const additions = new Map();
   const { POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0 } = body.attributes;
   const positions = [],
@@ -73,10 +82,7 @@ function farPack(doc, bin, body, count, actor) {
           );
         normals.push(x * 0.48, y * 0.36, rear ? -0.8 : 0.8);
         // Cloth in the actor’s own atlas tile. Vertex colors supply the tint.
-        uv.push(
-          (lucia ? 0.18373 : roll ? 0.82431 : 0.56984) + 0.00045 * x + 0.00017 * rear,
-          (lucia ? 0.67869 : roll ? 0.47679 : 0.43674) + 0.00045 * y + 0.00009 * rear
-        );
+        uv.push(u + 0.00045 * x + 0.00017 * rear, v + 0.00045 * y + 0.00009 * rear);
         joints.push(spine, 0, 0, 0);
         weights.push(1, 0, 0, 0);
       }
@@ -136,12 +142,7 @@ function farPack(doc, bin, body, count, actor) {
   );
   // F08 can be unequipped and M05 leaves his pack beside the mattress.
   if (lucia || roll) body.extras.packIndexCount = faces.length;
-  // Preserve the skinned bind minima, including float32 skinning roundoff.
-  body.extras.bodyMinZ = lucia
-    ? -0.1846221387386322
-    : roll
-      ? -0.16410519182682037
-      : doc.accessors[POSITION].min[2];
+  body.extras.bodyMinZ = minZ ?? doc.accessors[POSITION].min[2];
   doc.accessors[POSITION].min[2] = Math.fround(Math.min(...positions.filter((_, i) => i % 3 === 2)));
   // Insert into the original contiguous streams without duplicating the body.
   // Each addition is a multiple of four bytes, preserving GLB alignment.
@@ -173,17 +174,15 @@ function shade(source, ao, actor) {
   if (ao.length !== count) throw Error('Rebake the character occlusion for this topology');
   let bin = data.subarray(offset + 8);
   groom(doc, bin);
-  if (actor.key === 'm01' || actor.key === 'f08' || actor.key === 'm05')
-    bin = farPack(doc, bin, body, count, actor);
+  if (Object.hasOwn(packBindings, actor.key)) bin = farPack(doc, bin, body, count, actor);
   const vertices = doc.accessors[body.attributes.POSITION].count;
   const colors = Buffer.alloc(vertices * 4, 255);
+  // Match the medium cloth in Play. M09's PBR atlas contributes light
+  // even at zero albedo. Only the added distant vertices use this tint.
+  const packTint = actor.key === 'm09' ? [0, 32, 119, 255] : [100, 165, 255, 255];
   for (let i = count; i < vertices; i++)
     colors.set(
-      actor.key === 'm05'
-        ? i < count + 8
-          ? [170, 152, 135, 255]
-          : [167, 213, 255, 255]
-        : [100, 165, 255, 255],
+      actor.key === 'm05' ? (i < count + 8 ? [170, 152, 135, 255] : [167, 213, 255, 255]) : packTint,
       i * 4
     );
   for (const [i, v] of ao.entries()) colors.fill(v, i * 4, i * 4 + 3);
