@@ -1,3 +1,4 @@
+import { bayAnchor } from '../../src/rivera-lab/solano-bay.js';
 import { routeKeys } from '../../src/babylon/stress.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -136,4 +137,55 @@ test('swept contacts stop the player at buildings and live vehicle positions', (
   const { x, speed, collided } = drive.state();
   assert.ok(collided && Math.abs(x + 92.2) < 0.001);
   assert.equal(speed, 0);
+});
+
+test('GT stops at the fitted Solano 879 shop before the roof raster, then reverses away', () => {
+  const anchor = bayAnchor(-70.063170752, 188.962613764, -0.498497215, 0.8668913, 13.4);
+  const { dx, dy } = anchor;
+  const at = (right, out) => ({
+    x: anchor.x - dx * right - dy * out,
+    y: anchor.y - dy * right + dx * out,
+    heading: Math.atan2(-dx, dy),
+    model: 'gt',
+  });
+  const gap = ({ x, y }) => (y - anchor.y) * dx - (x - anchor.x) * dy - vehicleBody(0, 0, 0).half;
+  const spawn = at(1, 10);
+  assert.ok(Number.isFinite(ground.roadAt(spawn.x, spawn.y)));
+  const drive = createDrive(city, ground, spawn, true, anchor);
+  drive.setVehicles([]);
+  for (let i = 0; i < 180 && !drive.state().collided; i++) drive.step(1 / 60, gas);
+  assert.ok(drive.state().collided);
+  assert.ok(gap(drive.state()) >= -1e-6 && gap(drive.state()) < 0.001);
+  for (let i = 0; i < 90; i++) drive.step(1 / 60, reverse);
+  assert.ok(gap(drive.state()) > 0.5);
+  assert.equal(drive.restore(at(-1.87, 2)), false);
+  assert.equal(drive.restore(at(1, 2)), false);
+  assert.equal(drive.restore(at(1, 2.31)), true);
+  assert.equal(ground.staticContact, undefined);
+  const bare = createDrive(city, ground, spawn, true);
+  assert.equal(bare.restore(at(1, 2)), true);
+});
+
+test('only save loads clear El Ceibo along the same frontage and reject an occupied retreat', () => {
+  const anchor = bayAnchor(-70.063170752, 188.962613764, -0.498497215, 0.8668913, 13.4);
+  const { dx, dy } = anchor;
+  // Real GT resting pose against the old raster, facing the display.
+  const saved = Object.freeze({ x: -74.21952120126929, y: 190.25959529613135, heading: 0.521864376571604 });
+  const spawn = { x: -113.43, y: 187.66, heading: 0.559, model: 'gt' };
+  const drive = createDrive(city, ground, spawn, true, anchor);
+  assert.ok(createDrive(city, ground, spawn, true).restore(saved));
+  assert.ok(!drive.restore(saved));
+  assert.ok(drive.restore(saved, true));
+  const { x, y, heading } = drive.state();
+  assert.equal(heading, saved.heading);
+  assert.ok(Math.abs((x - saved.x) * dx + (y - saved.y) * dy) < 1e-8);
+  const out = (y - anchor.y) * dx - (x - anchor.x) * dy;
+  assert.ok(Math.abs(out - drive.car.vehicleShape.half - 0.05) < 1e-7);
+  assert.ok(!drive.car.blocked(x, y));
+  assert.ok(drive.restore({ x, y, heading }, true));
+  assert.deepEqual({ ...drive.car.pos }, { x, y });
+  assert.ok(drive.restore(spawn, true));
+  drive.setVehicles([vehicleBody(x - dy * 3, y + dx * 3, heading)]);
+  assert.ok(!drive.restore(saved, true));
+  assert.deepEqual({ ...drive.car.pos }, { x: spawn.x, y: spawn.y });
 });
