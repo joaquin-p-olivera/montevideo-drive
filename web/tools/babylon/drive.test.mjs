@@ -1,3 +1,4 @@
+import { bayAnchor } from '../../src/rivera-lab/solano-bay.js';
 import { routeKeys } from '../../src/babylon/stress.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -136,4 +137,31 @@ test('swept contacts stop the player at buildings and live vehicle positions', (
   const { x, speed, collided } = drive.state();
   assert.ok(collided && Math.abs(x + 92.2) < 0.001);
   assert.equal(speed, 0);
+});
+
+test('GT stops at the fitted Solano 879 shop before the roof raster, then reverses away', () => {
+  const anchor = bayAnchor(-70.063170752, 188.962613764, -0.498497215, 0.8668913, 13.4);
+  const { dx, dy } = anchor;
+  const at = (right, out) => ({
+    x: anchor.x - dx * right - dy * out,
+    y: anchor.y - dy * right + dx * out,
+    heading: Math.atan2(-dx, dy),
+    model: 'gt',
+  });
+  const gap = ({ x, y }) => (y - anchor.y) * dx - (x - anchor.x) * dy - vehicleBody(0, 0, 0).half;
+  const spawn = at(1, 10);
+  assert.ok(Number.isFinite(ground.roadAt(spawn.x, spawn.y)));
+  const drive = createDrive(city, ground, spawn, true, anchor);
+  drive.setVehicles([]);
+  for (let i = 0; i < 180 && !drive.state().collided; i++) drive.step(1 / 60, gas);
+  assert.ok(drive.state().collided);
+  assert.ok(gap(drive.state()) >= -1e-6 && gap(drive.state()) < 0.001);
+  for (let i = 0; i < 90; i++) drive.step(1 / 60, reverse);
+  assert.ok(gap(drive.state()) > 0.5);
+  assert.equal(drive.restore(at(-1.87, 2)), false);
+  assert.equal(drive.restore(at(1, 2)), false);
+  assert.equal(drive.restore(at(1, 2.31)), true);
+  assert.equal(ground.staticContact, undefined);
+  const bare = createDrive(city, ground, spawn, true);
+  assert.equal(bare.restore(at(1, 2)), true);
 });

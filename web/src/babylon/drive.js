@@ -6,7 +6,8 @@ import { VehicleLights } from '../vehicle-controls.mjs';
 import { splitterContact } from './pereyra-footprint.js';
 import { DrivingState, Input } from '../controllers.mjs';
 import { CAR_TYPES, carContact } from '../carmodels.js';
-import { vehicleBody } from '../vehicle-contact.mjs';
+import { bay } from '../rivera-lab/solano-bay.js';
+import { vehicleBody, vehicleContact } from '../vehicle-contact.mjs';
 import { ChassisMotion } from '../chassis-motion.mjs';
 import { vehicleShape } from './vehicles.js';
 import { drivingCamera } from '../driving-camera.mjs';
@@ -16,9 +17,35 @@ const tick = 1 / 60;
 const radius2 = (x, y) => (x + 108) ** 2 + (y - 191) ** 2;
 const local = (x, y, z) => [x + 116, z - 15, 188 - y];
 
+// The roof raster ends at building 879's original wall. The fitted shop
+// projects into the setback. Its 1.08 m recessed door is narrower than any
+// vehicle, so stop at the sill and jambs across the full bay. Keep this
+// off the shared ground used for walking, camera clearance and traffic.
+function vehicleObstacles(anchor) {
+  if (!anchor) return splitterContact;
+  const { x, y, dx, dy } = anchor;
+  const half = (bay.right - bay.left) / 2;
+  const width = bay.depth / 2;
+  const shop = {
+    x: x + dy * width,
+    y: y - dx * width,
+    heading: Math.atan2(dy, dx),
+    half,
+    width,
+  };
+  const radius = Math.hypot(half, width);
+  return (px, py, heading, shape) => {
+    if ((px - shop.x) ** 2 + (py - shop.y) ** 2 <= (radius + (shape?.radius ?? 2.5)) ** 2) {
+      const hit = vehicleContact(px, py, heading, shop, shape);
+      if (hit) return { nx: hit.nx, ny: hit.ny };
+    }
+    return splitterContact(px, py, heading, shape);
+  };
+}
+
 // Keep the production controller on the CPU. No renderer or listeners
 // are created. The WebGPU scene receives only the car and camera transforms.
-export function createDrive(city, ground, start, integral = false) {
+export function createDrive(city, ground, start, integral = false, shopAnchor) {
   // The edge acts as a solid in GE's swept collision test. Don't alter the
   // survey raster shared with traffic or block the camera boom at the edge.
   const bounded = Object.create(ground);
@@ -28,7 +55,7 @@ export function createDrive(city, ground, start, integral = false) {
     ? (x, y, margin) =>
         Math.abs(x) < city.size[0] / 2 - 16 - margin && Math.abs(y) < city.size[1] / 2 - 16 - margin
     : (x, y, margin) => radius2(x, y) < (168 - margin) ** 2;
-  if (integral) bounded.staticContact = splitterContact;
+  if (integral) bounded.staticContact = vehicleObstacles(shopAnchor);
   bounded.roofAt = (x, y) => (inside(x, y, 0) ? ground.roofAt(x, y) : Infinity);
   bounded.roadAt = ground.roadAt ?? roadSampler(city.arrays);
   const shape = integral ? vehicleShape(start.shape) : 'sedan';

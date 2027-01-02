@@ -37,7 +37,13 @@ export async function buceo(canvas, settings, timeline) {
   timeline?.mark('districtJoin');
   if (body) pilot.heroBody = body;
   if (settings.tracePlay) pilot.loadTimes = { districtMs: performance.now() - started };
-  const drive = (pilot.drive = createDrive(pilot.city, pilot.ground, pilot.start, pilot.integral));
+  const drive = (pilot.drive = createDrive(
+    pilot.city,
+    pilot.ground,
+    pilot.start,
+    pilot.integral,
+    pilot.storefront?.anchor
+  ));
   let clock = 0,
     level = settings.session?.level ?? 1,
     population = settings.session?.population;
