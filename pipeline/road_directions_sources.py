@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 import shutil
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from pyproj import Transformer
@@ -41,18 +41,32 @@ def checked(key, data):
 
 
 def download(url, path):
+    # Parallel workers share a hostname for the two municipal layers. Include
+    # the file key, but never the query string, credentials or local directory.
+    host = urlsplit(url).hostname
     for attempt in range(3):
+        fields = (path.name, host, attempt + 1)
+        LOG.info("Road download source=%s host=%s attempt=%d/3 started", *fields)
+        start = time.monotonic()
         try:
             with urlopen(Request(url, headers={"User-Agent": "MontevideoDrive/1.0"}), timeout=120) as src:
                 with path.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
                 if src.headers.get("Content-Length") and path.stat().st_size != int(src.headers["Content-Length"]):
                     raise OSError("Incomplete download")
-            return
-        except OSError:
+        except OSError as exc:
+            reason = getattr(exc, "reason", exc)
+            LOG.warning(
+                "Road download source=%s host=%s attempt=%d/3 failed elapsed=%.3fs error=%s",
+                *fields, time.monotonic() - start, type(reason if isinstance(reason, Exception) else exc).__name__,
+            )
             if attempt == 2:
                 raise
             time.sleep(2**attempt)
+        else:
+            LOG.info("Road download source=%s host=%s attempt=%d/3 complete elapsed=%.3fs",
+                     *fields, time.monotonic() - start)
+            return
 
 
 def acquire(folder):
